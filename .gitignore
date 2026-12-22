@@ -1,0 +1,6 @@
+config.env
+config.json
+run/
+logs/
+.DS_Store
+node_modules/

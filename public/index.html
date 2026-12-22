@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Lab</title>
+<link rel="icon" href="/icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --win:#ececec; --bar:#e8e8e8; --line:#d1d1d1; --text:#1d1d1f; --muted:#6e6e73; --panel:#f5f5f7;
+    --btn:#ffffff; --btn-line:#c9c9c9; --blue:#007aff; --green:#28c840; --red:#ff5f57; --yellow:#febc2e;
+    --term:#1e1e1e; --term-text:#d4d4d4; --sheet:#ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --win:#2b2b2d; --bar:#323234; --line:#18181a; --text:#f2f2f7; --muted:#98989d; --panel:#2c2c2e;
+      --btn:#4a4a4c; --btn-line:#5a5a5c; --term:#161618; --term-text:#d4d4d4; --sheet:#2c2c2e; }
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--win); color:var(--text); font:13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
+  body { display:grid; grid-template-rows:auto 1fr; height:100vh; }
+  .toolbar { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bar); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .title { display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; margin-right:6px; }
+  .title img { width:22px; height:22px; }
+  .status { display:flex; gap:14px; font-size:12px; color:var(--muted); }
+  .st { display:inline-flex; align-items:center; gap:6px; }
+  .st i { width:10px; height:10px; border-radius:50%; background:#b0b0b5; box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.2); }
+  .st.on i { background:var(--green); } .st.off i { background:var(--red); } .st.wait i { background:var(--yellow); }
+  .st.on, .st.off, .st.wait { color:var(--text); }
+  .st.click { cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+  .hide { display:none !important; }
+  button.plat.sel, button.top.sel { background:var(--blue); color:#fff; }
+  .head .seg button { padding:0 8px; font-size:11px; white-space:nowrap; }
+  .head b { white-space:nowrap; }
+  .head .seg, .head b, .head > button { flex-shrink:0; }
+  .head code { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  aside { grid-template-columns:minmax(0,1fr); min-width:0; overflow:hidden; }
+  .head { min-width:0; overflow:hidden; }
+  #log-wda:empty { display:none; }
+  #wda-dialog .big { font-size:15px; color:var(--text); margin:4px 0 10px; }
+  .spacer { flex:1; }
+  .seg { display:inline-flex; border:1px solid var(--btn-line); border-radius:6px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; border-right:1px solid var(--btn-line); }
+  .seg button:last-child { border-right:0; }
+  button { background:var(--btn); color:var(--text); border:1px solid var(--btn-line); border-radius:6px; padding:3px 11px; font:inherit; font-size:12px; cursor:pointer; line-height:20px; }
+  button:active { filter:brightness(.92); }
+  button.blue { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button.lang { min-width:34px; padding:3px 8px; }
+  button.lang.sel { background:var(--blue); color:#fff; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 480px; min-height:0; }
+  #inspector-wrap { position:relative; min-height:0; background:#fff; border-right:1px solid var(--line); }
+  #inspector { width:100%; height:100%; border:0; display:block; background:#fff; }
+  #inspector-wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px; background:var(--panel); color:var(--muted); text-align:center; padding:24px; }
+  #inspector-wait b { color:var(--text); font-size:14px; }
+  aside { display:grid; grid-template-rows:auto 1fr auto 1fr; min-height:0; background:var(--term); }
+  .head { display:flex; align-items:center; gap:8px; padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  .head b { color:var(--text); font-weight:600; }
+  .head code { font:11px "SF Mono", Menlo, monospace; color:var(--muted); }
+  .head button { padding:0 8px; font-size:11px; }
+  aside .head + pre + .head, aside .head.mid { border-top:1px solid var(--line); }
+  pre.term { margin:0; padding:8px 10px; overflow:auto; background:var(--term); color:var(--term-text); font:11.5px/1.45 "SF Mono", Menlo, monospace; white-space:pre-wrap; word-break:break-word; min-height:0; }
+  .c-red{color:#ff6b6b} .c-yellow{color:#ffd866} .c-green{color:#7ee787} .c-blue{color:#79c0ff} .c-cyan{color:#56d4dd} .c-magenta{color:#f08cd9} .c-gray{color:#8b949e} .c-white{color:#f0f0f0} .c-bold{font-weight:700}
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--sheet); color:var(--text); width:min(720px, 94vw); max-height:86vh; overflow:auto; padding:22px 26px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
+  dialog::backdrop { background:rgba(0,0,0,.25); }
+  dialog h3 { margin:0 0 6px; font-size:17px; }
+  dialog h4 { margin:18px 0 6px; font-size:14px; }
+  dialog p, dialog li { color:var(--muted); }
+  dialog li { margin-bottom:5px; }
+  dialog b { color:var(--text); }
+  dialog ol, dialog ul { padding-left:20px; margin:4px 0; }
+  dialog a { color:var(--blue); }
+  dialog pre { background:var(--term); color:var(--term-text); padding:10px 12px; border-radius:8px; overflow:auto; font:12px/1.45 "SF Mono", Menlo, monospace; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  [data-lang] { display:none; }
+  #stopped { display:none; position:fixed; inset:0; background:var(--win); align-items:center; justify-content:center; font-size:15px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="title"><img src="/icon.png" alt=""><span>Phone Lab</span></div>
+  <div class="seg"><button class="plat" data-plat="ios">iPhone</button><button class="plat" data-plat="android">Android</button></div>
+  <div class="status">
+    <span class="st wait" id="st-device"><i></i><span></span></span>
+    <span class="st wait ios-only" id="st-tunnel"><i></i><span></span></span>
+    <span class="st wait ios-only click" id="st-wda"><i></i><span></span></span>
+    <span class="st wait" id="st-appium"><i></i><span></span></span>
+  </div>
+  <span class="spacer"></span>
+  <div class="seg">
+    <button id="btn-start" data-t="start"></button>
+    <button id="btn-restart" data-t="restart"></button>
+    <button id="btn-stop" data-t="stop"></button>
+  </div>
+  <div class="seg">
+    <button id="btn-reload" data-t="reload"></button>
+    <button id="btn-newtab" data-t="newtab"></button>
+  </div>
+  <div class="seg">
+    <button id="btn-shot" data-t="shot"></button>
+    <button id="btn-save" data-t="saveLogs"></button>
+    <button id="btn-folder" data-t="folder"></button>
+  </div>
+  <button id="btn-caps" class="blue" data-t="caps"></button>
+  <button id="btn-help" data-t="help"></button>
+  <div class="seg"><button class="lang" data-setlang="en">EN</button><button class="lang" data-setlang="ru">RU</button></div>
+  <button id="btn-quit" data-t="quit"></button>
+</div>
+<main>
+  <div id="inspector-wrap">
+    <iframe id="inspector" title="Appium Inspector"></iframe>
+    <div id="inspector-wait"><b data-t="waitTitle"></b><span data-t="waitText"></span></div>
+  </div>
+  <aside>
+    <div class="head ios-only"><div class="seg"><button class="top sel" data-top="tunnel" data-t="tunnel"></button><button class="top" data-top="iphone" data-t="iphoneLog"></button></div><div class="seg" id="ios-modes"><button class="top" data-lmode="ios:crashes" data-t="modeCrashes"></button><button class="top" data-lmode="ios:app" data-t="modeApp"></button></div><code id="top-code">xcuitest tunnel-creation</code><span class="spacer"></span><button id="btn-clear-top" data-t="clear"></button></div>
+    <pre class="term ios-only" id="log-tunnel"></pre>
+    <pre class="term ios-only" id="log-iphone"></pre>
+    <div class="head android-only"><b data-t="androidLog"></b><div class="seg"><button class="top" data-lmode="android:crashes" data-t="modeCrashes"></button><button class="top" data-lmode="android:app" data-t="modeApp"></button></div><code id="android-code">adb logcat · crashes</code><span class="spacer"></span><button data-clear="android" data-t="clear"></button></div>
+    <pre class="term android-only" id="log-android"></pre>
+    <div class="head"><b data-t="appiumServer"></b><code>appium --use-plugins=inspector</code><span class="spacer"></span><button data-clear="appium" data-t="clear"></button></div>
+    <pre class="term" id="log-appium"></pre>
+  </aside>
+</main>
+
+<dialog id="caps-dialog">
+  <h3 data-t="capsTitle"></h3>
+  <ol><li data-t="caps1"></li><li data-t="caps2"></li></ol>
+  <pre id="caps-json"></pre>
+  <div class="row"><button id="btn-copy" class="blue" data-t="copy"></button><button id="btn-caps-close" data-t="close"></button></div>
+</dialog>
+
+
+<dialog id="wda-dialog">
+  <h3>WebDriverAgent</h3>
+  <p data-t="wdaAbout"></p>
+  <p class="big" id="wda-left"></p>
+  <ul><li data-t="wdaHow1"></li><li data-t="wdaHow2"></li><li data-t="wdaHow3"></li></ul>
+  <pre id="log-wda" class="term" style="max-height:260px"></pre>
+  <div class="row"><button id="btn-wda-open" data-t="wdaOpen"></button><button id="btn-wda-renew" class="blue" data-t="wdaRenew"></button><button id="btn-wda-close" data-t="close"></button></div>
+</dialog>
+
+<div id="stopped" data-t="stopped"></div>
+
+<script>
+  const T = {
+    en: {
+      start:'Start', restart:'Restart', stop:'Stop', reload:'Reload', newtab:'Second tab', caps:'Capabilities', help:'Guide & FAQ', quit:'Quit',
+      waitTitle:'Waiting for the Appium server…', waitText:'The Inspector appears here as soon as Appium is ready.',
+      tunnel:'Tunnel', appiumServer:'Appium server', clear:'Clear', copy:'Copy', copied:'Copied', close:'Close',
+      capsTitle:'Capabilities for the Inspector', caps1:'In the Inspector on the left, switch the capabilities editor to JSON.',
+      caps2:'Paste this, click Save As (first time only), then Start Session.',
+      stopped:'Phone Lab is stopped. You can close this tab.', quitConfirm:'Stop the Appium server and the tunnel?',
+      iphoneChecking:'iPhone: checking…', iphoneNotFound:'iPhone: not found', iphoneOffline:'not connected',
+      tunnelOn:'Tunnel: running', tunnelStarting:'Tunnel: starting…', tunnelOff:'Tunnel: stopped', appiumOn:'Appium: ready', appiumStarting:'Appium: starting…', appiumOff:'Appium: stopped',
+      androidLog:'Android log', iphoneLog:'iPhone log', saveLogs:'Save logs', saved:'Saved ✓', shot:'Screenshot', shotSaved:'Saved ✓', noSession:'Start a session first', folder:'Folder', modeCrashes:'Crashes', modeApp:'Whole app', androidChecking:'Android: checking…', androidNotFound:'Android: not found',
+      androidUnauthorized:'tap “Allow” on the phone', androidOffline:'not ready', noAdb:'Android: adb is not installed',
+      wdaUnknown:'WDA: ?', wdaDays:'WDA: {n} d left', wdaHours:'WDA: < 1 day', wdaExpired:'WDA: expired', wdaRenewing:'WDA: renewing…',
+      wdaAbout:'The helper app on the iPhone that does the taps. With a free Apple ID its signature lasts 7 days.',
+      wdaLeft:'Signature valid until {d} — {n} days left.', wdaLeftNone:'Could not find the signature on this Mac.', wdaLeftExpired:'The signature expired on {d}.',
+      wdaHow1:'Renew: keep the iPhone on the cable and unlocked, close the Inspector session, click Renew. It takes 1–3 minutes.',
+      wdaHow2:'Phone Lab also renews it by itself on Start when less than 1 day is left.',
+      wdaHow3:'If renewing fails, click Open in Xcode and sign it there (Guide, step 4).',
+      wdaRenew:'Renew', wdaOpen:'Open in Xcode', wdaNoIphone:'Connect the iPhone first.', wdaBusy:'Already renewing…'
+    },
+    ru: {
+      start:'Запустить', restart:'Перезапустить', stop:'Остановить', reload:'Обновить', newtab:'Вторая вкладка', caps:'Capabilities', help:'Инструкция', quit:'Выйти',
+      waitTitle:'Ждём Appium…', waitText:'Inspector появится здесь, как только Appium запустится.',
+      tunnel:'Tunnel', appiumServer:'Appium server', clear:'Очистить', copy:'Скопировать', copied:'Скопировано', close:'Закрыть',
+      capsTitle:'Capabilities для Inspector', caps1:'В Inspector слева переключи редактор capabilities на JSON.',
+      caps2:'Вставь это, нажми Save As (только в первый раз), потом Start Session.',
+      stopped:'Phone Lab выключен. Вкладку можно закрыть.', quitConfirm:'Остановить Appium и Tunnel?',
+      iphoneChecking:'iPhone: проверяю…', iphoneNotFound:'iPhone: не найден', iphoneOffline:'не подключён',
+      tunnelOn:'Tunnel: работает', tunnelStarting:'Tunnel: запускается…', tunnelOff:'Tunnel: остановлен', appiumOn:'Appium: готов', appiumStarting:'Appium: запускается…', appiumOff:'Appium: остановлен',
+      androidLog:'Лог Android', iphoneLog:'Лог iPhone', saveLogs:'Сохранить логи', saved:'Сохранено ✓', shot:'Скриншот', shotSaved:'Сохранено ✓', noSession:'Сначала запусти сессию', folder:'Папка', modeCrashes:'Краши', modeApp:'Всё приложение', androidChecking:'Android: проверяю…', androidNotFound:'Android: не найден',
+      androidUnauthorized:'нажми «Разрешить» на телефоне', androidOffline:'не готов', noAdb:'Android: adb не установлен',
+      wdaUnknown:'WDA: ?', wdaDays:'WDA: ещё {n} дн.', wdaHours:'WDA: меньше дня', wdaExpired:'WDA: истёк', wdaRenewing:'WDA: продлеваю…',
+      wdaAbout:'Приложение-помощник на iPhone, которое и нажимает. С бесплатным Apple ID его подпись действует 7 дней.',
+      wdaLeft:'Подпись действует до {d} — осталось {n} дн.', wdaLeftNone:'Не нашёл подпись на этом Mac.', wdaLeftExpired:'Подпись истекла {d}.',
+      wdaHow1:'Продлить: iPhone на проводе и разблокирован, сессию в Inspector закрой, нажми «Продлить». Занимает 1–3 минуты.',
+      wdaHow2:'Phone Lab сам продлит её при запуске, если остался меньше 1 дня.',
+      wdaHow3:'Если не получилось — нажми «Открыть в Xcode» и подпиши там (Инструкция, шаг 4).',
+      wdaRenew:'Продлить', wdaOpen:'Открыть в Xcode', wdaNoIphone:'Сначала подключи iPhone.', wdaBusy:'Уже продлеваю…'
+    }
+  };
+  const $ = (id) => document.getElementById(id);
+  let lang = 'en';
+  try { lang = localStorage.getItem('phonelab-lang') || ((navigator.language || '').startsWith('ru') ? 'ru' : 'en'); } catch {}
+  const t = (k) => (T[lang] && T[lang][k]) || T.en[k] || k;
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+    document.querySelectorAll('[data-lang]').forEach((el) => { el.style.display = el.dataset.lang === lang ? 'block' : 'none'; });
+    document.querySelectorAll('[data-setlang]').forEach((b) => b.classList.toggle('sel', b.dataset.setlang === lang));
+    if (lastStatus) renderStatus(lastStatus);
+  }
+  document.querySelectorAll('[data-setlang]').forEach((b) => b.onclick = () => {
+    lang = b.dataset.setlang; try { localStorage.setItem('phonelab-lang', lang); } catch {} applyLang();
+  });
+
+  let inspectorLoaded = false;
+  let lastStatus = null;
+  let platform = 'ios';
+  try { platform = new URLSearchParams(location.search).get('p') || sessionStorage.getItem('phonelab-platform') || localStorage.getItem('phonelab-platform') || 'ios'; } catch {}
+  if (platform !== 'android') platform = 'ios';
+  const fill = (k, v) => t(k).replace(/\{(\w)\}/g, (_, x) => v[x]);
+
+  let topLog = 'tunnel';
+  let autoSwitched = false;
+  function applyTop() {
+    $('log-tunnel').classList.toggle('hide', platform !== 'ios' || topLog !== 'tunnel');
+    $('log-iphone').classList.toggle('hide', platform !== 'ios' || topLog !== 'iphone');
+    $('ios-modes').classList.toggle('hide', topLog !== 'iphone');
+    renderModes();
+    document.querySelectorAll('[data-top]').forEach((b) => b.classList.toggle('sel', b.dataset.top === topLog));
+  }
+  document.querySelectorAll('[data-top]').forEach((b) => b.onclick = () => { topLog = b.dataset.top; autoSwitched = true; applyTop(); });
+
+  function renderModes() {
+    const s = lastStatus;
+    const mode = (s && s.logMode) || { ios: 'crashes', android: 'crashes' };
+    document.querySelectorAll('[data-lmode]').forEach((b) => {
+      const [p, m] = b.dataset.lmode.split(':');
+      b.classList.toggle('sel', mode[p] === m);
+    });
+    const iosName = mode.ios === 'app' ? ((s && s.iosApp && s.iosApp.bundleId) || 'app') : 'crashes';
+    const androidName = mode.android === 'app' ? ((s && s.androidApp && s.androidApp.pkg) || 'app') : 'crashes';
+    $('top-code').textContent = topLog === 'tunnel' ? 'xcuitest tunnel-creation' : 'idevicesyslog · ' + iosName;
+    $('android-code').textContent = 'adb logcat · ' + androidName;
+  }
+  document.querySelectorAll('[data-lmode]').forEach((b) => b.onclick = () => {
+    const [p, m] = b.dataset.lmode.split(':');
+    if (lastStatus) { lastStatus.logMode = { ...(lastStatus.logMode || {}), [p]: m }; renderModes(); }
+    post('/api/log-mode?p=' + p + '&mode=' + m);
+  });
+
+  function applyPlatform() {
+    document.querySelectorAll('.ios-only').forEach((el) => el.classList.toggle('hide', platform !== 'ios'));
+    applyTop();
+    document.querySelectorAll('.android-only').forEach((el) => el.classList.toggle('hide', platform !== 'android'));
+    document.querySelectorAll('[data-plat]').forEach((b) => b.classList.toggle('sel', b.dataset.plat === platform));
+  }
+  document.querySelectorAll('[data-plat]').forEach((b) => b.onclick = () => {
+    platform = b.dataset.plat;
+    try { sessionStorage.setItem('phonelab-platform', platform); localStorage.setItem('phonelab-platform', platform); } catch {}
+    applyPlatform(); if (lastStatus) { renderStatus(lastStatus); $('caps-json').textContent = JSON.stringify(lastStatus.capabilities[platform], null, 2); }
+  });
+
+  function setSt(id, state, text) {
+    const el = $(id);
+    el.classList.remove('on', 'off', 'wait'); el.classList.add(state);
+    el.lastElementChild.textContent = text;
+  }
+
+  function renderWda(w) {
+    const date = w.expires ? new Date(w.expires).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+    if (w.renewing) setSt('st-wda', 'wait', t('wdaRenewing'));
+    else if (w.daysLeft === null) setSt('st-wda', w.checkedAt ? 'off' : 'wait', t('wdaUnknown'));
+    else if (w.daysLeft <= 0) setSt('st-wda', 'off', t('wdaExpired'));
+    else if (w.daysLeft < 1) setSt('st-wda', 'wait', t('wdaHours'));
+    else setSt('st-wda', w.daysLeft <= 2 ? 'wait' : 'on', fill('wdaDays', { n: Math.floor(w.daysLeft) }));
+    $('wda-left').textContent = w.daysLeft === null ? t('wdaLeftNone')
+      : (w.daysLeft <= 0 ? fill('wdaLeftExpired', { d: date }) : fill('wdaLeft', { d: date, n: Math.max(0, Math.floor(w.daysLeft)) }));
+  }
+
+  function renderStatus(s) {
+    if (platform === 'ios') {
+      const d = s.device;
+      if (d.udid && d.connected) setSt('st-device', 'on', `${d.name} · iOS ${d.os}`);
+      else if (d.udid) setSt('st-device', 'wait', `${d.name}: ${t('iphoneOffline')}`);
+      else setSt('st-device', d.checkedAt ? 'off' : 'wait', d.checkedAt ? t('iphoneNotFound') : t('iphoneChecking'));
+    } else {
+      const a = s.android;
+      if (a.state === 'no-adb') setSt('st-device', 'off', t('noAdb'));
+      else if (a.state === 'device') setSt('st-device', 'on', `${a.name}${a.os ? ' · Android ' + a.os : ''}`);
+      else if (a.state === 'unauthorized') setSt('st-device', 'wait', `${a.name}: ${t('androidUnauthorized')}`);
+      else if (a.state) setSt('st-device', 'wait', `${a.name}: ${t('androidOffline')}`);
+      else setSt('st-device', a.checkedAt ? 'off' : 'wait', a.checkedAt ? t('androidNotFound') : t('androidChecking'));
+    }
+    renderWda(s.wda);
+    setSt('st-tunnel', s.tunnelReady ? 'on' : (s.tunnel || s.askingPassword ? 'wait' : 'off'), s.tunnelReady ? t('tunnelOn') : (s.tunnel || s.askingPassword ? t('tunnelStarting') : t('tunnelOff')));
+    setSt('st-appium', s.appium.ready ? 'on' : (s.appium.running ? 'wait' : 'off'),
+      s.appium.ready ? t('appiumOn') : (s.appium.running ? t('appiumStarting') : t('appiumOff')));
+  }
+
+  async function post(url) { try { await fetch(url, { method: 'POST', headers: { 'X-Phone-Lab': '1' } }); } catch {} setTimeout(refresh, 500); }
+
+  async function refresh() {
+    let s;
+    try { s = await (await fetch('/api/status')).json(); } catch { return; }
+    lastStatus = s;
+    renderStatus(s);
+    if (!autoSwitched && s.tunnelReady) { autoSwitched = true; topLog = 'iphone'; applyTop(); }
+    renderModes();
+    $('caps-json').textContent = JSON.stringify(s.capabilities[platform], null, 2);
+    if (s.appium.ready && !inspectorLoaded) {
+      $('inspector').src = s.inspectorUrl; $('inspector-wait').style.display = 'none'; inspectorLoaded = true;
+    }
+    if (!s.appium.running && inspectorLoaded) {
+      $('inspector').removeAttribute('src'); $('inspector-wait').style.display = 'flex'; inspectorLoaded = false;
+    }
+  }
+
+  const ANSI = { 30:'gray', 31:'red', 32:'green', 33:'yellow', 34:'blue', 35:'magenta', 36:'cyan', 37:'white',
+    90:'gray', 91:'red', 92:'green', 93:'yellow', 94:'blue', 95:'magenta', 96:'cyan', 97:'white' };
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+
+  function guessColor(line) {
+    if (/^\d\d-\d\d [\d:.]+ [EF]\//.test(line) || /<(Error|Fault)>/.test(line)) return 'red';
+    if (/^\d\d-\d\d [\d:.]+ W\//.test(line)) return 'yellow';
+    if (/\b(error|failed|fail|exception|ERR!|refused|denied|crash|crashed|fatal)\b/i.test(line)) return 'red';
+    if (/\bwarn(ing)?\b/i.test(line)) return 'yellow';
+    if (/(listening|started|ready|created|connected|success|running|Welcome)/i.test(line)) return 'green';
+    if (/^\s*\[HTTP\]|-->|<--/.test(line)) return 'cyan';
+    if (/^\s*\[(XCUITest|WD Proxy|WebDriverAgent|DevCon)/.test(line)) return 'blue';
+    if (/^\s*\[(Appium|AppiumDriver|Inspector)/.test(line)) return 'magenta';
+    return '';
+  }
+
+  function renderLine(line) {
+    if (line.includes('\u001b[')) {
+      let out = '', cls = [], last = 0;
+      const re = /\u001b\[([0-9;]*)m/g; let m;
+      while ((m = re.exec(line))) {
+        out += cls.length ? `<span class="${cls.join(' ')}">${esc(line.slice(last, m.index))}</span>` : esc(line.slice(last, m.index));
+        last = re.lastIndex;
+        for (const c of (m[1] || '0').split(';').map(Number)) {
+          if (c === 0) cls = [];
+          else if (c === 39) cls = cls.filter((x) => x === 'c-bold');
+          else if (c === 1) cls.push('c-bold');
+          else if (ANSI[c]) cls = cls.filter((x) => !x.startsWith('c-') || x === 'c-bold').concat('c-' + ANSI[c]);
+        }
+      }
+      out += cls.length ? `<span class="${cls.join(' ')}">${esc(line.slice(last))}</span>` : esc(line.slice(last));
+      return out;
+    }
+    const c = guessColor(line);
+    const ts = line.match(/^(\d{4}-\d\d-\d\d[ T][\d:.]+Z?\s*|\d\d:\d\d:\d\d(\.\d+)?\s*)/);
+    const head = ts ? `<span class="c-gray">${esc(ts[0])}</span>` : '';
+    const body = esc(ts ? line.slice(ts[0].length) : line);
+    return head + (c ? `<span class="c-${c}">${body}</span>` : body);
+  }
+
+  function follow(name) {
+    const el = $('log-' + name);
+    let pending = '';
+    const es = new EventSource('/api/logs/' + name);
+    es.onmessage = (e) => {
+      const text = JSON.parse(e.data);
+      if (text === '\u0000RESET') { el.innerHTML = ''; pending = ''; return; }
+      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+      const lines = (pending + text).split('\n');
+      pending = lines.pop();
+      if (lines.length) el.insertAdjacentHTML('beforeend', lines.map((l) => renderLine(l) + '\n').join(''));
+      while (el.childNodes.length > 12000) el.removeChild(el.firstChild);
+      if (atBottom) el.scrollTop = el.scrollHeight;
+    };
+  }
+
+  $('btn-start').onclick = () => post('/api/start?for=' + platform);
+  $('btn-stop').onclick = () => post('/api/stop');
+  $('btn-restart').onclick = () => { inspectorLoaded = false; post('/api/appium/restart?for=' + platform); };
+  $('btn-reload').onclick = () => { if (lastStatus && lastStatus.appium.ready) $('inspector').src = lastStatus.inspectorUrl; };
+  $('btn-newtab').onclick = () => window.open('/?p=' + (platform === 'ios' ? 'android' : 'ios'), '_blank');
+  $('btn-caps').onclick = () => $('caps-dialog').showModal();
+  $('st-wda').onclick = () => $('wda-dialog').showModal();
+  $('btn-wda-close').onclick = () => $('wda-dialog').close();
+  $('btn-wda-open').onclick = () => post('/api/wda/open');
+  $('btn-wda-renew').onclick = async () => {
+    let r = {};
+    try { r = await (await fetch('/api/wda/renew', { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).json(); } catch {}
+    if (r.result === 'no-iphone') alertLine(t('wdaNoIphone'));
+    if (r.result === 'busy') alertLine(t('wdaBusy'));
+    setTimeout(refresh, 500);
+  };
+  function alertLine(text) { $('log-wda').insertAdjacentHTML('beforeend', `<span class="c-yellow">${esc(text)}</span>\n`); }
+  $('btn-caps-close').onclick = () => $('caps-dialog').close();
+  $('btn-help').onclick = () => window.open('/guide', '_blank');
+  $('btn-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('caps-json').textContent); } catch {}
+    $('btn-copy').textContent = t('copied'); setTimeout(() => { $('btn-copy').textContent = t('copy'); }, 1500);
+  };
+  $('btn-quit').onclick = async () => {
+    if (!confirm(t('quitConfirm'))) return;
+    try { await fetch('/api/quit', { method: 'POST', headers: { 'X-Phone-Lab': '1' } }); } catch {}
+    $('stopped').style.display = 'flex';
+  };
+  $('btn-clear-top').onclick = () => { $('log-' + topLog).innerHTML = ''; };
+  async function api(url) {
+    try { return await (await fetch(url, { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).json(); } catch { return {}; }
+  }
+  function flash(id, key, back) { $(id).textContent = t(key); setTimeout(() => { $(id).textContent = t(back); }, 2500); }
+  $('btn-save').onclick = async () => { await api('/api/save-logs?p=' + platform); flash('btn-save', 'saved', 'saveLogs'); };
+  $('btn-shot').onclick = async () => {
+    const r = await api('/api/screenshot?p=' + platform);
+    flash('btn-shot', r.file ? 'shotSaved' : 'noSession', 'shot');
+  };
+  $('btn-folder').onclick = () => api('/api/open-folder?p=' + platform);
+  document.querySelectorAll('[data-clear]').forEach((b) => b.onclick = () => { $('log-' + b.dataset.clear).innerHTML = ''; });
+
+  applyLang();
+  applyPlatform();
+  follow('tunnel');
+  follow('android');
+  follow('iphone');
+  follow('appium');
+  follow('wda');
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

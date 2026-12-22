@@ -1,0 +1,15 @@
+-- Phone Lab launcher. Built by install.command; edit the template, not the app.
+set labDir to "__LAB_DIR__"
+set labPort to "__PORT__"
+try
+	do shell script quoted form of (labDir & "/start-server.sh")
+on error errText
+	display dialog "Phone Lab could not start:" & return & errText buttons {"OK"} default button 1 with icon stop
+	return
+end try
+do shell script "/usr/bin/curl -s -m 2 -X POST -H 'X-Phone-Lab: 1' http://127.0.0.1:" & labPort & "/api/start || true"
+try
+	do shell script "open -a 'Google Chrome' http://localhost:" & labPort
+on error
+	do shell script "open http://localhost:" & labPort
+end try

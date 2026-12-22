@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Lab · Guide</title>
+<link rel="icon" href="/icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#ffffff; --side:#f5f5f7; --line:#e5e5ea; --text:#1d1d1f; --muted:#6e6e73; --blue:#007aff; --code:#1e1e1e; --code-text:#d4d4d4; --note:#fff8e1; --note-line:#f5d77a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#1c1c1e; --side:#2c2c2e; --line:#3a3a3c; --text:#f2f2f7; --muted:#98989d; --code:#111113; --note:#3a3220; --note-line:#7a6326; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; }
+  .top { position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:10px; padding:10px 20px; background:var(--side); border-bottom:1px solid var(--line); }
+  .top img { width:24px; height:24px; } .top b { font-size:14px; } .spacer { flex:1; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { border:0; background:transparent; color:var(--text); padding:3px 10px; font:inherit; font-size:12px; cursor:pointer; }
+  .seg button.sel { background:var(--blue); color:#fff; }
+  .wrap { display:grid; grid-template-columns:220px minmax(0,1fr); max-width:1100px; margin:0 auto; }
+  nav { position:sticky; top:49px; align-self:start; padding:24px 16px; font-size:13px; }
+  nav a { display:block; color:var(--muted); text-decoration:none; padding:4px 8px; border-radius:6px; }
+  nav a:hover { background:var(--side); color:var(--text); }
+  article { padding:24px 32px 80px; max-width:800px; }
+  h1 { font-size:26px; margin:0 0 8px; } h2 { font-size:19px; margin:36px 0 8px; padding-top:8px; border-top:1px solid var(--line); } h3 { font-size:15px; margin:20px 0 6px; }
+  p, li { color:var(--text); } .muted { color:var(--muted); }
+  ol, ul { padding-left:22px; } li { margin-bottom:6px; }
+  code { font:13px "SF Mono", Menlo, monospace; background:var(--side); padding:1px 5px; border-radius:4px; }
+  .cmd { position:relative; margin:8px 0 14px; }
+  .cmd pre { margin:0; background:var(--code); color:var(--code-text); padding:12px 90px 12px 14px; border-radius:8px; overflow:auto; font:13px/1.5 "SF Mono", Menlo, monospace; }
+  .cmd button { position:absolute; top:8px; right:8px; background:#3a3a3c; color:#fff; border:0; border-radius:6px; padding:3px 10px; font-size:12px; cursor:pointer; }
+  .note { background:var(--note); border:1px solid var(--note-line); border-radius:8px; padding:10px 14px; margin:12px 0; }
+  table { border-collapse:collapse; width:100%; font-size:14px; margin:8px 0; }
+  td, th { border-bottom:1px solid var(--line); padding:8px 6px; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  [data-lang] { display:none; }
+  @media (max-width:800px) { .wrap { grid-template-columns:1fr; } nav { display:none; } article { padding:20px; } }
+</style>
+</head>
+<body>
+<div class="top"><img src="/icon.png" alt=""><b>Phone Lab</b><span class="spacer"></span>
+  <div class="seg"><button data-setlang="en">EN</button><button data-setlang="ru">RU</button></div></div>
+
+<div data-lang="en">
+<div class="wrap">
+<nav>
+  <a href="#en-what">What it is</a><a href="#en-need">What you need</a><a href="#en-tools">1. Check the Mac</a><a href="#en-iphone">2. Prepare the iPhone</a>
+  <a href="#en-install">3. Install Phone Lab</a><a href="#en-wda">4. WebDriverAgent</a><a href="#en-session">Every session</a><a href="#en-android">Android</a><a href="#en-both">iPhone and Android together</a><a href="#en-logs">Logs and crashes</a><a href="#en-claude">Let Claude test</a><a href="#en-faq">Problems and fixes</a>
+</nav>
+<article>
+<h1>Phone Lab guide</h1>
+<p class="muted">Control a real iPhone from your browser: tap, swipe, type, take screenshots. For you or for Claude.</p>
+
+<h2 id="en-what">What it is</h2>
+<p>Phone Lab is a small program on your Mac. When you open it, it starts everything needed to control the iPhone connected by cable, and opens a page in Chrome:</p>
+<ul>
+  <li><b>Appium Inspector</b> (left) – shows the phone screen. A click on the picture taps the phone.</li>
+  <li><b>Tunnel</b> (right, top) – the connection between the Mac and the iPhone. It needs your Mac password, that's why Phone Lab asks for it.</li>
+  <li><b>Appium server</b> (right, bottom) – takes commands like "tap here" and passes them to the phone.</li>
+</ul>
+<p>The setup below is done once per Mac and phone (about 1 hour). After that, every session is: connect the phone → open Phone Lab → work.</p>
+<div class="note">Commands in grey boxes go into the Mac's <b>Terminal</b> app: <b>Cmd + Space</b> → type <b>Terminal</b> → <b>Enter</b>. Click <b>Copy</b>, paste into Terminal, press <b>Enter</b>, wait until it finishes. The folder doesn't matter. When a command starts with <code>sudo</code>, Terminal asks for your Mac password – nothing shows while you type it, that's normal.</div>
+
+<h2 id="en-need">What you need</h2>
+<ul>
+  <li>A Mac with <b>Xcode</b> (free in the App Store) and <b>Google Chrome</b>.</li>
+  <li>An <b>iPhone</b> with the app you want to test, and a USB cable.</li>
+  <li>An <b>Apple ID</b> (a free one is enough).</li>
+</ul>
+
+<h2 id="en-tools">1. Check the Mac</h2>
+<p>Xcode tools – should print a path like /Applications/Xcode.app/…:</p>
+<div class="cmd"><pre>xcode-select -p</pre></div>
+<p>If not, open Xcode once, accept the license, then run:</p>
+<div class="cmd"><pre>sudo xcode-select -s /Applications/Xcode.app/Contents/Developer</pre></div>
+<p>Node.js – should print a version number:</p>
+<div class="cmd"><pre>node -v</pre></div>
+<p>If it says "command not found", install the <b>LTS</b> version from <a href="https://nodejs.org" target="_blank">nodejs.org</a>, then close and reopen Terminal.</p>
+<p>Add your Apple ID to Xcode: <b>Xcode → Settings → Accounts → + → Apple ID</b>.</p>
+
+<h2 id="en-iphone">2. Prepare the iPhone</h2>
+<ol>
+  <li>Connect the iPhone to the Mac with the cable and unlock it. On <b>"Trust This Computer?"</b> tap <b>Trust</b> and enter the phone passcode.</li>
+  <li>Open <b>Xcode</b>. It sees the phone and asks to pair it – click <b>Pair</b> and accept on the phone. New Xcode versions have no "Devices and Simulators" window, so if nothing appears, check the phone and pair it from Terminal (take the Identifier from the first command):
+    <div class="cmd"><pre>xcrun devicectl list devices</pre></div>
+    <div class="cmd"><pre>xcrun devicectl manage pair --device PASTE-IDENTIFIER</pre></div></li>
+  <li>Turn on Developer Mode: <b>Settings → Privacy &amp; Security → Developer Mode → On</b>. The phone restarts; confirm <b>Turn On</b>.
+    <div class="note">No "Developer Mode" in Settings? It appears only after the phone is trusted and paired with Xcode (steps 1–2). Keep the cable in and Xcode open, wait a minute, close Settings completely and open it again.</div></li>
+  <li>For testing, set <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b> (turn it back afterwards).</li>
+</ol>
+
+<h2 id="en-install">3. Install Phone Lab</h2>
+<ol>
+  <li>Open the <b>phone-lab</b> folder in Finder and double-click <b>install.command</b>. If macOS says it can't be opened, right-click it → <b>Open</b> → <b>Open</b>.</li>
+  <li>It checks Node.js and installs <b>Appium</b>, the <b>iPhone driver</b> and <b>Appium Inspector</b> if they are missing.</li>
+  <li>It asks for the <b>WebDriverAgent bundle ID</b>. The first time you don't have it yet: just press <b>Enter</b>. The installer opens the WebDriverAgent project in Xcode – do step 4, then run install.command again and type the bundle ID.</li>
+  <li>At the end <b>Phone Lab</b> appears in your <b>Applications</b> folder (the one in your home folder). Drag it to the Dock if you like.</li>
+</ol>
+<p class="muted">If the Appium install fails with <b>EACCES</b> (permission denied), run this and start install.command again:</p>
+<div class="cmd"><pre>sudo chown -R $(whoami) ~/.npm</pre></div>
+
+<h2 id="en-wda">4. WebDriverAgent (the helper app on the phone)</h2>
+<p>WebDriverAgent is the small app on the iPhone that actually taps. While it works, the phone shows "Automation Running". It must be signed with your Apple ID once.</p>
+<ol>
+  <li>Open the project (install.command does it for you, or run):
+    <div class="cmd"><pre>appium driver run xcuitest open-wda</pre></div></li>
+  <li>In Xcode, click the blue <b>WebDriverAgent</b> project on the left, select the target <b>WebDriverAgentRunner</b>, open the <b>Signing &amp; Capabilities</b> tab.</li>
+  <li>Tick <b>Automatically manage signing</b>, choose <b>Team</b> = your Apple ID (Personal Team).</li>
+  <li>Change <b>Bundle Identifier</b> to something unique, e.g. <code>com.yourname.WebDriverAgentRunner</code>. Write it down – this is the bundle ID Phone Lab asks for.</li>
+  <li>If <b>WebDriverAgentLib</b> shows a signing error, choose the same Team there.</li>
+  <li>At the top of Xcode pick <b>your iPhone</b> as the device (if Signing says "no devices", this is why) and <b>WebDriverAgentRunner</b> as the scheme.</li>
+  <li><b>Product → Test</b> (Cmd + U). The Mac asks for your login password for the signing key – enter it and click <b>Always Allow</b>.</li>
+  <li>The phone says "Untrusted Developer": on the iPhone open <b>Settings → General → VPN &amp; Device Management → your Apple ID → Trust</b>. Run Product → Test again.</li>
+  <li>When the phone shows <b>"Automation Running"</b>, it works. Click <b>Stop</b> (the square) in Xcode – the app stays on the phone.</li>
+</ol>
+<div class="note">With a free Apple ID the signature lasts <b>7 days</b>. Phone Lab shows how many days are left (<b>WDA</b> at the top). Click it and press <b>Renew</b>: Phone Lab rebuilds and reinstalls the app by itself in 1–3 minutes (iPhone on the cable and unlocked). On Start it also renews by itself when less than 1 day is left. If renewing fails, repeat steps 6–9 here.</div>
+
+<h2 id="en-session">Every session</h2>
+<ol>
+  <li>Connect and unlock the iPhone.</li>
+  <li>Open <b>Phone Lab</b> and enter your Mac password. Chrome opens the Phone Lab page.</li>
+  <li>Wait until the three dots at the top are green: iPhone, Tunnel, Appium.</li>
+  <li>Click <b>Capabilities</b> → <b>Copy</b>. In the Inspector switch the capabilities editor to <b>JSON</b>, paste, click <b>Save As</b> (first time only), then <b>Start Session</b>.</li>
+  <li>The phone screen appears on the left. <b>Tap/Swipe</b> mode – a click taps the phone. <b>Refresh</b> updates the picture. <b>Download Screenshot</b> saves a full-size screenshot.</li>
+  <li>When done: <b>Quit Session</b> in the Inspector → <b>Quit</b> in Phone Lab → Auto-Lock back on the phone.</li>
+</ol>
+
+<h2 id="en-android">Android</h2>
+<p>Android is simpler: no tunnel, no Mac password, no 7-day signature.</p>
+<ol>
+  <li>When install.command asks <b>Set up Android too?</b>, type <code>y</code>. It installs <code>adb</code> with Homebrew and the Android driver.</li>
+  <li>On the phone turn on developer options: <b>Settings → About phone</b>, tap <b>Build number</b> 7 times.</li>
+  <li><b>Settings → System → Developer options → USB debugging</b> – on. (On Samsung/Xiaomi the menu names differ a little.)</li>
+  <li>Connect the phone with a cable. On the phone tap <b>Allow</b> (tick "Always allow from this computer").</li>
+  <li>In Phone Lab click <b>Android</b> at the top. The dot shows the phone model and Android version.</li>
+  <li>Click <b>Start</b>, then <b>Capabilities</b> → <b>Copy</b>, paste into the Inspector, <b>Save As</b> (e.g. <code>Android</code>), <b>Start Session</b>. The first session installs Appium's helper apps on the phone – about a minute.</li>
+</ol>
+<p class="muted">The top-right panel shows crashes and JavaScript errors of apps on the phone (<code>adb logcat</code>), without the system noise.</p>
+
+<h2 id="en-both">iPhone and Android together</h2>
+<ol>
+  <li>Connect both phones. In Phone Lab click <b>Second tab</b> – a second Phone Lab tab opens for the other phone.</li>
+  <li>In each tab start its own session (iPhone set in one, Android set in the other). Both work at the same time.</li>
+  <li><b>Restart</b>, <b>Stop</b> and <b>Quit</b> act on both tabs – Appium is shared.</li>
+</ol>
+
+<h2 id="en-logs">Logs and crashes</h2>
+<ul>
+  <li><b>iPhone log</b> (top right, iPhone mode) and <b>Android log</b> (top right, Android mode). The iPhone log opens by itself when the tunnel is ready; the <b>Tunnel</b> button shows the tunnel log again.</li>
+  <li><b>Crashes</b>: only crashes and JavaScript errors of apps on the phone, without the system noise.</li>
+  <li><b>Whole app</b>: everything the app you test writes to the log. Phone Lab follows the app that is open on the phone (on the iPhone it needs a started session in the Inspector). Crashes are shown too.</li>
+  <li>Every day Phone Lab makes a folder in <b>Downloads</b> for each phone, for example <b>Phone Lab iPhone 2026-12-21</b>. <b>Folder</b> opens it.</li>
+  <li><b>Screenshot</b>: saves the phone screen there as <b>18-05-12 iPhone.png</b> (needs a started session).</li>
+  <li><b>Save logs</b>: saves the current logs there as one file <b>18-05-12 logs.txt</b> – attach it to a bug.</li>
+  <li>Old logs are not lost on restart: before a log starts over, its copy goes to <b>phone-lab/logs/history</b>. Copies older than 14 days are deleted.</li>
+</ul>
+
+<h2 id="en-claude">Let Claude test</h2>
+<ol>
+  <li>Install the <b>Claude in Chrome</b> extension once: <a href="https://claude.ai/chrome" target="_blank">claude.ai/chrome</a>. Keep Chrome open while testing.</li>
+  <li>Start a session (above) and tell Claude: "Phone Lab is open at <code>http://localhost:4800</code>, check this: …".</li>
+  <li>The first time, Chrome asks whether Claude may use <b>localhost</b> – click <b>Allow</b>. Then Claude taps, scrolls and takes screenshots by itself.</li>
+  <li>Some things Claude doesn't type for you: passwords on servers whose address doesn't say it's a test one, and sign-ins to Instagram, TikTok, Google and other services. Type them yourself on the phone; Claude waits.</li>
+</ol>
+
+<h2 id="en-faq">Problems and fixes</h2>
+<table>
+<tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>iPhone: not found</td><td>Reconnect the cable, unlock the phone, tap Trust. The dot updates in about 10 seconds.</td></tr>
+<tr><td>Tunnel: stopped</td><td>Click Quit, open Phone Lab again and enter the Mac password.</td></tr>
+<tr><td>Start Session: error about a tunnel / RemoteXPC</td><td>Wait for the green Tunnel dot, then try again.</td></tr>
+<tr><td>Start Session: error about WebDriverAgent</td><td>The 7-day signature expired, or the bundle ID is wrong. Repeat step 4 (6–9); check the bundle ID by running install.command again.</td></tr>
+<tr><td>"Untrusted Developer" on the phone</td><td>Settings → General → VPN &amp; Device Management → your Apple ID → Trust.</td></tr>
+<tr><td>No Developer Mode in Settings</td><td>Trust + pair with Xcode first (part 2), then reopen Settings.</td></tr>
+<tr><td>The Inspector area is empty</td><td>Click Reload.</td></tr>
+<tr><td>A tap does nothing</td><td>Click Refresh in the Inspector, then tap again.</td></tr>
+<tr><td>Text typed quickly loses letters</td><td>Type slower.</td></tr>
+<tr><td>WDA: ? or expired</td><td>Click WDA → Renew. If it fails, click Open in Xcode and repeat step 4 (6–9).</td></tr>
+<tr><td>Android: not found / tap "Allow"</td><td>USB debugging on, cable connected, tap Allow on the phone. A charge-only cable doesn't work.</td></tr>
+<tr><td>Android: adb is not installed</td><td>Run install.command again and answer <code>y</code> to Android.</td></tr>
+<tr><td>Something is stuck</td><td>Restart; if that doesn't help, Quit and open Phone Lab again.</td></tr>
+</table>
+<p class="muted">Logs are saved in the <b>phone-lab/logs</b> folder (tunnel.log, appium.log, server.log) – send them to whoever helps you.</p>
+<div class="note"><b>Safety.</b> While Phone Lab runs, the phone can be controlled from this Mac's browser. Quit it when you're done. On a work phone, stay inside the app you test.</div>
+</article></div></div>
+
+<div data-lang="ru">
+<div class="wrap">
+<nav>
+  <a href="#ru-what">Что это</a><a href="#ru-need">Что нужно</a><a href="#ru-tools">1. Проверка Mac</a><a href="#ru-iphone">2. Подготовка iPhone</a>
+  <a href="#ru-install">3. Установка Phone Lab</a><a href="#ru-wda">4. WebDriverAgent</a><a href="#ru-session">Каждый раз</a><a href="#ru-android">Android</a><a href="#ru-both">iPhone и Android вместе</a><a href="#ru-logs">Логи и краши</a><a href="#ru-claude">Тесты с Claude</a><a href="#ru-faq">Проблемы и решения</a>
+</nav>
+<article>
+<h1>Инструкция Phone Lab</h1>
+<p class="muted">Управление настоящим iPhone из браузера: нажатия, свайпы, ввод текста, скриншоты. Для тебя или для Claude.</p>
+
+<h2 id="ru-what">Что это</h2>
+<p>Phone Lab — маленькая программа на Mac. При запуске она включает всё, что нужно для управления iPhone, подключённым проводом, и открывает страницу в Chrome:</p>
+<ul>
+  <li><b>Appium Inspector</b> (слева) — показывает экран телефона. Клик по картинке нажимает на телефоне.</li>
+  <li><b>Tunnel</b> (справа сверху) — соединение между Mac и iPhone. Ему нужен пароль от Mac, поэтому Phone Lab его спрашивает.</li>
+  <li><b>Appium server</b> (справа снизу) — получает команды вроде «нажми сюда» и передаёт их телефону.</li>
+</ul>
+<p>Подготовка ниже делается один раз на каждый Mac и телефон (около часа). Дальше каждый раз: подключил телефон → открыл Phone Lab → работаешь.</p>
+<div class="note">Команды в серых блоках вводятся в программе <b>Terminal</b> на Mac: <b>Cmd + Пробел</b> → набери <b>Terminal</b> → <b>Enter</b>. Нажми <b>Копировать</b>, вставь в Terminal, нажми <b>Enter</b> и дождись окончания. Папка не важна. Если команда начинается с <code>sudo</code>, Terminal спросит пароль от Mac — при вводе символы не видны, так и должно быть.</div>
+
+<h2 id="ru-need">Что нужно</h2>
+<ul>
+  <li>Mac с <b>Xcode</b> (бесплатно в App Store) и <b>Google Chrome</b>.</li>
+  <li><b>iPhone</b> с приложением, которое тестируешь, и USB-провод.</li>
+  <li><b>Apple ID</b> (подойдёт бесплатный).</li>
+</ul>
+
+<h2 id="ru-tools">1. Проверка Mac</h2>
+<p>Инструменты Xcode — должен показаться путь вроде /Applications/Xcode.app/…:</p>
+<div class="cmd"><pre>xcode-select -p</pre></div>
+<p>Если нет — открой Xcode один раз, прими лицензию и выполни:</p>
+<div class="cmd"><pre>sudo xcode-select -s /Applications/Xcode.app/Contents/Developer</pre></div>
+<p>Node.js — должен показаться номер версии:</p>
+<div class="cmd"><pre>node -v</pre></div>
+<p>Если пишет «command not found», поставь версию <b>LTS</b> с сайта <a href="https://nodejs.org" target="_blank">nodejs.org</a>, потом закрой и снова открой Terminal.</p>
+<p>Добавь свой Apple ID в Xcode: <b>Xcode → Settings → Accounts → + → Apple ID</b>.</p>
+
+<h2 id="ru-iphone">2. Подготовка iPhone</h2>
+<ol>
+  <li>Подключи iPhone к Mac проводом и разблокируй. На вопрос <b>«Доверять этому компьютеру?»</b> нажми <b>Доверять</b> и введи код телефона.</li>
+  <li>Открой <b>Xcode</b>. Он увидит телефон и предложит сопряжение — нажми <b>Pair</b> и подтверди на телефоне. В новых версиях Xcode нет окна «Devices and Simulators», поэтому если ничего не появилось — проверь телефон и подключи его через Terminal (Identifier возьми из первой команды):
+    <div class="cmd"><pre>xcrun devicectl list devices</pre></div>
+    <div class="cmd"><pre>xcrun devicectl manage pair --device PASTE-IDENTIFIER</pre></div></li>
+  <li>Включи режим разработчика: <b>Settings → Privacy &amp; Security → Developer Mode → On</b>. Телефон перезагрузится — подтверди <b>Turn On</b>.
+    <div class="note">Нет пункта Developer Mode в настройках? Он появляется только после «Доверять» и сопряжения с Xcode (шаги 1–2). Не вынимай провод, держи Xcode открытым, подожди минуту, полностью закрой «Настройки» и открой снова.</div></li>
+  <li>На время тестов поставь <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b> (потом верни).</li>
+</ol>
+
+<h2 id="ru-install">3. Установка Phone Lab</h2>
+<ol>
+  <li>Открой папку <b>phone-lab</b> в Finder и дважды щёлкни <b>install.command</b>. Если macOS не даёт открыть — правой кнопкой → <b>Открыть</b> → <b>Открыть</b>.</li>
+  <li>Он проверит Node.js и поставит <b>Appium</b>, <b>драйвер для iPhone</b> и <b>Appium Inspector</b>, если их нет.</li>
+  <li>Он спросит <b>bundle ID WebDriverAgent</b>. В первый раз его ещё нет — просто нажми <b>Enter</b>. Установщик откроет проект WebDriverAgent в Xcode — сделай шаг 4, потом снова запусти install.command и введи bundle ID.</li>
+  <li>В конце <b>Phone Lab</b> появится в папке <b>«Программы»</b> (в твоей домашней папке). Можно перетащить его в Dock.</li>
+</ol>
+<p class="muted">Если установка Appium падает с ошибкой <b>EACCES</b> (нет прав), выполни это и снова запусти install.command:</p>
+<div class="cmd"><pre>sudo chown -R $(whoami) ~/.npm</pre></div>
+
+<h2 id="ru-wda">4. WebDriverAgent (помощник на телефоне)</h2>
+<p>WebDriverAgent — маленькое приложение на iPhone, которое и нажимает. Пока оно работает, на телефоне написано «Automation Running». Его один раз нужно подписать своим Apple ID.</p>
+<ol>
+  <li>Открой проект (install.command делает это сам, или выполни):
+    <div class="cmd"><pre>appium driver run xcuitest open-wda</pre></div></li>
+  <li>В Xcode нажми слева синий проект <b>WebDriverAgent</b>, выбери цель <b>WebDriverAgentRunner</b>, открой вкладку <b>Signing &amp; Capabilities</b>.</li>
+  <li>Поставь галочку <b>Automatically manage signing</b>, в <b>Team</b> выбери свой Apple ID (Personal Team).</li>
+  <li>Поменяй <b>Bundle Identifier</b> на свой, например <code>com.yourname.WebDriverAgentRunner</code>. Запиши его — это тот bundle ID, который спрашивает Phone Lab.</li>
+  <li>Если у <b>WebDriverAgentLib</b> ошибка подписи — выбери там тот же Team.</li>
+  <li>Вверху Xcode выбери устройство <b>свой iPhone</b> (если в подписи написано «no devices» — дело в этом) и схему <b>WebDriverAgentRunner</b>.</li>
+  <li><b>Product → Test</b> (Cmd + U). Mac спросит пароль для ключа подписи — введи пароль от Mac и нажми <b>Always Allow</b>.</li>
+  <li>На телефоне ошибка «Untrusted Developer»: открой на iPhone <b>Settings → General → VPN &amp; Device Management → свой Apple ID → Trust</b>. Снова запусти Product → Test.</li>
+  <li>Когда на телефоне появится <b>«Automation Running»</b> — всё работает. Нажми <b>Stop</b> (квадрат) в Xcode — приложение останется на телефоне.</li>
+</ol>
+<div class="note">С бесплатным Apple ID подпись действует <b>7 дней</b>. Phone Lab показывает, сколько осталось (<b>WDA</b> вверху). Нажми на него и затем <b>Продлить</b>: Phone Lab сам пересоберёт и переустановит приложение за 1–3 минуты (iPhone на проводе и разблокирован). При запуске он и сам продлит, если остался меньше 1 дня. Если не получилось — повтори здесь шаги 6–9.</div>
+
+<h2 id="ru-session">Каждый раз при тестировании</h2>
+<ol>
+  <li>Подключи и разблокируй iPhone.</li>
+  <li>Открой <b>Phone Lab</b> и введи пароль от Mac. Chrome откроет страницу Phone Lab.</li>
+  <li>Подожди, пока три точки сверху станут зелёными: iPhone, Tunnel, Appium.</li>
+  <li>Нажми <b>Capabilities</b> → <b>Скопировать</b>. В Inspector переключи редактор capabilities на <b>JSON</b>, вставь, нажми <b>Save As</b> (только в первый раз) и <b>Start Session</b>.</li>
+  <li>Слева появится экран телефона. Режим <b>Tap/Swipe</b> — клик нажимает на телефоне. <b>Refresh</b> обновляет картинку. <b>Download Screenshot</b> сохраняет скриншот в полном размере.</li>
+  <li>Когда закончил: <b>Quit Session</b> в Inspector → <b>Выйти</b> в Phone Lab → верни автоблокировку на телефоне.</li>
+</ol>
+
+<h2 id="ru-android">Android</h2>
+<p>С Android проще: нет туннеля, пароля Mac и подписи на 7 дней.</p>
+<ol>
+  <li>Когда install.command спросит <b>Set up Android too?</b>, введи <code>y</code>. Он поставит <code>adb</code> через Homebrew и драйвер для Android.</li>
+  <li>На телефоне включи режим разработчика: <b>Настройки → О телефоне</b>, 7 раз нажми на <b>Номер сборки</b>.</li>
+  <li><b>Настройки → Система → Для разработчиков → Отладка по USB</b> — включить. (На Samsung/Xiaomi пункты называются чуть иначе.)</li>
+  <li>Подключи телефон проводом. На телефоне нажми <b>Разрешить</b> (поставь галочку «Всегда разрешать с этого компьютера»).</li>
+  <li>В Phone Lab нажми вверху <b>Android</b>. Точка покажет модель и версию Android.</li>
+  <li>Нажми <b>Запустить</b>, потом <b>Capabilities</b> → <b>Скопировать</b>, вставь в Inspector, <b>Save As</b> (например <code>Android</code>), <b>Start Session</b>. Первая сессия ставит на телефон помощники Appium — около минуты.</li>
+</ol>
+<p class="muted">Панель справа вверху показывает краши и JavaScript-ошибки приложений на телефоне (<code>adb logcat</code>), без системного шума.</p>
+
+<h2 id="ru-both">iPhone и Android вместе</h2>
+<ol>
+  <li>Подключи оба телефона. В Phone Lab нажми <b>Вторая вкладка</b> — откроется вторая вкладка Phone Lab для другого телефона.</li>
+  <li>В каждой вкладке запусти свою сессию (в одной набор для iPhone, в другой — для Android). Работают одновременно.</li>
+  <li><b>Перезапустить</b>, <b>Остановить</b> и <b>Выйти</b> действуют на обе вкладки — Appium у них общий.</li>
+</ol>
+
+<h2 id="ru-logs">Логи и краши</h2>
+<ul>
+  <li><b>Лог iPhone</b> (справа вверху, режим iPhone) и <b>Лог Android</b> (справа вверху, режим Android). Лог iPhone открывается сам, когда туннель готов; кнопка <b>Tunnel</b> снова показывает лог туннеля.</li>
+  <li><b>Краши</b>: только краши и JavaScript-ошибки приложений на телефоне, без системного шума.</li>
+  <li><b>Всё приложение</b>: всё, что тестируемое приложение пишет в лог. Phone Lab следит за приложением, открытым на телефоне (на айфоне нужна запущенная сессия в Inspector). Краши тоже видны.</li>
+  <li>Каждый день Phone Lab создаёт в <b>Загрузках</b> папку для каждого телефона, например <b>Phone Lab iPhone 2026-12-21</b>. Кнопка <b>Папка</b> открывает её.</li>
+  <li><b>Скриншот</b>: сохраняет туда экран телефона как <b>18-05-12 iPhone.png</b> (нужна запущенная сессия).</li>
+  <li><b>Сохранить логи</b>: сохраняет туда текущие логи одним файлом <b>18-05-12 logs.txt</b> — его можно приложить к багу.</li>
+  <li>При перезапуске старые логи не теряются: перед тем как лог начнётся заново, его копия уходит в <b>phone-lab/logs/history</b>. Копии старше 14 дней удаляются.</li>
+</ul>
+
+<h2 id="ru-claude">Тесты с Claude</h2>
+<ol>
+  <li>Один раз поставь расширение <b>Claude in Chrome</b>: <a href="https://claude.ai/chrome" target="_blank">claude.ai/chrome</a>. Во время тестов Chrome должен быть открыт.</li>
+  <li>Запусти сессию (см. выше) и напиши Claude: «Phone Lab открыт на <code>http://localhost:4800</code>, проверь вот это: …».</li>
+  <li>В первый раз Chrome спросит, можно ли Claude работать с <b>localhost</b> — нажми <b>Allow</b>. Дальше Claude сам нажимает, листает и делает скриншоты.</li>
+  <li>Кое-что Claude не вводит сам: пароли на серверах, у которых в адресе не видно, что они тестовые, и вход в Instagram, TikTok, Google и другие сервисы. Это вводишь сам на телефоне, Claude подождёт.</li>
+</ol>
+
+<h2 id="ru-faq">Проблемы и решения</h2>
+<table>
+<tr><th>Проблема</th><th>Что делать</th></tr>
+<tr><td>iPhone: не найден</td><td>Переподключи провод, разблокируй телефон, нажми «Доверять». Точка обновится секунд через 10.</td></tr>
+<tr><td>Tunnel: остановлен</td><td>Нажми «Выйти», снова открой Phone Lab и введи пароль от Mac.</td></tr>
+<tr><td>Start Session: ошибка про tunnel / RemoteXPC</td><td>Дождись зелёной точки Tunnel и попробуй ещё раз.</td></tr>
+<tr><td>Start Session: ошибка про WebDriverAgent</td><td>Закончились 7 дней подписи или неверный bundle ID. Повтори шаг 4 (пункты 6–9); bundle ID проверь, снова запустив install.command.</td></tr>
+<tr><td>На телефоне «Untrusted Developer»</td><td>Settings → General → VPN &amp; Device Management → свой Apple ID → Trust.</td></tr>
+<tr><td>Нет Developer Mode в настройках</td><td>Сначала «Доверять» и сопряжение с Xcode (часть 2), потом заново открой «Настройки».</td></tr>
+<tr><td>Слева пусто</td><td>Нажми «Обновить».</td></tr>
+<tr><td>Нажатие не срабатывает</td><td>Нажми Refresh в Inspector и попробуй ещё раз.</td></tr>
+<tr><td>При быстром вводе теряются буквы</td><td>Вводи медленнее.</td></tr>
+<tr><td>Что-то зависло</td><td>«Перезапустить»; не помогло — «Выйти» и открой Phone Lab заново.</td></tr>
+<tr><td>WDA: ? или истёк</td><td>Нажми WDA → Продлить. Если не вышло — «Открыть в Xcode» и повтори шаг 4 (6–9).</td></tr>
+<tr><td>Android: не найден / нажми «Разрешить»</td><td>Отладка по USB включена, провод подключён, на телефоне нажато «Разрешить». Провод «только для зарядки» не подойдёт.</td></tr>
+<tr><td>Android: adb не установлен</td><td>Запусти install.command ещё раз и ответь <code>y</code> про Android.</td></tr>
+</table>
+<p class="muted">Логи сохраняются в папке <b>phone-lab/logs</b> (tunnel.log, appium.log, server.log) — их можно отправить тому, кто помогает разобраться.</p>
+<div class="note"><b>Безопасность.</b> Пока Phone Lab работает, телефоном можно управлять из браузера на этом Mac. Выключай его после тестов. На рабочем телефоне не уходи из тестируемого приложения.</div>
+</article></div></div>
+
+<script>
+  let lang = 'en';
+  try { lang = localStorage.getItem('phonelab-lang') || ((navigator.language || '').startsWith('ru') ? 'ru' : 'en'); } catch {}
+  const copyText = { en: ['Copy', 'Copied'], ru: ['Копировать', 'Скопировано'] };
+  document.querySelectorAll('.cmd').forEach((box) => {
+    const b = document.createElement('button');
+    b.onclick = async () => {
+      try { await navigator.clipboard.writeText(box.querySelector('pre').textContent); } catch {}
+      b.textContent = copyText[lang][1]; setTimeout(() => { b.textContent = copyText[lang][0]; }, 1500);
+    };
+    box.appendChild(b);
+  });
+  function apply() {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-lang]').forEach((el) => { el.style.display = el.dataset.lang === lang ? 'block' : 'none'; });
+    document.querySelectorAll('[data-setlang]').forEach((b) => b.classList.toggle('sel', b.dataset.setlang === lang));
+    document.querySelectorAll('.cmd button').forEach((b) => { b.textContent = copyText[lang][0]; });
+  }
+  document.querySelectorAll('[data-setlang]').forEach((b) => b.onclick = () => { lang = b.dataset.setlang; try { localStorage.setItem('phonelab-lang', lang); } catch {} apply(); });
+  apply();
+</script>
+</body>
+</html>
