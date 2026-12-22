@@ -22,7 +22,7 @@ echo ""
 echo "Building (1–3 minutes)…"
 xcodebuild -project "$PROJECT" -scheme WebDriverAgentRunner -destination "id=$UDID" \
   -derivedDataPath "$BUILD" -allowProvisioningUpdates "${TEAM_ARGS[@]}" build-for-testing \
-  | grep -E "error|warning: .*sign|Signing|Provisioning|BUILD|\*\*" || true
+  | grep -E "error|warning: .*sign|Signing|Provisioning|BUILD|\*\*"
 if [ "${PIPESTATUS[0]}" -ne 0 ]; then
   echo "Build failed."
   exit 2

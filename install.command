@@ -37,12 +37,12 @@ if ! appium driver list --installed 2>&1 | grep -q uiautomator2; then
 fi
 echo "Drivers and Inspector are installed."
 
-if ! command -v idevicesyslog >/dev/null 2>&1; then
+if ! command -v iproxy >/dev/null 2>&1 || ! command -v idevicesyslog >/dev/null 2>&1; then
   if command -v brew >/dev/null 2>&1; then
-    echo "Installing the iPhone log reader (libimobiledevice)..."
-    brew install libimobiledevice || echo "Could not install it. Phone Lab works, only the iPhone crashes panel stays empty."
+    echo "Installing the iPhone tools (libimobiledevice)..."
+    brew install libimobiledevice libusbmuxd || echo "Could not install them. The iPhone needs them; Android still works."
   else
-    echo "Homebrew is not installed, so the iPhone crashes panel stays empty. Install Homebrew from https://brew.sh and run install.command again."
+    echo "Homebrew is not installed, and the iPhone needs it (Android works without it). Install it from https://brew.sh and run install.command again."
   fi
 fi
 
@@ -88,7 +88,12 @@ if [ -z "$WDA" ]; then
   echo "No bundle ID yet. Opening the WebDriverAgent project in Xcode..."
   echo "Sign it as described in the Phone Lab guide (step 4), then run install.command again."
   appium driver run xcuitest open-wda >/dev/null 2>&1 &
-  read -k 1 "?Press any key to close..."; exit 0
+  if [ -z "$ADB_BIN" ]; then
+    echo "Phone Lab is not installed yet."
+    read -k 1 "?Press any key to close..."; exit 0
+  fi
+  echo ""
+  echo "adb is here, so the setup goes on. Until then Phone Lab works with Android only."
 fi
 
 cat > config.env <<CFG
@@ -105,7 +110,19 @@ fs.writeFileSync("config.json", JSON.stringify({port:Number(a[1]), nodeBin:a[2],
   adbBin:a[5]||null, androidHome:a[6]||null, javaHome:a[7]||null}, null, 2));
 ' "$PORT" "$NODE_BIN" "$APPIUM_JS" "$WDA" "$ADB_BIN" "$ANDROID_HOME_DIR" "$JAVA_HOME_DIR"
 
-chmod +x tunnel.sh start-server.sh wda-renew.sh install.command
+# A running Phone Lab has read the old settings and code.
+lab_answers() { curl -sf --noproxy '*' -m 2 "http://127.0.0.1:$PORT/api/ping" 2>/dev/null | grep -q '"ok":true'; }
+if lab_answers; then
+  echo "Phone Lab is running. Closing it, so that it opens with the new settings..."
+  curl -sf --noproxy '*' -m 5 -X POST -H "X-Phone-Lab: 1" "http://127.0.0.1:$PORT/api/quit" >/dev/null 2>&1
+  for i in $(seq 1 60); do
+    lab_answers || break
+    sleep 0.25
+  done
+  lab_answers && echo "Phone Lab did not close. Quit it yourself, then open it again."
+fi
+
+chmod +x start-server.sh wda-renew.sh install.command
 mkdir -p run logs "$HOME/Applications"
 
 sed -e "s|__LAB_DIR__|$DIR|g" -e "s|__PORT__|$PORT|g" launcher.applescript.template > run/launcher.applescript
@@ -123,6 +140,6 @@ fi
 
 echo ""
 echo "Done. 'Phone Lab' is in $HOME/Applications."
-echo "Open it from there (or drag it to the Dock). It asks for your Mac password, then opens Chrome."
+echo "Open it from there (or drag it to the Dock). It opens Chrome."
 open -R "$APP"
 read -k 1 "?Press any key to close..."

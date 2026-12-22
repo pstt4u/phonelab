@@ -1,0 +1,163 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { createWatcher, isAction, nameOf, sessionPlatform, LIMIT } = require('../lib/actions');
+const { createFeed } = require('../lib/feed');
+
+const EL = 'element-6066-11e4-a52e-4f735466cecf';
+
+function make() {
+  const events = [];
+  const learned = [];
+  const watch = createWatcher({
+    sessions: { platformOf: (id) => (id === 'S' ? 'ios' : null), belongs: () => true, learn: (id, p) => learned.push(`${id} ${p}`) },
+    emit: (p, kind, text) => events.push([p, kind, text]),
+  });
+  // One exchange as the proxy would show it.
+  const run = (method, url, body, status = 200, value = null, encoding) => {
+    const seen = watch(method, url);
+    if (!seen) return [];
+    const from = events.length;
+    if (body) seen.sent(Buffer.from(JSON.stringify(body)));
+    seen.head(status, encoding ? { 'content-encoding': encoding } : {});
+    const text = Buffer.from(JSON.stringify({ value }));
+    seen.got(encoding === 'gzip' ? zlib.gzipSync(text) : text);
+    seen.end();
+    return events.slice(from).map(([, kind, t]) => [kind, t]);
+  };
+  return { run, events, learned, watch };
+}
+
+test('an element keeps the name of its locator for taps and typing', () => {
+  const { run } = make();
+  run('POST', '/session/S/element', { using: 'accessibility id', value: 'Log in' }, 200, { [EL]: 'e1' });
+  assert.deepStrictEqual(run('POST', '/session/S/element/e1/click', {}), [['tapped', { target: 'Log in' }]]);
+  assert.deepStrictEqual(run('POST', '/session/S/element/e1/value', { text: 'hunter2' }), [['typed', { n: 7, target: 'Log in' }]]);
+  run('POST', '/session/S/elements', { using: 'id', value: 'com.x:id/send' }, 200, [{ [EL]: 'e2' }]);
+  assert.deepStrictEqual(run('POST', '/session/S/element/e2/click', {}), [['tapped', { target: 'send' }]]);
+});
+
+test('typed text is never in an event, also when the command failed', () => {
+  const { run, events } = make();
+  const secret = 'S3CRET-TEXT';
+  const failure = { error: 'invalid element state', message: `cannot type ${secret}` };
+  run('POST', '/session/S/element/e/value', { text: secret }, 500, failure);
+  run('POST', '/session/S/keys', { value: [...secret] }, 500, failure);
+  run('POST', '/session/S/execute/sync', { script: 'mobile: keys', args: [{ keys: [...secret] }] }, 500, failure);
+  run('POST', '/session/S/execute/sync', { script: 'mobile: type', args: [{ text: secret }] });
+  run('POST', '/session/S/execute/sync', { script: 'mobile:setClipboard', args: [{ content: secret }] }, 500, failure);
+  run('POST', '/session/S/actions', { actions: [{ type: 'key', actions: [{ type: 'keyDown', value: 'S' }, { type: 'keyUp', value: 'S' }] }] }, 500, failure);
+  run('POST', '/session/S/alert/text', { text: secret }, 500, failure);
+  // The same commands when they work: only the length is told.
+  run('POST', '/session/S/element/e/value', { text: secret });
+  run('POST', '/session/S/keys', { value: [...secret] });
+  run('POST', '/session/S/execute/sync', { script: 'mobile: keys', args: [{ keys: [...secret] }] });
+  assert.deepStrictEqual(events.slice(-3).map(([, kind, text]) => [kind, text.n]), [['typed', 11], ['typed', 11], ['typed', 11]]);
+  assert.ok(events.length >= 9);
+  assert.ok(!JSON.stringify(events).includes('S3CRET'), JSON.stringify(events));
+});
+
+test('the other commands', () => {
+  const { run } = make();
+  const script = (name, args) => run('POST', '/session/S/execute/sync', { script: `mobile: ${name}`, args: [args] });
+  assert.deepStrictEqual(script('activateApp', { bundleId: 'com.x' }), [['opened', { app: 'com.x' }]]);
+  assert.deepStrictEqual(script('terminateApp', { appId: 'com.x' }), [['closed', { app: 'com.x' }]]);
+  assert.deepStrictEqual(script('pressButton', { name: 'home' }), [['home', {}]]);
+  assert.deepStrictEqual(script('swipe', { direction: 'up' }), [['swiped', { dir: 'up' }]]);
+  assert.deepStrictEqual(script('tap', { x: 3.4, y: 5 }), [['tapped', { x: 3, y: 5 }]]);
+  assert.deepStrictEqual(script('activeAppInfo', {}), []);
+  const pointer = (to) => ({ actions: [{ type: 'pointer', actions: [{ type: 'pointerMove', x: 10, y: 10 }, { type: 'pointerDown' }, { type: 'pointerMove', ...to }, { type: 'pointerUp' }] }] });
+  assert.deepStrictEqual(run('POST', '/session/S/actions', pointer({ x: 12, y: 11 })), [['tapped', { x: 10, y: 10 }]]);
+  assert.deepStrictEqual(run('POST', '/session/S/actions', pointer({ x: 10, y: 300 })), [['swiped', { dir: 'down' }]]);
+  assert.deepStrictEqual(run('POST', '/session/S/back', {}), [['back', {}]]);
+  assert.deepStrictEqual(run('POST', '/session/S/appium/device/press_keycode', { keycode: 66 }), [['key', { key: 'Enter' }]]);
+  assert.deepStrictEqual(run('GET', '/session/S/screenshot', null, 200, 'AAAA'), [['looked', {}]]);
+  assert.deepStrictEqual(run('GET', '/session/S/source', null, 200, '<a/>', 'gzip'), [['looked', {}]]);
+  assert.deepStrictEqual(run('POST', '/session/S/element', { using: 'xpath', value: '//*[@name="Pay"]' }, 404, { error: 'no such element' }, 'gzip'),
+    [['notFound', { target: 'Pay' }]]);
+  assert.deepStrictEqual(run('POST', '/session/S/element/e/click', {}, 500, { error: 'unknown error', message: 'boom\nstack' }),
+    [['failed', { command: 'element/click', message: 'boom' }]]);
+  assert.deepStrictEqual(run('GET', '/session/S/alert/text', null, 404, { error: 'no such alert' }), []);
+  assert.deepStrictEqual(run('GET', '/session/unknown/screenshot', null, 200, 'AAAA'), []);
+});
+
+test('a new session is learned with its phone and app', () => {
+  const { run, learned } = make();
+  const caps = { capabilities: { alwaysMatch: {}, firstMatch: [{ platformName: 'Android' }] } };
+  assert.deepStrictEqual(run('POST', '/session', caps, 200, { sessionId: 'n1', capabilities: { platformName: 'Android', appPackage: 'com.shop' } }),
+    [['session', { app: 'com.shop' }]]);
+  assert.deepStrictEqual(learned, ['n1 android']);
+  assert.deepStrictEqual(run('POST', '/session', caps, 500, { message: 'no device' }), [['failed', { command: 'session', message: 'no device' }]]);
+  assert.strictEqual(sessionPlatform({ desiredCapabilities: { platformName: 'iOS' } }), 'ios');
+  assert.strictEqual(sessionPlatform(null), null);
+});
+
+test('garbage and big bodies are tolerated, copies stay bounded', () => {
+  const { watch, events } = make();
+  assert.strictEqual(watch('GET', '/status'), null);
+  assert.strictEqual(watch('GET', '/appium/sessions'), null);
+  for (const [method, url] of [['POST', '/session/S/actions'], ['POST', '/session/S/element'], ['POST', '/session'], ['POST', '/session/S/execute/sync']]) {
+    const seen = watch(method, url);
+    seen.sent(Buffer.from('{not json'));
+    seen.head(200, { 'content-encoding': 'br' });
+    seen.got(Buffer.from('garbage'));
+    seen.end();
+  }
+  const big = watch('POST', '/session/S/elements');
+  big.sent(Buffer.from(JSON.stringify({ using: 'id', value: 'row' })));
+  big.head(200, {});
+  big.got(Buffer.from(`{"value":[{"${EL}":"first"},`));
+  big.got(Buffer.alloc(3 * LIMIT, 'x'));
+  big.end();
+  const click = watch('POST', '/session/S/element/first/click');
+  click.head(200, {});
+  click.end();
+  assert.deepStrictEqual(events.at(-1), ['ios', 'tapped', { target: 'row' }]);
+});
+
+test('which requests act on the phone', () => {
+  const script = (s) => Buffer.from(JSON.stringify({ script: s }));
+  for (const p of ['/element', '/elements', '/element/e/elements', '/timeouts', '/log']) assert.strictEqual(isAction('POST', p), false, p);
+  for (const p of ['/element/e/click', '/actions', '/back', '/url', '/appium/device/activate_app', '/context']) assert.strictEqual(isAction('POST', p), true, p);
+  assert.strictEqual(isAction('DELETE', ''), true);
+  assert.strictEqual(isAction('GET', '/screenshot'), false);
+  assert.strictEqual(isAction('POST', '/execute/sync', script('mobile: source')), false);
+  assert.strictEqual(isAction('POST', '/execute/sync', script('mobile: tap')), true);
+  assert.strictEqual(isAction('POST', '/execute/sync', script('source')), true, 'JavaScript in a web view may do anything');
+  assert.strictEqual(isAction('POST', '/execute/sync', null), true);
+});
+
+test('names of locators are cut and cleaned', () => {
+  assert.strictEqual(nameOf('-ios predicate string', 'type == "B" AND name == "Save"'), 'Save');
+  assert.strictEqual(nameOf('-android uiautomator', 'new UiSelector().text("Ok")'), 'Ok');
+  assert.strictEqual(nameOf('accessibility id', `a\u0000\n\u202eb${'c'.repeat(200)}`).length, 60);
+  assert.ok(!/[\u0000-\u001f\u202e]/.test(nameOf('accessibility id', 'a\u0000\n\u202eb')));
+});
+
+test('feed: repeats merge, errors merge, 500 are kept, everything new goes to actions.log', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  let time = 1e12;
+  const feed = createFeed({ file: path.join(dir, 'actions.log'), now: () => time });
+  const first = feed.add('ios', 'looked');
+  feed.add('android', 'home');
+  assert.strictEqual(feed.add('ios', 'looked').id, first.id, 'the other phone does not break a run');
+  assert.strictEqual(first.count, 2);
+  feed.add('ios', 'home');
+  assert.notStrictEqual(feed.add('ios', 'looked').id, first.id);
+  time += 70000;
+  assert.strictEqual(feed.add('ios', 'looked').count, 1);
+  const error = feed.add('ios', 'appError', { app: 'A', message: 'crash at 0x1f, pid 12' });
+  feed.add('ios', 'home');
+  assert.strictEqual(feed.add('ios', 'appError', { app: 'A', message: 'crash at 0x2a, pid 99' }).id, error.id);
+  assert.strictEqual(feed.add('ios', 'note', { message: 'x'.repeat(500) }).text.message.length, 200);
+  for (let i = 0; i < 600; i += 1) feed.add('ios', 'home');
+  assert.strictEqual(feed.all().length, 500);
+  await feed.close();
+  const lines = fs.readFileSync(path.join(dir, 'actions.log'), 'utf8').trim().split('\n');
+  assert.ok(lines.length > 600);
+  assert.match(lines[0], /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ios looked \{\}$/);
+});

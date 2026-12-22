@@ -1,47 +1,82 @@
-// Phone Lab: a local page with Appium Inspector and live logs, for an iPhone or an Android phone on a cable.
+// Phone Lab (realtap): a local page with the live screen, the AI's actions and logs of an iPhone and an Android phone.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn, execFile } = require('child_process');
+const { createPhoneLink, probeStatus, WDA_PORT } = require('./lib/phone-link');
+const { createGuard } = require('./lib/guard');
+const { createProxy, freePort } = require('./lib/appium-proxy');
+const { createAppiumServer } = require('./lib/appium-server');
+const { createIphoneCheck } = require('./lib/iphone');
+const { createChildren } = require('./lib/children');
+const { clean, number, requestJson } = require('./lib/util');
+const { createLives, follow, ending } = require('./lib/life');
+const { createRedactor } = require('./lib/redact');
+const { createAndroidCheck } = require('./lib/android');
+const { createAppNames } = require('./lib/app-names');
+const { createSessions, PLATFORMS } = require('./lib/sessions');
+const { createControl } = require('./lib/control');
+const { createInput } = require('./lib/input');
+const { createScreen, mjpegSource, shotSource, isPng } = require('./lib/screen');
+const { createFeed } = require('./lib/feed');
+const { createWatcher } = require('./lib/actions');
+const { createGate, TAKEN } = require('./lib/gate');
+const { createPhoneLogs, createAppErrors, panelWants, appLines, FULL_KEEP } = require('./lib/phone-logs');
+const { createLogWriter, logFiles, lineSplitter, appendLog, writeLogFile, childOutput, closeOutput } = require('./lib/log-writer');
+const { iosState, androidState, iosPresent, androidPresent, createWanted } = require('./lib/phones');
+const { createDownloads, createSaver } = require('./lib/downloads');
 
 const DIR = __dirname;
 const LOGS = path.join(DIR, 'logs');
 const RUN = path.join(DIR, 'run');
-fs.mkdirSync(LOGS, { recursive: true });
-fs.mkdirSync(RUN, { recursive: true });
+for (const dir of [LOGS, RUN]) { try { fs.mkdirSync(dir, { recursive: true }); } catch {} }
 
 const config = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8'));
+let VERSION = null;
+try { VERSION = JSON.parse(fs.readFileSync(path.join(DIR, 'package.json'), 'utf8')).version || null; } catch {}
 const PORT = config.port || 4800;
-const APPIUM_PORT = 4723;
+const APPIUM_PORT = config.appiumPort || 4723;
+const PHONE_PORT = config.wdaPort || WDA_PORT; // the Mac side of the phone link
+const MJPEG_PORT = config.mjpegPort || 9110;
+const timing = { front: 3000, sync: 2000, keep: 20000, silent: 75000, closed: 8000, hold: 6000, profiles: 60 * 60 * 1000,
+  prune: 24 * 60 * 60 * 1000, ...config.timing };
+const children = createChildren(path.join(RUN, 'children.json'));
 const LOG_FILES = {
-  tunnel: path.join(LOGS, 'tunnel.log'),
+  link: path.join(LOGS, 'link.log'),
   appium: path.join(LOGS, 'appium.log'),
   android: path.join(LOGS, 'android.log'),
   iphone: path.join(LOGS, 'iphone.log'),
   wda: path.join(LOGS, 'wda.log'),
 };
+const FULL_LOGS = { ios: path.join(LOGS, 'iphone-full.log'), android: path.join(LOGS, 'android-full.log') };
+const ACTIONS_LOG = path.join(LOGS, 'actions.log');
+const PANEL = { ios: 'iphone', android: 'android' };
 const ADB = config.adbBin || 'adb';
 const HISTORY = path.join(LOGS, 'history');
-const IOS_ISSUE = /ReportCrash|Terminating app|crashed|EXC_[A-Z_]+|fatal error|Fatal Exception|Unhandled JS Exception|ReactNativeJS.*(error|exception)|NSInvalidArgumentException|NSRangeException|SIGABRT|SIGSEGV|watchdog/i;
 const DAY = 24 * 60 * 60 * 1000;
+const HISTORY_MAX = config.historyMax || 500 * 1024 * 1024;
+const SECURITY = config.securityBin || '/usr/bin/security';
 
-fs.writeFileSync(path.join(RUN, 'server.pid'), String(process.pid));
-
-let labOn = false;
-let appium = null;
+let quitting = false;
 let device = { name: null, udid: null, os: null, connected: false, checkedAt: null };
 let android = { name: null, serial: null, os: null, state: null, checkedAt: null };
-let wda = { expires: null, daysLeft: null, team: null, checkedAt: null };
+let wda = { expires: null, team: null, checkedAt: null };
 let wdaRenew = null;
-let logcat = null;
-let syslog = null;
-let syslogUdid = null;
+let autoRenewed = false;
 let syslogMissing = false;
-let logcatKey = null;
-const logMode = { ios: 'crashes', android: 'crashes' };
-let androidApp = { pkg: null, pid: null };
-let iosApp = { bundleId: null, pid: null };
+let appiumProblem = null;
+const wanted = createWanted();
+const logMode = { ios: 'errors', android: 'errors' };
+const front = { ios: null, android: null }; // the app on the screen
+const lastApp = { ios: null, android: null }; // errors belong to it, also after it has crashed
+const shownState = { ios: null, android: null };
+const used = { ios: new Set(), android: new Set() }; // pids of the apps in front since the phone was connected
+// What "Clear" hid from a panel. The file keeps it.
+const cleared = {};
+const appiumLog = createLogWriter(LOG_FILES.appium, config.appiumLogMax);
+const met = {}; // p -> the phone that lastApp, used and the errors are of
+const lastPhone = {}; // p -> {name, os} of the latest connection
 const ANDROID_SKIP = /launcher|systemui|^com\.android\.settings|^com\.samsung\.android\.app\.settings|^io\.appium|permissioncontroller|packageinstaller/i;
 const androidVersions = {};
 
@@ -51,8 +86,13 @@ function stamp(date) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
 }
 
-function archiveLog(name) {
-  const file = LOG_FILES[name];
+// "2026-12-22 14:03:05.120", local time.
+function logTime(d = new Date()) {
+  const p = (n, w = 2) => String(n).padStart(w, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+}
+
+function archiveLog(file, name) {
   try {
     const st = fs.statSync(file);
     if (!st.size) return;
@@ -62,294 +102,293 @@ function archiveLog(name) {
 }
 
 function freshLog(name, firstLine) {
-  archiveLog(name);
-  fs.writeFileSync(LOG_FILES[name], firstLine || '');
+  const file = LOG_FILES[name];
+  archiveLog(`${file}.1`, `${name}-older`);
+  archiveLog(file, name);
+  // A new file, so that nothing still on its way to the old one lands in it.
+  for (const old of logFiles(file)) { try { fs.rmSync(old, { force: true }); } catch {} }
+  writeLogFile(file, firstLine || '');
+  delete cleared[name];
+  pruneHistory();
 }
 
+// Limited by age and by size, the oldest go first.
 function pruneHistory() {
   const limit = Date.now() - 14 * DAY;
   try {
-    for (const f of fs.readdirSync(HISTORY)) {
-      const file = path.join(HISTORY, f);
-      if (fs.statSync(file).mtimeMs < limit) fs.unlinkSync(file);
+    const files = fs.readdirSync(HISTORY).map((f) => path.join(HISTORY, f))
+      .map((file) => ({ file, stat: fs.statSync(file) })).sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs);
+    let size = 0;
+    for (const { file, stat } of files) {
+      size += stat.size;
+      if (stat.mtimeMs < limit || size > HISTORY_MAX) fs.unlinkSync(file);
     }
   } catch {}
-}
-
-const LOG_TITLES = { iphone: 'iPhone log', android: 'Android log', appium: 'Appium server', tunnel: 'iPhone tunnel', wda: 'WebDriverAgent renewal' };
-
-const PLATFORM_TITLES = { ios: 'iPhone', android: 'Android' };
-
-function two(n) { return String(n).padStart(2, '0'); }
-
-function dayFolder(platformName) {
-  const now = new Date();
-  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  const dir = path.join(os.homedir(), 'Downloads', `Phone Lab ${PLATFORM_TITLES[platformName] || 'iPhone'} ${day}`);
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
-}
-
-function uniquePath(dir, suffix) {
-  const now = new Date();
-  const base = `${two(now.getHours())}-${two(now.getMinutes())}-${two(now.getSeconds())}`;
-  let target = path.join(dir, `${base} ${suffix}`);
-  for (let n = 2; fs.existsSync(target); n += 1) target = path.join(dir, `${base} ${n} ${suffix}`);
-  return target;
-}
-
-function saveLogs(platformName) {
-  const p = platformName === 'android' ? 'android' : 'ios';
-  const target = uniquePath(dayFolder(p), 'logs.txt');
-  const order = p === 'android' ? ['android', 'appium'] : ['iphone', 'appium', 'tunnel', 'wda'];
-  const parts = [];
-  for (const key of order) {
-    let text = '';
-    try { text = fs.readFileSync(LOG_FILES[key], 'utf8'); } catch {}
-    if (!text.trim()) continue;
-    parts.push(`===== ${LOG_TITLES[key]} =====\n${text.replace(/\u001b\[[0-9;]*m/g, '')}`);
-  }
-  fs.writeFileSync(target, parts.join('\n\n') || 'No logs yet.\n');
-  return target;
-}
-
-async function takeScreenshot(platformName) {
-  const p = platformName === 'android' ? 'android' : 'ios';
-  const sessions = await getJson('GET', '/appium/sessions');
-  const want = p === 'android' ? /android/i : /ios/i;
-  const session = Array.isArray(sessions) && sessions.find((x) => want.test((x.capabilities || {}).platformName || ''));
-  if (!session) return { error: 'no-session' };
-  const png = await getJson('GET', `/session/${session.id}/screenshot`);
-  if (typeof png !== 'string') return { error: 'failed' };
-  const target = uniquePath(dayFolder(p), `${PLATFORM_TITLES[p]}.png`);
-  fs.writeFileSync(target, Buffer.from(png, 'base64'));
-  return { file: target };
-}
-
-function isAlive(pid) {
-  if (!pid) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
-}
-
-function tunnelPid() {
-  try { return Number(fs.readFileSync(path.join(RUN, 'tunnel.pid'), 'utf8').trim()); } catch { return null; }
-}
-
-function tunnelRunning() { return isAlive(tunnelPid()); }
-
-function tunnelReady() {
-  if (!tunnelRunning()) return false;
-  try { return fs.readFileSync(LOG_FILES.tunnel, 'utf8').includes('Published tunnels:'); } catch { return false; }
 }
 
 function toolEnv() {
   const extra = [path.dirname(config.nodeBin)];
   if (config.androidHome) extra.push(path.join(config.androidHome, 'platform-tools'));
-  const env = { ...process.env, PATH: `${extra.join(':')}:${process.env.PATH || '/usr/bin:/bin'}` };
+  const env = { ...process.env, PATH: `${extra.join(':')}:${process.env.PATH || '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin` };
   if (config.androidHome) { env.ANDROID_HOME = config.androidHome; env.ANDROID_SDK_ROOT = config.androidHome; }
   if (config.javaHome) env.JAVA_HOME = config.javaHome;
   return env;
 }
 
-function startAppium() {
-  if (appium) return;
-  archiveLog('appium');
-  const out = fs.openSync(LOG_FILES.appium, 'w');
-  appium = spawn(config.nodeBin, [config.appiumJs, '--address', '127.0.0.1', '--port', String(APPIUM_PORT),
-    '--use-plugins=inspector', '--allow-insecure=*:cors,*:session_discovery'], { env: toolEnv(), stdio: ['ignore', out, out] });
-  appium.on('exit', (code) => {
-    fs.appendFileSync(LOG_FILES.appium, `\n[Phone Lab] Appium server stopped (exit code ${code}).\n`);
-    appium = null;
-  });
+// Commands that end by themselves. Quit does not wait for them.
+const short = new Set();
+function run(command, args, options, done) {
+  // Nothing new starts after Quit: it would outlive us.
+  if (quitting) { process.nextTick(done, new Error('quitting')); return null; }
+  const child = execFile(command, args, options, (...result) => { short.delete(child); done(...result); });
+  short.add(child);
+  return child;
 }
 
-function stopAppium() {
-  if (!appium) return;
-  const proc = appium;
-  proc.kill('SIGINT');
-  setTimeout(() => { if (appium === proc) proc.kill('SIGKILL'); }, 5000);
+// Straight to Appium on its private port, past the proxy.
+const appium = (method, urlPath, body, options = {}) => requestJson({ ...options, port: appiumServer.port, method, path: urlPath, body });
+
+const idOf = (p) => (p === 'ios' ? device.udid : android.serial);
+
+// lastApp, used and the errors of the summary are of one phone: another one starts with none.
+function meet(p, id) {
+  if (met[p] === id) return;
+  if (met[p] !== undefined) {
+    feed.forgetErrors(p);
+    shownState[p] = null; // "connected" is told again
+  }
+  met[p] = id;
+  lastApp[p] = null;
+  used[p].clear();
 }
 
-function checkDeviceXctrace() {
-  execFile('xcrun', ['xctrace', 'list', 'devices'], { timeout: 20000 }, (err, stdout) => {
-    device.checkedAt = new Date().toISOString();
-    if (err) { device = { ...device, connected: false }; return; }
-    let section = '';
-    let found = null;
-    for (const line of stdout.split('\n')) {
-      if (line.startsWith('==')) { section = line; continue; }
-      const m = line.match(/^(.*) \(([\d.]+)\) \(([0-9A-Fa-f-]{20,})\)\s*$/);
-      if (!m || section.includes('Simulator')) continue;
-      if (!/iPhone|iPad/i.test(m[1])) continue;
-      found = { name: m[1], os: m[2], udid: m[3], connected: !section.includes('Offline') };
-      if (found.connected) break;
+const lives = createLives({
+  start: (life) => meet(life.p, life.id),
+  // The parts are made further down.
+  end: (life) => ending({ control, screen, sessions, front })(life),
+});
+
+const sessions = createSessions({
+  request: appium,
+  capabilities: (p) => capabilities()[p],
+  lives,
+  deviceId: idOf,
+  onSync: () => { for (const p of PLATFORMS) if (control.held(p) && !sessions.current(p)) control.release(p); },
+});
+
+const feed = createFeed({ file: ACTIONS_LOG });
+
+const control = createControl({
+  ensure: (p) => ensureSession(p),
+  emit: (p, on) => feed.add(p, 'control', { on }),
+  silent: timing.silent,
+  closed: timing.closed,
+});
+
+const appNames = createAppNames({
+  list: (udid, done) => {
+    const out = path.join(RUN, `apps-${udid}.json`);
+    run('xcrun', ['devicectl', 'device', 'info', 'apps', '--device', udid, '--json-output', out, '-q'], { timeout: 60000, env: toolEnv() }, (err) => {
+      let apps = null;
+      if (!err) { try { apps = JSON.parse(fs.readFileSync(out, 'utf8')).result.apps; } catch {} }
+      try { fs.rmSync(out, { force: true }); } catch {} // the list of installed apps is not to be kept
+      done(apps);
+    });
+  },
+});
+
+// The events of the clients: an iPhone app is told by its name.
+const watch = createWatcher({
+  sessions,
+  emit: (p, kind, text) => feed.add(p, kind, p === 'ios' && text.app ? { ...text, app: appNames.name(device.udid, String(text.app)) } : text),
+});
+const input = createInput({ control, sessions, request: appium, lives, typed: watch.typed, picture: (p) => screen.orientation(p) });
+
+function ensureSession(p) {
+  if (!wanted.is(p) || phoneState(p).state !== 'ready' || appiumServer.status !== 'running') return Promise.reject(new Error('the phone is not ready'));
+  return sessions.ensure(p);
+}
+
+const pageGuard = createGuard([PORT, APPIUM_PORT], ['/', '/guide']);
+const appiumProxy = createProxy({
+  guard: createGuard([PORT, APPIUM_PORT]),
+  getPort: () => appiumServer.port,
+  gate: createGate({ sessions, control, watch, wait: timing.hold }),
+  locked: () => (control.any() ? TAKEN : null),
+});
+
+let proxyOpening = null;
+// Resolves to an error text if the public port cannot be opened.
+function listenProxy() {
+  if (appiumProxy.listening) return Promise.resolve(null);
+  proxyOpening = proxyOpening || new Promise((resolve) => {
+    const failed = (err) => {
+      appiumProxy.off('listening', opened);
+      resolve(err.code === 'EADDRINUSE'
+        ? `port ${APPIUM_PORT} is taken by another program (another Appium server?). Close it, then press Disconnect and Connect.`
+        : err.message);
+    };
+    const opened = () => { appiumProxy.off('error', failed); resolve(null); };
+    appiumProxy.once('error', failed);
+    appiumProxy.once('listening', opened);
+    appiumProxy.listen(APPIUM_PORT, '127.0.0.1');
+  }).finally(() => { proxyOpening = null; });
+  return proxyOpening;
+}
+
+const appiumServer = createAppiumServer({
+  prepare: async () => {
+    appiumLog.close();
+    freshLog('appium', '');
+    appiumProblem = await listenProxy();
+    if (!appiumProblem) return freePort();
+    appiumLog.write(`[Phone Lab] Appium not started: ${appiumProblem}\n`);
+    return null;
+  },
+  launch: (port) => {
+    const proc = spawn(config.nodeBin, [config.appiumJs, '--address', '127.0.0.1', '--port', String(port),
+      '--use-plugins=inspector', '--allow-insecure=*:session_discovery', '--log-timestamp', '--local-timezone', '--log-no-colors'],
+    { env: toolEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    // Through our writer, which limits the size.
+    for (const stream of [proc.stdout, proc.stderr]) {
+      const hide = createRedactor();
+      const lines = lineSplitter((all) => appiumLog.write(`${hide(all).join('\n')}\n`));
+      stream?.on('data', lines.push);
+      stream?.on('end', lines.end);
     }
-    device = found ? { ...found, checkedAt: device.checkedAt }
-      : { name: null, udid: null, os: null, connected: false, checkedAt: device.checkedAt };
-  });
-}
+    return children.add(proc);
+  },
+  onExit: (code) => {
+    // Not stopped by us: the page says so.
+    if (appiumServer.status === 'running') appiumProblem = `the Appium server stopped (exit code ${code})`;
+    sessions.reset();
+    control.releaseAll();
+    appiumLog.write(`\n[Phone Lab] Appium server stopped (exit code ${code}).\n`);
+  },
+});
 
-function checkIphone() {
-  const out = path.join(RUN, 'devices.json');
-  execFile('xcrun', ['devicectl', 'list', 'devices', '--json-output', out, '-q'], { timeout: 20000 }, (err) => {
-    let list;
-    try { list = JSON.parse(fs.readFileSync(out, 'utf8')).result.devices; } catch { list = null; }
-    if (err || !Array.isArray(list)) return checkDeviceXctrace();
-    let found = null;
-    for (const d of list) {
-      const hw = d.hardwareProperties || {};
-      const props = d.deviceProperties || {};
-      const conn = d.connectionProperties || {};
-      if (hw.platform !== 'iOS' || hw.reality !== 'physical' || !hw.udid) continue;
-      const connected = conn.pairingState === 'paired' && (!!conn.transportType || conn.tunnelState === 'connected');
-      found = { name: props.name, os: props.osVersionNumber, udid: hw.udid, connected };
-      if (connected) break;
-    }
-    device = found ? { ...found, checkedAt: new Date().toISOString() }
-      : { name: null, udid: null, os: null, connected: false, checkedAt: new Date().toISOString() };
-    if (tunnelWhenIphone && labOn && device.connected) { tunnelWhenIphone = false; startTunnel(); }
-    syncSyslog();
-  });
-}
+const checkIphone = createIphoneCheck({
+  list: (done) => {
+    const out = path.join(RUN, 'devices.json');
+    run('xcrun', ['devicectl', 'list', 'devices', '--json-output', out, '-q'], { timeout: 20000, env: toolEnv() }, (err) => {
+      let devices = null;
+      if (!err) { try { devices = JSON.parse(fs.readFileSync(out, 'utf8')).result.devices; } catch {} }
+      done(devices);
+    });
+  },
+  apply: (found) => { device = found; syncPhones(); syncLogs(); },
+});
 
-function checkAndroid() {
-  execFile(ADB, ['devices', '-l'], { timeout: 10000, env: toolEnv() }, (err, stdout) => {
-    const checkedAt = new Date().toISOString();
-    if (err) { android = { name: null, serial: null, os: null, state: 'no-adb', checkedAt }; return syncLogcat(); }
-    let found = null;
-    for (const line of stdout.split('\n').slice(1)) {
-      const parts = line.trim().split(/\s+/);
-      if (parts.length < 2) continue;
-      const [serial, state] = parts;
-      const model = (parts.find((p) => p.startsWith('model:')) || '').slice(6).replace(/_/g, ' ');
-      const candidate = { serial, state, name: model || serial };
-      if (!found || (state === 'device' && found.state !== 'device')) found = candidate;
-    }
-    if (!found) { android = { name: null, serial: null, os: null, state: null, checkedAt }; return syncLogcat(); }
-    android = { ...found, os: androidVersions[found.serial] || null, checkedAt };
+const checkAndroid = createAndroidCheck({
+  list: (done) => run(ADB, ['devices', '-l'], { timeout: 10000, env: toolEnv() }, done),
+  apply: (found) => {
+    if (quitting) return;
+    android = { ...found, os: androidVersions[found.serial] || null };
     if (found.state === 'device' && !androidVersions[found.serial]) {
-      execFile(ADB, ['-s', found.serial, 'shell', 'getprop', 'ro.build.version.release'], { timeout: 10000, env: toolEnv() },
-        (e, out) => { if (!e) { androidVersions[found.serial] = out.trim(); android.os = out.trim(); } });
+      run(ADB, ['-s', found.serial, 'shell', 'getprop', 'ro.build.version.release'], { timeout: 10000, env: toolEnv() },
+        (e, out) => {
+          if (e) return;
+          androidVersions[found.serial] = clean(out, 20);
+          if (android.serial === found.serial) android.os = androidVersions[found.serial];
+        });
     }
-    syncLogcat();
-  });
+    syncPhones();
+    syncLogs();
+  },
+});
+
+function setFront(p, app) {
+  front[p] = app;
+  if (!app) return;
+  if (app.pid) used[p].add(app.pid);
+  const before = lastApp[p];
+  const same = before && before.id === app.id;
+  const previous = same ? (before.pid === app.pid ? before.previous : before.pid) : null;
+  const changed = !same || before.pid !== app.pid;
+  lastApp[p] = { ...app, previous };
+  if (changed && logMode[p] === 'app') phoneLogs[p].note(`Now showing the whole log of ${app.id} (pid ${app.pid})`);
 }
 
+let checkingAndroidApp = false;
 function checkAndroidApp() {
-  if (logMode.android !== 'app' || !labOn || android.state !== 'device') return;
-  const serial = android.serial;
-  execFile(ADB, ['-s', serial, 'shell', 'dumpsys', 'activity', 'activities'], { timeout: 10000, env: toolEnv(), maxBuffer: 32 * 1024 * 1024 }, (err, out) => {
-    const m = !err && (out.match(/(?:topResumedActivity|mResumedActivity)[^\n]*? u\d+ ([\w.]+)\//) || []);
-    if (m && m[1] && !ANDROID_SKIP.test(m[1])) androidApp.pkg = m[1];
-    if (!androidApp.pkg) return syncLogcat();
-    execFile(ADB, ['-s', serial, 'shell', 'pidof', androidApp.pkg], { timeout: 10000, env: toolEnv() }, (e2, pids) => {
-      androidApp.pid = e2 ? null : (pids || '').trim().split(/\s+/)[0] || null;
-      syncLogcat();
-    });
-  });
-}
-
-function syncLogcat() {
-  const serial = labOn && android.state === 'device' ? android.serial : null;
-  const app = logMode.android === 'app';
-  const key = serial ? `${serial}|${logMode.android}|${app ? androidApp.pid : ''}` : null;
-  if (logcatKey === key) return;
-  if (logcat) { const old = logcat; logcat = null; old.kill('SIGINT'); }
-  logcatKey = key;
-  if (!serial) return;
-  if (app && !androidApp.pid) {
-    freshLog('android', `[Phone Lab] Whole-app log on ${android.name}: open the app you test on the phone.\n`);
-    return;
-  }
-  const args = app
-    ? ['-s', serial, 'logcat', '-v', 'time', '-T', '1', `--pid=${androidApp.pid}`]
-    : ['-s', serial, 'logcat', '-v', 'time', '-T', '1', 'AndroidRuntime:E', 'ReactNativeJS:E', 'ReactNative:E', 'DEBUG:F', 'libc:F', '*:S'];
-  freshLog('android', app
-    ? `[Phone Lab] Whole log of ${androidApp.pkg} (pid ${androidApp.pid}) on ${android.name}\n`
-    : `[Phone Lab] Crashes and app errors from ${android.name}\n`);
-  const out = fs.openSync(LOG_FILES.android, 'a');
-  const proc = spawn(ADB, args, { env: toolEnv(), stdio: ['ignore', out, out] });
-  logcat = proc;
-  proc.on('exit', () => {
-    if (logcat === proc) { logcat = null; logcatKey = null; }
-    fs.appendFileSync(LOG_FILES.android, '[Phone Lab] Log stopped.\n');
-  });
-}
-
-function getJson(method, urlPath, body) {
-  return new Promise((resolve) => {
-    const data = body ? JSON.stringify(body) : null;
-    const req = http.request({ host: '127.0.0.1', port: APPIUM_PORT, path: urlPath, method, timeout: 8000,
-      headers: data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, (res) => {
-      let text = '';
-      res.on('data', (c) => { text += c; });
-      res.on('end', () => { try { resolve(JSON.parse(text).value); } catch { resolve(null); } });
-    });
-    req.on('error', () => resolve(null));
-    req.on('timeout', () => { req.destroy(); resolve(null); });
-    if (data) req.write(data);
-    req.end();
-  });
-}
-
-async function checkIosApp() {
-  if (logMode.ios !== 'app' || !labOn || !appium) return;
-  const sessions = await getJson('GET', '/appium/sessions');
-  const session = Array.isArray(sessions) && sessions.find((x) => /ios/i.test((x.capabilities || {}).platformName || ''));
-  if (!session) return;
-  const info = await getJson('POST', `/session/${session.id}/execute/sync`, { script: 'mobile: activeAppInfo', args: [] });
-  if (!info || !info.pid || info.bundleId === 'com.apple.springboard') return;
-  if (info.pid === iosApp.pid) return;
-  iosApp = { bundleId: info.bundleId, pid: info.pid };
-  fs.appendFileSync(LOG_FILES.iphone, `[Phone Lab] Now showing the whole log of ${info.bundleId} (pid ${info.pid})\n`);
-}
-
-function iosLineWanted(line) {
-  if (IOS_ISSUE.test(line)) return true;
-  if (logMode.ios !== 'app' || !iosApp.pid) return false;
-  const m = line.match(/\[(\d+)\]/);
-  return !!m && Number(m[1]) === Number(iosApp.pid);
-}
-
-function setLogMode(platformName, mode) {
-  if (!logMode[platformName] || (mode !== 'crashes' && mode !== 'app')) return;
-  logMode[platformName] = mode;
-  if (platformName === 'android') { androidApp = { pkg: null, pid: null }; logcatKey = '-'; checkAndroidApp(); syncLogcat(); }
-  if (platformName === 'ios') {
-    fs.appendFileSync(LOG_FILES.iphone, mode === 'app'
-      ? '[Phone Lab] Whole-app mode: start a session in the Inspector, Phone Lab follows the app open on the iPhone.\n'
-      : '[Phone Lab] Crashes only.\n');
-    if (mode === 'app') { iosApp = { bundleId: null, pid: null }; checkIosApp(); }
-  }
-}
-
-function syncSyslog() {
-  const want = labOn && device.connected && device.udid && !syslogMissing ? device.udid : null;
-  if (syslog && syslogUdid === want) return;
-  if (syslog) { syslog.kill('SIGINT'); syslog = null; syslogUdid = null; }
-  if (!want) return;
-  freshLog('iphone', `[Phone Lab] Crashes and app errors from ${device.name}\n`);
-  const proc = spawn('idevicesyslog', ['-u', want, '--no-colors'], { env: toolEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
-  syslog = proc;
-  syslogUdid = want;
-  let rest = '';
-  proc.stdout.on('data', (chunk) => {
-    const lines = (rest + chunk.toString('utf8')).split('\n');
-    rest = lines.pop();
-    const hits = lines.filter(iosLineWanted);
-    if (hits.length) fs.appendFileSync(LOG_FILES.iphone, hits.join('\n') + '\n');
-  });
-  proc.stderr.on('data', (chunk) => fs.appendFileSync(LOG_FILES.iphone, chunk.toString('utf8')));
-  proc.on('error', (err) => {
-    if (err.code === 'ENOENT') {
-      syslogMissing = true;
-      fs.appendFileSync(LOG_FILES.iphone, '[Phone Lab] idevicesyslog is not installed. Run install.command again to add it.\n');
+  if (quitting || checkingAndroidApp || !wanted.is('android') || android.state !== 'device') return;
+  checkingAndroidApp = true;
+  const { serial } = android;
+  const life = lives.current('android');
+  const adb = (args, done) => run(ADB, ['-s', serial, 'shell', ...args], { timeout: 10000, env: toolEnv(), maxBuffer: 32 * 1024 * 1024 }, done);
+  adb(['dumpsys', 'activity', 'activities'], (err, out) => {
+    const pkg = !err && (out.match(/(?:topResumedActivity|mResumedActivity)[^\n]*? u\d+ ([\w.]+)\//) || [])[1];
+    if (!pkg || ANDROID_SKIP.test(pkg)) {
+      if (pkg && lives.alive(life)) setFront('android', null);
+      checkingAndroidApp = false;
+      return;
     }
+    if (quitting) return;
+    adb(['pidof', pkg], (e2, pids) => {
+      checkingAndroidApp = false;
+      if (!lives.alive(life)) return;
+      setFront('android', { id: pkg, name: pkg, realName: pkg, pid: e2 ? null : Number(String(pids).trim().split(/\s+/)[0]) || null });
+    });
   });
-  proc.on('exit', () => {
-    if (syslog === proc) { syslog = null; syslogUdid = null; }
-    fs.appendFileSync(LOG_FILES.iphone, '[Phone Lab] Log stopped.\n');
+}
+
+let checkingIosApp = false;
+// WebDriverAgent answers this without a session.
+async function checkIosApp() {
+  if (checkingIosApp || phoneState('ios').state !== 'ready') return;
+  checkingIosApp = true;
+  const life = lives.current('ios');
+  try {
+    const res = await requestJson({ port: PHONE_PORT, path: '/wda/activeAppInfo', timeout: 3000, max: 64 * 1024 });
+    const info = res && res.code === 200 && res.value;
+    if (!info || !info.bundleId || !lives.alive(life)) return;
+    if (info.bundleId === 'com.apple.springboard') return setFront('ios', null);
+    const id = clean(info.bundleId);
+    const realName = clean(info.name) || appNames.real(life.id, id);
+    setFront('ios', { id, name: realName || appNames.name(life.id, id), realName, pid: number(info.pid) || null });
+  } finally {
+    checkingIosApp = false;
+  }
+}
+
+const appError = createAppErrors({ emit: (p, text) => feed.add(p, 'appError', text) });
+
+const phoneLogs = {};
+for (const p of PLATFORMS) {
+  const name = PANEL[p];
+  phoneLogs[p] = createPhoneLogs({
+    spawn: (command, args) => children.add(spawn(command, args, { env: toolEnv(), stdio: ['ignore', 'pipe', 'pipe'] })),
+    full: FULL_LOGS[p],
+    panel: LOG_FILES[name],
+    fresh: () => freshLog(name, ''),
+    // Only the phone server of Android writes what it says about typed text into the log of the phone.
+    ...(p === 'android' && { redactor: createRedactor }),
+    wants: (line) => panelWants(p, line, logMode[p], lastApp[p] && lastApp[p].pid),
+    onLine: (line) => appError(p, line, lastApp[p]),
+    onMissing: () => {
+      if (p !== 'ios') return;
+      syslogMissing = true;
+      phoneLogs.ios.note('idevicesyslog is not installed. Run install.command again to add it.');
+    },
   });
+}
+
+function syncLogs() {
+  if (quitting) return;
+  // Over Wi-Fi it is not the phone in use, and the reader needs the cable.
+  const ios = wanted.is('ios') && device.connected && !overWifi() && device.udid && !syslogMissing;
+  phoneLogs.ios.start(ios ? { key: device.udid, command: 'idevicesyslog', args: ['-u', device.udid, '--no-colors'], title: `Log of ${clean(device.name)}` } : null);
+  const droid = wanted.is('android') && android.state === 'device';
+  const logcat = (from) => ['-s', android.serial, 'logcat', '-v', 'time', '-T', from];
+  phoneLogs.android.start(droid ? { key: android.serial, command: ADB, args: logcat('1'), resume: logcat, title: `Log of ${android.name}` } : null);
+}
+
+function setLogMode(p, mode) {
+  const value = mode === 'crashes' ? 'errors' : mode;
+  if (!PLATFORMS.includes(p) || (value !== 'errors' && value !== 'app')) return;
+  logMode[p] = value;
+  phoneLogs[p].note(value === 'app' ? 'Whole-app mode: all lines of the app open on the phone.' : 'Errors only.');
+  if (value === 'app' && lastApp[p]) phoneLogs[p].note(`Now showing the whole log of ${lastApp[p].id} (pid ${lastApp[p].pid})`);
 }
 
 function profileDirs() {
@@ -362,7 +401,7 @@ function profileDirs() {
 
 function readProfile(file) {
   return new Promise((resolve) => {
-    execFile('/usr/bin/security', ['cms', '-D', '-i', file], { timeout: 10000 }, (err, xml) => {
+    run(SECURITY, ['cms', '-D', '-i', file], { timeout: 10000 }, (err, xml) => {
       if (err) return resolve(null);
       const pick = (re) => (xml.match(re) || [])[1] || null;
       resolve({
@@ -376,13 +415,14 @@ function readProfile(file) {
 
 async function checkWda() {
   const bundle = config.wdaBundleId;
-  if (!bundle) return;
+  if (!bundle) { wda.checkedAt = new Date().toISOString(); return; }
   const files = [];
   for (const dir of profileDirs()) {
     try { for (const f of fs.readdirSync(dir)) if (f.endsWith('.mobileprovision')) files.push(path.join(dir, f)); } catch {}
   }
   let best = null;
   for (const file of files) {
+    if (quitting) return;
     const p = await readProfile(file);
     if (!p || !p.appId || !p.expires) continue;
     const id = p.appId.slice(p.appId.indexOf('.') + 1);
@@ -390,70 +430,161 @@ async function checkWda() {
     if (!matches) continue;
     if (!best || new Date(p.expires) > new Date(best.expires)) best = p;
   }
-  const checkedAt = new Date().toISOString();
-  if (!best) { wda = { expires: null, daysLeft: null, team: null, checkedAt }; return; }
-  const left = (new Date(best.expires) - Date.now()) / DAY;
-  wda = { expires: best.expires, daysLeft: Math.floor(left * 10) / 10, team: best.team, checkedAt };
+  wda = { expires: best ? best.expires : null, team: best ? best.team : null, checkedAt: new Date().toISOString() };
+}
+
+// Counted at the time of asking: the server runs for days. Rounded up: 0 or less only once it has expired.
+const daysLeft = () => (wda.expires ? Math.ceil(((new Date(wda.expires) - Date.now()) / DAY) * 10) / 10 : null);
+
+// By itself once per run, and never under a session.
+function autoRenew() {
+  const left = daysLeft();
+  if (autoRenewed || left === null || left > 1 || !wanted.is('ios') || !device.connected || overWifi() || sessions.inUse('ios')) return;
+  autoRenewed = renewWda() === 'started';
 }
 
 function renewWda() {
   if (wdaRenew) return 'busy';
-  if (!device.udid || !device.connected) return 'no-iphone';
+  if (!device.udid || !device.connected || overWifi()) return 'no-iphone';
   freshLog('wda', '[Phone Lab] Renewing WebDriverAgent. Keep the iPhone unlocked and on the cable.\n');
-  const out = fs.openSync(LOG_FILES.wda, 'a');
-  wdaRenew = spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || ''],
-    { env: toolEnv(), stdio: ['ignore', out, out] });
-  wdaRenew.on('exit', (code) => {
-    fs.appendFileSync(LOG_FILES.wda, code === 0
-      ? '\n[Phone Lab] Done. WebDriverAgent is renewed.\n'
-      : `\n[Phone Lab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
-    wdaRenew = null;
-    checkWda();
-  });
+  const out = childOutput(LOG_FILES.wda);
+  const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || ''],
+    { env: toolEnv(), stdio: ['ignore', out, out], detached: true }), true);
+  closeOutput(out);
+  wdaRenew = proc;
+  const ended = (code) => {
+    // Until the whole group is gone the build may still use the phone.
+    children.gone(proc).then(() => {
+      if (wdaRenew !== proc) return;
+      appendLog(LOG_FILES.wda, code === 0
+        ? '\n[Phone Lab] Done. WebDriverAgent is renewed.\n'
+        : `\n[Phone Lab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
+      wdaRenew = null;
+      checkWda();
+    });
+  };
+  proc.on('exit', ended);
+  proc.on('error', () => { if (proc.pid === undefined) wdaRenew = null; });
   return 'started';
 }
 
-let askingPassword = false;
-let tunnelAsker = null;
-function startTunnel() {
-  if (tunnelRunning() || tunnelAsker) return;
-  try { fs.unlinkSync(path.join(RUN, 'stop-tunnel')); } catch {}
-  freshLog('tunnel', '[Phone Lab] Waiting for the Mac password…\n');
-  const script = `do shell script "/bin/bash " & quoted form of "${path.join(DIR, 'tunnel.sh')}" `
-    + 'with prompt "Phone Lab needs your Mac password to open the connection to the iPhone." with administrator privileges';
-  askingPassword = true;
-  tunnelAsker = execFile('/usr/bin/osascript', ['-e', script], (err) => {
-    askingPassword = false;
-    tunnelAsker = null;
-    if (err) fs.appendFileSync(LOG_FILES.tunnel, `[Phone Lab] Tunnel not started: ${(err.stderr || err.message || '').toString().trim()}\n`);
-  });
-  const watch = setInterval(() => { if (tunnelRunning() || !tunnelAsker) { askingPassword = false; clearInterval(watch); } }, 1000);
+const link = createPhoneLink({
+  spawn: (...args) => children.add(spawn(...args)),
+  execFile,
+  probe: () => probeStatus(PHONE_PORT),
+  port: PHONE_PORT,
+  mjpegPort: MJPEG_PORT,
+  now: Date.now,
+  log: (line) => appendLog(LOG_FILES.link, `${logTime()} ${line}\n`),
+  readFile: (file) => fs.readFileSync(file, 'utf8'),
+  jsonFile: (name) => path.join(RUN, `${name}.json`),
+  env: toolEnv(),
+  onLaunch: () => lives.renew('ios'),
+});
+
+function overWifi() {
+  return device.transport === 'localNetwork';
 }
 
-function stopTunnel() {
-  try { fs.writeFileSync(path.join(RUN, 'stop-tunnel'), '1'); } catch {}
+function linkWanted() {
+  if (!wanted.is('ios') || !device.connected || !device.udid || overWifi() || wdaRenew || !config.wdaBundleId) return null;
+  return { udid: device.udid, bundleId: config.wdaBundleId };
 }
 
-let tunnelWhenIphone = false;
-function startLab(target) {
-  labOn = true;
-  tunnelWhenIphone = !target && !device.connected;
-  if (target === 'ios' || (!target && device.connected)) {
-    startTunnel();
-    if (wda.daysLeft !== null && wda.daysLeft <= 1 && device.connected) renewWda();
+function linkStatus() {
+  const status = link.status();
+  if (status.state === 'off' && wanted.is('ios') && device.connected) {
+    if (!config.wdaBundleId) status.reason = 'no-wda';
+    else if (overWifi()) status.reason = 'wifi';
   }
-  startAppium();
-  syncLogcat();
-  syncSyslog();
+  return status;
+}
+
+function phoneState(p) {
+  return p === 'ios'
+    ? iosState({ wanted: wanted.is(p), device, wdaBundleId: config.wdaBundleId, link: linkStatus(), renewing: !!wdaRenew })
+    : androidState({ wanted: wanted.is(p), android });
+}
+
+const screen = createScreen({
+  sources: {
+    ios: mjpegSource({ port: MJPEG_PORT }),
+    android: shotSource({
+      run: (done) => run(ADB, ['-s', android.serial, 'exec-out', 'screencap', '-p'],
+        { env: toolEnv(), encoding: 'buffer', timeout: 10000, maxBuffer: 64 * 1024 * 1024 }, done),
+    }),
+  },
+});
+
+// Follows the cables and the states: what appears in the feed, and what ends when a phone is gone.
+function syncPhones() {
+  if (quitting) return;
+  const seen = { ios: iosPresent(device), android: androidPresent(android) };
+  for (const p of PLATFORMS) {
+    if (wanted.present(p, seen[p])) want(p);
+    follow(lives, p, { wanted: wanted.is(p), present: seen[p], id: idOf(p) });
+    const phone = p === 'ios' ? device : android;
+    if (lives.current(p)) lastPhone[p] = { name: phone.name, os: phone.os };
+    const { state } = phoneState(p);
+    // A busy phone is still ready: control stays.
+    if (state !== 'ready') {
+      screen.end(p);
+      control.release(p);
+    }
+    if (state === 'ready' && shownState[p] !== 'ready') {
+      feed.add(p, 'connected', { name: p === 'ios' ? device.name : android.name });
+      if (p === 'ios') appNames.refresh(device.udid);
+    }
+    shownState[p] = state;
+  }
+}
+
+function want(p) {
+  if (p === 'ios' && !wanted.is('ios')) freshLog('link', '');
+  wanted.want(p);
+  appiumServer.start();
+}
+
+function connect(p) {
+  want(p);
+  syncPhones(); // first: a new phone must not be read with what was known of the old one
+  syncLogs();
+}
+
+// Lets one phone go: our session and the AI's, the link and the logs of this phone only.
+function disconnect(p) {
+  wanted.release(p);
+  if (appiumServer.status === 'running') sessions.removeAll(p).catch(() => {});
+  if (p === 'ios') link.stop();
+  syncPhones();
+  syncLogs();
+}
+
+function retry(p) {
+  if (!wanted.is(p)) return connect(p);
+  appiumServer.start();
+  if (p === 'ios') { link.stop(); return; } // the next ticks start it again
+  phoneLogs.android.stop();
+  screen.end(p);
+  run(ADB, ['reconnect', 'offline'], { timeout: 10000, env: toolEnv() }, () => checkAndroid());
+}
+
+function startLab(target) {
+  for (const p of PLATFORMS) if (!target || target === p) connect(p);
+}
+
+function restartLab(target) {
+  if (PLATFORMS.includes(target)) connect(target);
+  if (target === 'ios') link.stop(); // the next ticks start it again
+  appiumServer.restart();
 }
 
 function stopLab() {
-  labOn = false;
-  tunnelWhenIphone = false;
-  stopAppium();
-  stopTunnel();
-  syncLogcat();
-  syncSyslog();
+  for (const p of PLATFORMS) wanted.release(p);
+  link.stop();
+  appiumServer.stop();
+  syncPhones();
+  syncLogs();
 }
 
 function capabilities() {
@@ -462,11 +593,9 @@ function capabilities() {
       platformName: 'iOS',
       'appium:automationName': 'XCUITest',
       'appium:udid': device.udid || 'PASTE-YOUR-UDID',
-      'appium:usePreinstalledWDA': true,
-      'appium:updatedWDABundleId': config.wdaBundleId,
+      'appium:webDriverAgentUrl': `http://127.0.0.1:${PHONE_PORT}`,
       'appium:noReset': true,
       'appium:newCommandTimeout': 3600,
-      'appium:wdaLaunchTimeout': 120000,
       'appium:includeSafariInWebviews': true,
       'appium:connectHardwareKeyboard': true,
     },
@@ -482,135 +611,401 @@ function capabilities() {
   };
 }
 
-function appiumReady(cb) {
-  const req = http.get({ host: '127.0.0.1', port: APPIUM_PORT, path: '/status', timeout: 1500 }, (res) => {
-    res.resume(); cb(res.statusCode === 200);
-  });
-  req.on('error', () => cb(false));
-  req.on('timeout', () => { req.destroy(); cb(false); });
+async function appiumReady() {
+  if (appiumServer.status !== 'running' || !appiumProxy.listening) return false;
+  const res = await requestJson({ port: appiumServer.port, path: '/status', timeout: 1500 });
+  return !!res && res.code === 200;
 }
+
+const downloads = createDownloads({ root: path.join(os.homedir(), 'Downloads') });
+let counted = null;
+function fileCounts() {
+  if (!counted || Date.now() - counted.at > 3000) counted = { at: Date.now(), value: downloads.counts() };
+  return counted.value;
+}
+
+// {png} or {error}. The phone is asked directly, a session is only the second way.
+async function picture(p) {
+  let direct = false;
+  if (wanted.is(p) && phoneState(p).state === 'ready') {
+    direct = true;
+    if (p === 'ios') {
+      const res = await requestJson({ port: PHONE_PORT, path: '/screenshot', timeout: 10000 });
+      if (res && res.code === 200 && typeof res.value === 'string' && res.value) return { png: Buffer.from(res.value, 'base64') };
+    } else {
+      const png = await new Promise((resolve) => run(ADB, ['-s', android.serial, 'exec-out', 'screencap', '-p'],
+        { env: toolEnv(), encoding: 'buffer', timeout: 10000, maxBuffer: 64 * 1024 * 1024 }, (err, out) => resolve(err ? null : out)));
+      if (isPng(png)) return { png };
+    }
+  }
+  if (appiumServer.status === 'running') await sessions.sync();
+  const session = sessions.current(p);
+  if (!session) {
+    // Without a cable way (Wi-Fi, no WebDriverAgent) only a session could give the picture.
+    const needed = !direct && ['wifi', 'no-wda'].includes(phoneState(p).reason);
+    return { error: needed ? 'no-session' : 'no-picture' };
+  }
+  const res = await appium('GET', `/session/${encodeURIComponent(session.id)}/screenshot`, null, { timeout: 15000 });
+  if (!res || res.code >= 400 || typeof res.value !== 'string' || !res.value) return { error: 'no-picture' };
+  return { png: Buffer.from(res.value, 'base64') };
+}
+
+async function takeScreenshot(p) {
+  const { png, error } = await picture(p);
+  if (error) return { error, message: error === 'no-session' ? 'start a session first' : 'the phone gives no picture' };
+  const target = downloads.unique(p, `${p === 'ios' ? 'iPhone' : 'Android'}.png`);
+  fs.writeFileSync(target, png);
+  counted = null;
+  return { ok: true, file: target };
+}
+
+function appiumVersion() {
+  try { return JSON.parse(fs.readFileSync(path.join(path.dirname(config.appiumJs), 'package.json'), 'utf8')).version; } catch { return 'unknown'; }
+}
+
+const saver = createSaver({
+  downloads,
+  feed,
+  sources: (p) => ({
+    'actions.log': logFiles(ACTIONS_LOG),
+    'phone-app.log': { from: logFiles(FULL_LOGS[p], FULL_KEEP), filter: appLines(p, used[p], met[p]) },
+    'phone-full.log': logFiles(FULL_LOGS[p], FULL_KEEP),
+    'appium.log': logFiles(LOG_FILES.appium),
+    ...(p === 'ios' ? { 'link.log': [LOG_FILES.link] } : {}),
+  }),
+  info: (p) => {
+    const now = p === 'ios' ? device : android;
+    // After the cable is pulled, the summary still names the phone it is about, also if another one is seen.
+    const phone = now.name && idOf(p) === met[p] ? now : lastPhone[p] || now;
+    const { state, reason } = phoneState(p);
+    const app = lastApp[p];
+    return [['realtap', VERSION || 'unknown'], ['macOS (Darwin)', os.release()], ['Node', process.version], ['Appium', appiumVersion()],
+      ['Phone', clean(phone.name) || 'none'], ['Phone system', phone.os || 'unknown'], ['State', reason ? `${state} (${reason})` : state],
+      ['App', app ? app.id : 'unknown']];
+  },
+  screenshot: async (p) => (await picture(p)).png || null,
+});
 
 function sendJson(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(body));
 }
 
-function streamLog(req, res, name) {
+const ok = (res, more) => sendJson(res, 200, { ok: true, ...more });
+const fail = (res, error, message) => sendJson(res, 200, { error, message });
+
+// null if the body is not JSON or is too big.
+function readJson(req, limit = 16 * 1024) {
+  return new Promise((resolve) => {
+    let text = '';
+    req.setEncoding('utf8');
+    req.on('data', (c) => {
+      if (text !== null) text += c;
+      if (text && text.length > limit) text = null;
+    });
+    req.on('end', () => { try { resolve(JSON.parse(text)); } catch { resolve(null); } });
+    req.on('error', () => resolve(null));
+  });
+}
+
+// Sends what is in a log of the panel and what comes after. Returns the function that stops it.
+function followLog(name, send, reset) {
   const file = LOG_FILES[name];
-  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
   let offset = 0;
   let inode = null;
-  const send = (text) => res.write(`data: ${JSON.stringify(text)}\n\n`);
+  let mark;
   const tick = () => {
-    let st;
-    try { st = fs.statSync(file); } catch { return; }
-    if (inode !== null && (st.ino !== inode || st.size < offset)) { offset = 0; send('\u0000RESET'); }
-    inode = st.ino;
-    if (st.size === offset) return;
-    const start = offset === 0 && st.size > 200000 ? st.size - 200000 : offset;
-    const fd = fs.openSync(file, 'r');
-    const buf = Buffer.alloc(st.size - start);
-    fs.readSync(fd, buf, 0, buf.length, start);
-    fs.closeSync(fd);
-    offset = st.size;
-    send(buf.toString('utf8'));
+    let fd = null;
+    try {
+      const st = fs.statSync(file);
+      const changed = inode !== null && (st.ino !== inode || st.size < offset);
+      const hidden = cleared[name] && cleared[name].ino === st.ino && cleared[name].size <= st.size ? cleared[name] : null;
+      if (changed || (inode !== null && hidden !== mark)) { offset = 0; reset(); }
+      inode = st.ino;
+      mark = hidden;
+      if (hidden && offset < hidden.size) offset = hidden.size;
+      if (st.size <= offset) return;
+      const start = Math.max(offset, st.size - 200000);
+      fd = fs.openSync(file, 'r');
+      const buf = Buffer.alloc(st.size - start);
+      fs.readSync(fd, buf, 0, buf.length, start);
+      offset = st.size;
+      send(buf.toString('utf8'));
+    } catch {} finally {
+      if (fd !== null) fs.closeSync(fd);
+    }
   };
   tick();
   const timer = setInterval(tick, 500);
-  req.on('close', () => clearInterval(timer));
+  return () => clearInterval(timer);
+}
+
+function streamLog(req, res, name) {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+  res.flushHeaders();
+  const send = (text) => res.write(`data: ${JSON.stringify(text)}\n\n`);
+  res.on('close', followLog(name, send, () => send('\u0000RESET')));
+}
+
+// The actions and the logs on the panel in one stream: a browser has few connections per host.
+function streamEvents(req, res, names) {
+  feed.stream(req, res, (event) => ({ type: 'action', event }));
+  const send = (message) => {
+    if (res.writableLength > 4 * 1024 * 1024) return res.destroy();
+    res.write(`data: ${JSON.stringify(message)}\n\n`);
+  };
+  const stops = names.map((name) => followLog(name, (text) => send({ type: 'log', name, text }), () => send({ type: 'log', name, reset: true })));
+  res.on('close', () => stops.forEach((stop) => stop()));
+}
+
+function clearLog(name) {
+  try {
+    const st = fs.statSync(LOG_FILES[name]);
+    cleared[name] = { ino: st.ino, size: st.size };
+  } catch {}
+}
+
+function phoneView(p, page) {
+  const { state, reason } = phoneState(p);
+  const phone = p === 'ios' ? device : android;
+  const here = state !== 'none' && state !== 'released';
+  const app = here && front[p] ? { id: front[p].id, name: front[p].name } : null;
+  return { name: phone.name ? clean(phone.name) : null, os: phone.os || null, state, reason, app,
+    session: sessions.current(p), control: control.view(p, page), logMode: logMode[p] };
+}
+
+function status(req, res, page) {
+  control.seen(page);
+  appiumReady().then((ready) => sendJson(res, 200, {
+    phones: { ios: phoneView('ios', page), android: phoneView('android', page) },
+    inspector: { port: APPIUM_PORT, path: '/inspector' },
+    files: fileCounts(),
+    version: VERSION,
+    appium: { running: appiumServer.status !== 'idle', ready, problem: ready ? null : appiumProblem },
+    wda: { ...wda, daysLeft: daysLeft(), renewing: !!wdaRenew },
+    // For launchers and scripts written for the first page.
+    labOn: wanted.any(),
+    link: linkStatus(),
+    device,
+    android,
+    iphoneLog: syslogMissing ? 'missing' : (phoneLogs.ios.on ? 'on' : 'off'),
+    logMode,
+    // Same host name as this page, or the browser counts the Inspector frame as another site.
+    inspectorUrl: `http://${req.headers.host.split(':')[0]}:${APPIUM_PORT}/inspector`,
+    capabilities: capabilities(),
+  }));
 }
 
 function shutdown() {
-  labOn = false;
-  stopAppium();
-  stopTunnel();
-  if (logcat) logcat.kill('SIGINT');
-  if (syslog) syslog.kill('SIGINT');
-  if (wdaRenew) wdaRenew.kill('SIGINT');
-  setTimeout(() => process.exit(0), 1500);
+  if (quitting) return;
+  quitting = true;
+  for (const p of PLATFORMS) wanted.release(p);
+  control.releaseAll();
+  screen.endAll();
+  for (const child of short) child.kill('SIGKILL');
+  const appiumGone = appiumServer.quit();
+  const logsClosed = PLATFORMS.map((p) => phoneLogs[p].close());
+  // The whole group: the script alone would go on to the next command.
+  const renewGone = wdaRenew ? children.endGroup(wdaRenew.pid) : null;
+  const done = Promise.all([link.stop(), appiumGone, renewGone, saver.idle(), ...logsClosed]);
+  // Free the ports at once, so Phone Lab can be opened again while the phone is still answering.
+  setTimeout(() => {
+    for (const s of [server, appiumProxy]) { s.close(); s.closeAllConnections(); }
+    children.close(); // the record belongs to the next server now
+  }, 300);
+  const limit = new Promise((resolve) => setTimeout(resolve, 15000));
+  Promise.race([done, limit]).then(() => Promise.all([feed.close(), appiumLog.close()])).then(() => setTimeout(() => process.exit(0), 500));
 }
 
 function sendFile(res, name, type, cache) {
+  let body;
+  try { body = fs.readFileSync(path.join(DIR, 'public', name)); } catch { return sendJson(res, 404, { error: 'not found' }); }
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache || 'no-store' });
-  res.end(fs.readFileSync(path.join(DIR, 'public', name)));
+  res.end(body);
 }
 
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://localhost:${PORT}`);
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) return sendFile(res, 'index.html', 'text/html; charset=utf-8');
-  if (req.method === 'GET' && (url.pathname === '/guide' || url.pathname === '/guide.html')) return sendFile(res, 'guide.html', 'text/html; charset=utf-8');
-  if (req.method === 'GET' && url.pathname === '/icon.png') return sendFile(res, 'icon.png', 'image/png', 'max-age=3600');
-  if (url.pathname === '/api/ping') return sendJson(res, 200, { ok: true });
-  if (url.pathname === '/api/tunnel-running') { res.writeHead(200); return res.end(tunnelRunning() ? 'yes' : 'no'); }
-  if (url.pathname === '/api/status') {
-    return appiumReady((ready) => sendJson(res, 200, {
-      labOn,
-      tunnel: tunnelRunning(),
-      tunnelReady: tunnelReady(),
-      askingPassword,
-      appium: { running: !!appium, ready },
-      device,
-      android,
-      wda: { ...wda, renewing: !!wdaRenew },
-      iphoneLog: syslogMissing ? 'missing' : (syslog ? 'on' : 'off'),
-      logMode,
-      androidApp,
-      iosApp,
-      inspectorUrl: `http://localhost:${APPIUM_PORT}/inspector`,
-      capabilities: capabilities(),
-    }));
+// Downloads may be closed to us by macOS, or the disk may be full.
+function answerSaved(res, work) {
+  Promise.resolve().then(work).then((r) => sendJson(res, 200, r), (err) => fail(res, err.reason || 'not-saved', err.message));
+}
+
+function get(req, res, url) {
+  const name = url.pathname;
+  if (name === '/' || name === '/index.html') return sendFile(res, 'index.html', 'text/html; charset=utf-8');
+  if (name === '/guide' || name === '/guide.html') return sendFile(res, 'guide.html', 'text/html; charset=utf-8');
+  if (name === '/icon.png') return sendFile(res, 'icon.png', 'image/png', 'max-age=3600');
+  // The font of the pages, with the licence it comes under.
+  if (name === '/fonts/onest.woff2') return sendFile(res, 'fonts/onest.woff2', 'font/woff2', 'max-age=3600');
+  if (name === '/fonts/OFL.txt') return sendFile(res, 'fonts/OFL.txt', 'text/plain; charset=utf-8');
+  if (name === '/api/ping') return ok(res);
+  const page = pageId(url);
+  if (name === '/api/status') return status(req, res, page);
+  if (name === '/api/screen') {
+    const p = url.searchParams.get('p');
+    control.seen(page);
+    if (!PLATFORMS.includes(p) || phoneState(p).state !== 'ready') return screen.refuse(res);
+    return screen.view(p, res);
   }
-  if (url.pathname.startsWith('/api/logs/')) {
-    const name = url.pathname.split('/').pop();
-    if (!LOG_FILES[name]) return sendJson(res, 404, { error: 'no such log' });
-    return streamLog(req, res, name);
+  if (name === '/api/actions') {
+    if (page) res.on('close', control.attach(page));
+    return feed.stream(req, res);
   }
-  if (req.method === 'POST' && req.headers['x-phone-lab'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
-  if (req.method === 'POST' && url.pathname === '/api/start') { startLab(url.searchParams.get('for')); return sendJson(res, 200, { ok: true }); }
-  if (req.method === 'POST' && url.pathname === '/api/stop') { stopLab(); return sendJson(res, 200, { ok: true }); }
-  if (req.method === 'POST' && url.pathname === '/api/tunnel/start') { startTunnel(); return sendJson(res, 200, { ok: true }); }
-  if (req.method === 'POST' && url.pathname === '/api/log-mode') {
-    setLogMode(url.searchParams.get('p'), url.searchParams.get('mode'));
-    return sendJson(res, 200, { logMode });
+  if (name === '/api/events') {
+    const logs = [...new Set((url.searchParams.get('logs') || '').split(',').filter(Boolean))];
+    if (logs.some((log) => !Object.hasOwn(LOG_FILES, log))) return sendJson(res, 404, { error: 'no such log' });
+    if (page) res.on('close', control.attach(page));
+    return streamEvents(req, res, logs);
   }
-  if (req.method === 'POST' && url.pathname === '/api/save-logs') return sendJson(res, 200, { file: saveLogs(url.searchParams.get('p')) });
-  if (req.method === 'POST' && url.pathname === '/api/screenshot') {
-    takeScreenshot(url.searchParams.get('p')).then((r) => sendJson(res, 200, r));
-    return;
+  if (name.startsWith('/api/logs/')) {
+    const log = name.slice('/api/logs/'.length);
+    if (!Object.hasOwn(LOG_FILES, log)) return sendJson(res, 404, { error: 'no such log' });
+    return streamLog(req, res, log);
   }
-  if (req.method === 'POST' && url.pathname === '/api/open-folder') {
-    const dir = dayFolder(url.searchParams.get('p') === 'android' ? 'android' : 'ios');
+  sendJson(res, 404, { error: 'not found' });
+}
+
+const pageId = (url) => {
+  const page = url.searchParams.get('page');
+  return page && /^[\w-]{1,64}$/.test(page) ? page : null;
+};
+
+// Routes that act on one phone, ?p=ios|android.
+const phoneRoutes = {
+  '/api/connect': (req, res, p) => { connect(p); ok(res); },
+  '/api/disconnect': (req, res, p) => { disconnect(p); ok(res); },
+  '/api/retry': (req, res, p) => { retry(p); ok(res); },
+  '/api/control': (req, res, p, url) => {
+    const page = pageId(url);
+    if (url.searchParams.get('on') !== '1') {
+      control.seen(page);
+      return control.giveBack(p, page) ? ok(res) : fail(res, 'no-control', 'this page does not control the phone');
+    }
+    if (!page) return fail(res, 'failed', 'no page id');
+    // The phone may have stopped being ready while the session was made.
+    control.take(p, page).then(() => (control.held(p) ? ok(res) : fail(res, 'no-session', 'the phone is not ready')),
+      (err) => fail(res, 'no-session', clean(err.message, 200)));
+  },
+  '/api/input': (req, res, p, url) => {
+    const page = pageId(url);
+    control.seen(page);
+    readJson(req).then((body) => input(p, page, body)).then((error) => (error ? fail(res, error, 'the phone did not take it') : ok(res)));
+  },
+  '/api/elements': (req, res, p) => {
+    ensureSession(p).then((sessionId) => ok(res, { sessionId }), (err) => fail(res, 'no-session', clean(err.message, 200)));
+  },
+  '/api/screenshot': (req, res, p) => answerSaved(res, () => takeScreenshot(p)),
+  '/api/save-logs': (req, res, p, url) => answerSaved(res, async () => {
+    const around = url.searchParams.get('around');
+    const dir = await saver.save(p, around === null || around === '' ? null : Number(around));
+    counted = null;
+    return { ok: true, dir };
+  }),
+  '/api/log-mode': (req, res, p, url) => { setLogMode(p, url.searchParams.get('mode')); ok(res, { logMode }); },
+};
+
+const routes = {
+  '/api/start': (req, res, url) => { startLab(url.searchParams.get('for')); ok(res); },
+  '/api/stop': (req, res) => { stopLab(); ok(res); },
+  '/api/open-folder': (req, res, url) => answerSaved(res, () => {
+    const dir = downloads.folder(url.searchParams.get('p'), url.searchParams.get('kind') === 'logs' ? 'logs' : 'screenshots');
     execFile('/usr/bin/open', [dir], () => {});
-    return sendJson(res, 200, { dir });
+    return { ok: true, dir };
+  }),
+  '/api/clear-log': (req, res, url) => {
+    const name = url.searchParams.get('name');
+    if (!Object.hasOwn(LOG_FILES, name)) return fail(res, 'failed', 'no such log');
+    clearLog(name);
+    ok(res);
+  },
+  '/api/note': (req, res) => {
+    readJson(req).then((body) => {
+      const message = body && typeof body.text === 'string' ? clean(body.text, 200) : '';
+      if (!message) return fail(res, 'failed', 'send {"text": "..."}');
+      feed.add(feed.latest(), 'note', { message });
+      ok(res);
+    });
+  },
+  '/api/wda/renew': (req, res) => {
+    const result = renewWda();
+    if (result === 'started') return ok(res, { result });
+    sendJson(res, 200, { error: result, result, message: result === 'busy' ? 'already running' : 'no iPhone on the cable' });
+  },
+  '/api/wda/open': (req, res) => {
+    const child = spawn(config.nodeBin, [config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'], { env: toolEnv(), stdio: 'ignore', detached: true });
+    child.on('error', () => {});
+    child.unref();
+    ok(res);
+  },
+  '/api/appium/start': (req, res) => { appiumServer.start(); ok(res); },
+  '/api/appium/stop': (req, res) => { appiumServer.stop(); ok(res); },
+  '/api/appium/restart': (req, res, url) => { restartLab(url.searchParams.get('for')); ok(res); },
+  '/api/quit': (req, res) => { ok(res); shutdown(); },
+};
+
+const server = http.createServer((req, res) => {
+  if (!pageGuard(req)) return sendJson(res, 403, { error: 'forbidden' });
+  let url;
+  try { url = new URL(req.url, `http://localhost:${PORT}`); } catch { return sendJson(res, 400, { error: 'bad request' }); }
+  if (req.method === 'GET') return get(req, res, url);
+  if (req.method !== 'POST') return sendJson(res, 404, { error: 'not found' });
+  if (req.headers['x-phone-lab'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
+  // Quit wins over every button pressed after it.
+  if (quitting) return ok(res);
+  if (Object.hasOwn(phoneRoutes, url.pathname)) {
+    const p = url.searchParams.get('p') || (/screenshot|save-logs/.test(url.pathname) ? 'ios' : null);
+    if (!PLATFORMS.includes(p)) return fail(res, 'failed', 'p must be ios or android');
+    return phoneRoutes[url.pathname](req, res, p, url);
   }
-  if (req.method === 'POST' && url.pathname === '/api/wda/renew') return sendJson(res, 200, { result: renewWda() });
-  if (req.method === 'POST' && url.pathname === '/api/wda/open') {
-    spawn(config.nodeBin, [config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'], { env: toolEnv(), stdio: 'ignore', detached: true }).unref();
-    return sendJson(res, 200, { ok: true });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/appium/start') { startAppium(); return sendJson(res, 200, { ok: true }); }
-  if (req.method === 'POST' && url.pathname === '/api/appium/stop') { stopAppium(); return sendJson(res, 200, { ok: true }); }
-  if (req.method === 'POST' && url.pathname === '/api/appium/restart') {
-    labOn = true;
-    if (url.searchParams.get('for') === 'ios') startTunnel();
-    stopAppium();
-    const wait = setInterval(() => { if (!appium) { clearInterval(wait); startAppium(); syncLogcat(); } }, 300);
-    return sendJson(res, 200, { ok: true });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/quit') { sendJson(res, 200, { ok: true }); return shutdown(); }
+  if (Object.hasOwn(routes, url.pathname)) return routes[url.pathname](req, res, url);
   sendJson(res, 404, { error: 'not found' });
 });
 
+// Every second: the link, the phones, and a page that has gone away.
+function tick() {
+  if (quitting) return;
+  control.check();
+  syncPhones();
+  link.tick(linkWanted());
+  autoRenew();
+}
+
+// Any command restarts the timeout of a session, so it does not end under the user's hands.
+function keepSessions() {
+  for (const p of PLATFORMS) {
+    const session = control.held(p) && sessions.current(p);
+    if (session) appium('GET', `/session/${encodeURIComponent(session.id)}/window/rect`);
+  }
+}
+
+// Another Phone Lab already runs: its processes must not be touched.
+server.once('error', (err) => {
+  console.error(`Phone Lab not started: ${err.code === 'EADDRINUSE' ? `port ${PORT} is taken (is Phone Lab already running?)` : err.message}`);
+  process.exit(1);
+});
+
 server.listen(PORT, '127.0.0.1', () => {
+  children.cleanup();
   console.log(`Phone Lab is running on http://localhost:${PORT}`);
+  // Opening the app is enough: everything is wanted from the start.
+  startLab();
   checkIphone();
   checkAndroid();
   checkWda();
   pruneHistory();
-  setInterval(() => { checkIphone(); checkAndroid(); checkAndroidApp(); }, 5000);
-  setInterval(checkIosApp, 10000);
-  setInterval(checkWda, 10 * 60 * 1000);
+  listenProxy().then((problem) => {
+    if (problem) appiumLog.write(`[Phone Lab] ${problem}\n`);
+  });
+  setInterval(tick, 1000);
+  setInterval(() => { if (!quitting) { checkIphone(); checkAndroid(); checkAndroidApp(); } }, 5000);
+  setInterval(() => { if (!quitting) checkIosApp(); }, timing.front);
+  setInterval(() => { if (appiumServer.status === 'running') sessions.sync(); }, timing.sync);
+  setInterval(keepSessions, timing.keep);
+  setInterval(() => { if (!quitting) checkWda(); }, timing.profiles);
+  setInterval(pruneHistory, timing.prune);
 });
 
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
+// Closing the Terminal window must not stop a server started by start-server.sh. Node drops what nohup sets.
+process.on('SIGHUP', () => {});
+process.on('exit', () => link.kill());

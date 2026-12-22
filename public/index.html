@@ -2,409 +2,1233 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Phone Lab</title>
-<link rel="icon" href="/icon.png">
+<title>realtap</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.png">
+<script>
+// Theme before the first paint, so the wrong one never flashes.
+(function () {
+  var t = 'auto';
+  try { t = localStorage.getItem('realtap-theme') || 'auto'; } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
 <style>
-  :root {
-    --win:#ececec; --bar:#e8e8e8; --line:#d1d1d1; --text:#1d1d1f; --muted:#6e6e73; --panel:#f5f5f7;
-    --btn:#ffffff; --btn-line:#c9c9c9; --blue:#007aff; --green:#28c840; --red:#ff5f57; --yellow:#febc2e;
-    --term:#1e1e1e; --term-text:#d4d4d4; --sheet:#ffffff;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --win:#2b2b2d; --bar:#323234; --line:#18181a; --text:#f2f2f7; --muted:#98989d; --panel:#2c2c2e;
-      --btn:#4a4a4c; --btn-line:#5a5a5c; --term:#161618; --term-text:#d4d4d4; --sheet:#2c2c2e; }
-  }
-  * { box-sizing:border-box; }
-  html, body { margin:0; height:100%; background:var(--win); color:var(--text); font:13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
-  body { display:grid; grid-template-rows:auto 1fr; height:100vh; }
-  .toolbar { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bar); border-bottom:1px solid var(--line); flex-wrap:wrap; }
-  .title { display:flex; align-items:center; gap:8px; font-weight:600; font-size:13px; margin-right:6px; }
-  .title img { width:22px; height:22px; }
-  .status { display:flex; gap:14px; font-size:12px; color:var(--muted); }
-  .st { display:inline-flex; align-items:center; gap:6px; }
-  .st i { width:10px; height:10px; border-radius:50%; background:#b0b0b5; box-shadow:inset 0 0 0 0.5px rgba(0,0,0,.2); }
-  .st.on i { background:var(--green); } .st.off i { background:var(--red); } .st.wait i { background:var(--yellow); }
-  .st.on, .st.off, .st.wait { color:var(--text); }
-  .st.click { cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
-  .hide { display:none !important; }
-  button.plat.sel, button.top.sel { background:var(--blue); color:#fff; }
-  .head .seg button { padding:0 8px; font-size:11px; white-space:nowrap; }
-  .head b { white-space:nowrap; }
-  .head .seg, .head b, .head > button { flex-shrink:0; }
-  .head code { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
-  aside { grid-template-columns:minmax(0,1fr); min-width:0; overflow:hidden; }
-  .head { min-width:0; overflow:hidden; }
-  #log-wda:empty { display:none; }
-  #wda-dialog .big { font-size:15px; color:var(--text); margin:4px 0 10px; }
-  .spacer { flex:1; }
-  .seg { display:inline-flex; border:1px solid var(--btn-line); border-radius:6px; overflow:hidden; }
-  .seg button { border:0; border-radius:0; border-right:1px solid var(--btn-line); }
-  .seg button:last-child { border-right:0; }
-  button { background:var(--btn); color:var(--text); border:1px solid var(--btn-line); border-radius:6px; padding:3px 11px; font:inherit; font-size:12px; cursor:pointer; line-height:20px; }
-  button:active { filter:brightness(.92); }
-  button.blue { background:var(--blue); border-color:var(--blue); color:#fff; }
-  button.lang { min-width:34px; padding:3px 8px; }
-  button.lang.sel { background:var(--blue); color:#fff; }
-  main { display:grid; grid-template-columns:minmax(0,1fr) 480px; min-height:0; }
-  #inspector-wrap { position:relative; min-height:0; background:#fff; border-right:1px solid var(--line); }
-  #inspector { width:100%; height:100%; border:0; display:block; background:#fff; }
-  #inspector-wait { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px; background:var(--panel); color:var(--muted); text-align:center; padding:24px; }
-  #inspector-wait b { color:var(--text); font-size:14px; }
-  aside { display:grid; grid-template-rows:auto 1fr auto 1fr; min-height:0; background:var(--term); }
-  .head { display:flex; align-items:center; gap:8px; padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
-  .head b { color:var(--text); font-weight:600; }
-  .head code { font:11px "SF Mono", Menlo, monospace; color:var(--muted); }
-  .head button { padding:0 8px; font-size:11px; }
-  aside .head + pre + .head, aside .head.mid { border-top:1px solid var(--line); }
-  pre.term { margin:0; padding:8px 10px; overflow:auto; background:var(--term); color:var(--term-text); font:11.5px/1.45 "SF Mono", Menlo, monospace; white-space:pre-wrap; word-break:break-word; min-height:0; }
-  .c-red{color:#ff6b6b} .c-yellow{color:#ffd866} .c-green{color:#7ee787} .c-blue{color:#79c0ff} .c-cyan{color:#56d4dd} .c-magenta{color:#f08cd9} .c-gray{color:#8b949e} .c-white{color:#f0f0f0} .c-bold{font-weight:700}
-  dialog { border:1px solid var(--line); border-radius:12px; background:var(--sheet); color:var(--text); width:min(720px, 94vw); max-height:86vh; overflow:auto; padding:22px 26px; box-shadow:0 20px 60px rgba(0,0,0,.3); }
-  dialog::backdrop { background:rgba(0,0,0,.25); }
-  dialog h3 { margin:0 0 6px; font-size:17px; }
-  dialog h4 { margin:18px 0 6px; font-size:14px; }
-  dialog p, dialog li { color:var(--muted); }
-  dialog li { margin-bottom:5px; }
-  dialog b { color:var(--text); }
-  dialog ol, dialog ul { padding-left:20px; margin:4px 0; }
-  dialog a { color:var(--blue); }
-  dialog pre { background:var(--term); color:var(--term-text); padding:10px 12px; border-radius:8px; overflow:auto; font:12px/1.45 "SF Mono", Menlo, monospace; }
-  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
-  [data-lang] { display:none; }
-  #stopped { display:none; position:fixed; inset:0; background:var(--win); align-items:center; justify-content:center; font-size:15px; color:var(--muted); }
+@font-face{font-family:Onest;src:url(/fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(15px,calc(8.6px + .52vw),23px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
+--err:#b3163a;--errbg:#fdecef;--now:#fff1df;--stage1:#f6f7f9;--stage2:#d9dde2;--term:#f6f7f9;--shadow:0 1px 3px rgba(29,31,34,.16);--seg:#d9dce1;--segon:#fff;--bezel:#1d1f22;--focus:#0a5fd6;
+--c-red:#b3163a;--c-green:#1a6b35;--c-yellow:#7d5200;--c-blue:#0b57c0;--c-cyan:#006674;--c-magenta:#8e2a86;--c-gray:#545a63;--c-white:#1d1f22}
+[data-theme=dark]{color-scheme:dark;--bg:#34373c;--side:#2d3034;--card:#474b52;--soft:#454950;--line:#4d5158;--text:#f1f2f4;--dim:#c2c7ce;--mark:#ffb35c;--accent:#ffa23a;--onaccent:#17181b;--err:#ffb0ba;--errbg:#523b42;--now:#4b443c;--stage1:#45494f;--stage2:#383b40;--term:#2d3034;--shadow:none;--seg:#26282c;--segon:#5a5f67;--bezel:#6a7079;--focus:#8ec2ff;
+--c-red:#ffa3ae;--c-green:#8fd6a4;--c-yellow:#ffd97a;--c-blue:#97c7ff;--c-cyan:#7fdbe3;--c-magenta:#f4a6e6;--c-gray:#b3b8c0;--c-white:#fff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;display:flex;background:var(--bg);color:var(--text);font:1rem/1.4 var(--font);overflow:hidden}
+button,select,.btn{font:inherit;color:inherit;border:0;background:var(--soft);border-radius:.7rem;min-height:3rem;padding:0 1.25rem;white-space:nowrap;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.main,.btn.main{background:var(--accent);color:var(--onaccent);font-weight:600}
+button:disabled{cursor:default;opacity:.6}
+button:hover:not(:disabled),.btn:hover{filter:brightness(.96)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+small{font-size:.88rem;color:var(--dim)}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sm{min-height:2.4rem;padding:0 .9rem;font-size:.92rem}
+
+aside{width:16.5rem;flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
+aside>*{flex:none}
+.brand{display:flex;align-self:flex-start;align-items:center;gap:.65rem;margin:0 .4rem .9rem;border-radius:.7rem;color:inherit;text-decoration:none}.brand img{width:2.8rem;height:2.8rem}
+.wordmark{display:block;height:1.15rem}.wordmark svg{display:block;height:100%;width:auto}
+/* Only the middle scrolls, the name and the footer stay. The padding keeps room for focus outlines. */
+aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:.35rem;margin:0 -6px;padding:6px}.mid>*{flex:none}
+.cap{margin:0 .8rem;color:var(--dim);font-size:.88rem;font-weight:400}.cap.next{margin-top:1.4rem}
+.dev{border-radius:.85rem;padding:.2rem 0}
+.dev.on{background:var(--card);box-shadow:var(--shadow)}
+.pick{display:flex;align-items:center;gap:.6rem;width:100%;background:none;text-align:left;white-space:normal;padding:.55rem .85rem;border-radius:.85rem;min-height:3rem}
+.pick>span{flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block}
+.dev>.act{margin:.15rem 0 .55rem 2.3rem}
+[data-theme=dark] .dev .act{background:var(--segon)}
+.chev{width:.85rem;height:.85rem;flex:none;fill:none;stroke:var(--mark);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
+.dev.on .chev{visibility:visible;stroke:var(--accent)}
+.foot{margin-top:auto!important;display:flex;flex-direction:column}
+.foot .plain{background:none;text-align:left;justify-content:flex-start;padding:0 .85rem;min-height:2.7rem}
+.foot .row{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+.seg{display:flex;background:var(--seg);border-radius:.8rem;padding:.2rem;flex:none}
+.seg button{background:none;flex:1;min-height:2.6rem;border-radius:.62rem;padding:0 1.15rem}
+.seg button[aria-pressed=true]{background:var(--segon);font-weight:600;box-shadow:var(--shadow)}
+.foot .seg{margin-top:.5rem}.foot .seg button{font-size:.88rem;padding:0 .3rem;min-height:2.3rem}
+.foot .seg.lang{margin:0}.foot .seg.lang button{padding:0 .55rem;min-height:2rem}
+
+main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.9rem 1.4rem;border-bottom:1px solid var(--line)}.bar i{flex:1}
+.strip{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;padding:.6rem 1.4rem;border-bottom:1px solid var(--line);background:var(--now)}
+.strip>span{flex:1;min-width:12rem;font-weight:600}
+.strip button,.strip .btn{background:var(--card);box-shadow:var(--shadow)}.strip button.main{background:var(--accent)}
+[data-theme=dark] .strip button:not(.main),[data-theme=dark] .strip .btn{background:var(--segon)}
+.strip.warn{background:var(--errbg)}.strip.warn>span{color:var(--err)}
+.work{flex:1;min-height:0;display:flex}
+.stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:1.5rem;overflow:hidden;container-type:inline-size}
+.frame{position:relative;border:var(--bz,8px) solid var(--bezel);background:#000;border-radius:var(--rad,40px);flex:none}
+.frame.mine{outline:4px solid var(--accent);outline-offset:4px}
+.screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--rad,40px) - var(--bz,8px))}
+.screen img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
+.frame.mine .screen{cursor:pointer;touch-action:none}
+.wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;color:#e8e8ea}
+.dot{position:absolute;width:2.4rem;height:2.4rem;margin:-1.2rem 0 0 -1.2rem;border-radius:50%;border:3px solid var(--accent);background:rgba(255,154,38,.3);pointer-events:none;animation:dot .5s ease-out forwards}
+@keyframes dot{from{transform:scale(.4);opacity:1}to{transform:scale(1.3);opacity:0}}
+.busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(24rem,calc(100% - 2rem));max-height:calc(100% - 1rem);overflow:auto;background:var(--card);border-radius:1rem;padding:1.2rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.35)}
+.why{max-width:30rem;min-width:0;max-height:100%;overflow:auto;padding:4px}
+.why h2,.busy h2{font-size:1.75rem;line-height:1.2;margin:0 0 .7rem}.busy h2{font-size:1.25rem}
+.why p,.busy p{font-size:1.1rem;margin:0 0 1.5rem;color:var(--dim)}.busy p{font-size:1rem;margin-bottom:1rem;color:var(--text)}
+.why .btns,.busy .btns{display:flex;flex-wrap:wrap;gap:.6rem}
+[data-theme=dark] .busy button:not(.main),[data-theme=dark] .busy .btn{background:var(--segon)}
+.ghost{height:min(100%,34rem);aspect-ratio:318/655;border:.5rem solid var(--dim);opacity:.35;border-radius:2.6rem;margin-right:3.5rem;flex:none}
+@container (max-width:44rem){.ghost{display:none}}
+.insp{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+
+.feed{width:26rem;flex:none;border-left:1px solid var(--line);padding:1.4rem 0 1rem;display:flex;flex-direction:column;gap:1rem;min-height:0}
+.feed h2{font-size:1.2rem;padding:0 1.4rem}
+.list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 1.4rem;display:flex;flex-direction:column;gap:1rem}
+.list>*{flex:none;overflow-wrap:anywhere}
+.empty{color:var(--dim)}
+.li{display:flex;gap:.7rem;align-items:center}.li>span{flex:1;min-width:0}.li small{flex:none}
+.li .chev{visibility:visible}
+.li .tri,.tri{flex:none;width:.95rem;height:.95rem;color:var(--err)}
+.now{background:var(--now);border-radius:.85rem;padding:.9rem 1rem;font-weight:600}
+.now small{font-weight:400;color:var(--text)}
+.err{background:var(--errbg);border-radius:1rem;padding:1.05rem}.err .li{color:var(--err);font-weight:600}.err .li small{color:inherit;font-weight:400}.err button{background:var(--card);white-space:normal}
+[data-theme=dark] .err button{background:var(--segon)}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
+.err code{display:block;margin:.65rem 0 .9rem;white-space:pre-wrap;max-height:9.5em;overflow:auto}
+.li code{display:block;color:var(--dim);white-space:pre-wrap;max-height:4.5em;overflow:hidden}
+.feed>button{align-self:flex-start;flex:none;margin:0 1.4rem;white-space:normal}
+
+.logs{height:36vh;flex:none;border-top:1px solid var(--line);display:flex;min-height:12rem}
+.log{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size}.log+.log{border-left:1px solid var(--line)}
+.log header{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.55rem 1rem;font-weight:600}.log header i{flex:1}.log header button{min-height:2.4rem;padding:0 .9rem;font-size:.92rem;font-weight:400}
+.log header select{min-height:2.4rem;padding:0 .6rem;font-weight:600;font-size:.95rem;max-width:100%}
+.log header .seg button{min-height:2rem;padding:0 .8rem}.log header .seg button[aria-pressed=true]{font-weight:600}
+.log pre{flex:1;min-height:0;margin:0;background:var(--term);padding:.8rem 1rem;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}
+@container (max-width:30rem){.log header{padding:.45rem .7rem;gap:.4rem}.log header button{padding:0 .6rem}.log header .seg{order:5}}
+.c-red{color:var(--c-red)}.c-green{color:var(--c-green)}.c-yellow{color:var(--c-yellow)}.c-blue{color:var(--c-blue)}.c-cyan{color:var(--c-cyan)}.c-magenta{color:var(--c-magenta)}.c-gray{color:var(--c-gray)}.c-white{color:var(--c-white)}.c-bold{font-weight:700}
+
+.toast{position:fixed;right:1.2rem;bottom:1.2rem;z-index:5;width:min(28rem,calc(100vw - 2.4rem));background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.28)}
+.toast b{display:block}.toast code{display:block;margin:.4rem 0;overflow-wrap:anywhere}.toast p{color:var(--dim);font-size:.92rem;margin:.3rem 0}.toast p.bad{color:var(--err)}
+.toast .btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+[data-theme=dark] .toast button:not(.main){background:var(--segon)}
+[data-theme=dark] .toast p{color:var(--text)}[data-theme=dark] .toast p.bad{color:var(--err)}
+dialog{border:1px solid var(--line);border-radius:1rem;background:var(--card);color:var(--text);padding:1.5rem;width:min(26rem,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}dialog .btns{display:flex;gap:.6rem;justify-content:flex-end}
+[data-theme=dark] dialog button:not(.main){background:var(--segon)}
+.cover{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;gap:.6rem}
+.cover img{width:4.5rem}.cover h1{font-size:1.6rem}.cover p{color:var(--dim)}
+
+@media (max-width:1150px){
+  aside{width:13rem;padding:1rem .6rem}
+  .feed{width:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}.feed>button{margin:0 1rem}
+  .bar{padding:.7rem .8rem;gap:.45rem}.bar button{padding:0 .8rem}.bar .seg button{padding:0 .7rem}
+  .strip{padding:.5rem .8rem}.stage{padding:1rem}
+  .why h2{font-size:1.4rem}.why p{font-size:1rem}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dot{display:none}}
 </style>
 </head>
 <body>
-<div class="toolbar">
-  <div class="title"><img src="/icon.png" alt=""><span>Phone Lab</span></div>
-  <div class="seg"><button class="plat" data-plat="ios">iPhone</button><button class="plat" data-plat="android">Android</button></div>
-  <div class="status">
-    <span class="st wait" id="st-device"><i></i><span></span></span>
-    <span class="st wait ios-only" id="st-tunnel"><i></i><span></span></span>
-    <span class="st wait ios-only click" id="st-wda"><i></i><span></span></span>
-    <span class="st wait" id="st-appium"><i></i><span></span></span>
+<aside>
+  <a class="brand" id="home" href="/"><img src="/icon.png" alt=""><span class="wordmark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="29 -770 4433 935" role="img" aria-label="realtap"><defs><linearGradient id="wm-tap" gradientUnits="userSpaceOnUse" x1="2316" y1="-770" x2="4462" y2="165"><stop stop-color="#ffa60d"/><stop offset="1" stop-color="#f9552b"/></linearGradient></defs><path fill="currentColor" d="M29.4 -571.4H237.4L271.4 -367.2V0H67V-379ZM538.6 -580.2V-405.6Q509.4 -411.6 482.8 -414.3Q456.2 -417 434.4 -417Q389.6 -417 352.6 -399.3Q315.6 -381.6 293.5 -341.6Q271.4 -301.6 271.4 -235L232.4 -283.4Q240 -344.6 255.9 -399.5Q271.8 -454.4 299.2 -496.7Q326.6 -539 367.8 -563.4Q409 -587.8 467.8 -587.8Q484.8 -587.8 502.8 -585.9Q520.8 -584 538.6 -580.2ZM913.6 16.4Q809.8 16.4 728.3 -21.7Q646.8 -59.8 599.8 -128.3Q552.8 -196.8 552.8 -287.6Q552.8 -377.4 597.9 -444.8Q643 -512.2 721.6 -550Q800.2 -587.8 899.4 -587.8Q1001.6 -587.8 1074.4 -543.5Q1147.2 -499.2 1186.4 -418.3Q1225.6 -337.4 1225.6 -227.4H718.4V-350.4H1110.8L1044 -307.4Q1040.4 -350.8 1022.3 -381.2Q1004.2 -411.6 974.6 -427.7Q945 -443.8 904.2 -443.8Q859.2 -443.8 826.9 -425.9Q794.6 -408 776.9 -376.4Q759.2 -344.8 759.2 -303.4Q759.2 -249.4 783.5 -211.5Q807.8 -173.6 855.2 -153.6Q902.6 -133.6 971.6 -133.6Q1034.8 -133.6 1097.4 -150.2Q1160 -166.8 1210.8 -197.2V-67.2Q1151.6 -27.2 1076.5 -5.4Q1001.4 16.4 913.6 16.4ZM1798.8 0 1772.6 -205.8 1800.4 -285.4 1772.6 -364 1798.8 -571.4H2010.8L1974.8 -286L2010.8 0ZM1846.6 -285.4Q1833 -194.6 1791.7 -126.7Q1750.4 -58.8 1686.5 -21.2Q1622.6 16.4 1541.8 16.4Q1458.2 16.4 1394.5 -21.4Q1330.8 -59.2 1295.1 -127.4Q1259.4 -195.6 1259.4 -285.4Q1259.4 -376.2 1295.1 -444.2Q1330.8 -512.2 1394.5 -550Q1458.2 -587.8 1541.8 -587.8Q1622.6 -587.8 1686.5 -550.5Q1750.4 -513.2 1792.2 -445.5Q1834 -377.8 1846.6 -285.4ZM1465.8 -285.4Q1465.8 -242.8 1483.3 -210.1Q1500.8 -177.4 1531.9 -158.6Q1563 -139.8 1603.4 -139.8Q1644.8 -139.8 1681.8 -158.6Q1718.8 -177.4 1747.1 -210.1Q1775.4 -242.8 1789.2 -285.4Q1775.4 -328 1747.1 -361Q1718.8 -394 1681.8 -412.8Q1644.8 -431.6 1603.4 -431.6Q1563 -431.6 1531.9 -412.8Q1500.8 -394 1483.3 -361Q1465.8 -328 1465.8 -285.4ZM2079.4 -770H2283.8V0H2079.4Z"/><path fill="url(#wm-tap)" d="M2315.6 -420.4V-509.4L2431.8 -556L2520 -724.8H2636.2V-571.4H2876.4V-420.4H2636.2V-251.6Q2636.2 -190.2 2661 -165.3Q2685.8 -140.4 2752.4 -140.4Q2794 -140.4 2826.5 -147.5Q2859 -154.6 2886.4 -166.6V-13.4Q2855.6 -2.2 2806.9 7.1Q2758.2 16.4 2705.8 16.4Q2611.4 16.4 2550.8 -12.9Q2490.2 -42.2 2461 -96.4Q2431.8 -150.6 2431.8 -223.8V-420.4ZM3454.8 0 3428.6 -205.8 3456.4 -285.4 3428.6 -364 3454.8 -571.4H3666.8L3630.8 -286L3666.8 0ZM3502.6 -285.4Q3489 -194.6 3447.7 -126.7Q3406.4 -58.8 3342.5 -21.2Q3278.6 16.4 3197.8 16.4Q3114.2 16.4 3050.5 -21.4Q2986.8 -59.2 2951.1 -127.4Q2915.4 -195.6 2915.4 -285.4Q2915.4 -376.2 2951.1 -444.2Q2986.8 -512.2 3050.5 -550Q3114.2 -587.8 3197.8 -587.8Q3278.6 -587.8 3342.5 -550.5Q3406.4 -513.2 3448.2 -445.5Q3490 -377.8 3502.6 -285.4ZM3121.8 -285.4Q3121.8 -242.8 3139.3 -210.1Q3156.8 -177.4 3187.9 -158.6Q3219 -139.8 3259.4 -139.8Q3300.8 -139.8 3337.8 -158.6Q3374.8 -177.4 3403.1 -210.1Q3431.4 -242.8 3445.2 -285.4Q3431.4 -328 3403.1 -361Q3374.8 -394 3337.8 -412.8Q3300.8 -431.6 3259.4 -431.6Q3219 -431.6 3187.9 -412.8Q3156.8 -394 3139.3 -361Q3121.8 -328 3121.8 -285.4ZM3735.4 -571.4H3939.8V-407.4L3931.4 -382.6V-223L3939.8 -176V165H3735.4ZM3874.8 -285.4Q3888.4 -377.8 3929.7 -445.5Q3971 -513.2 4035.2 -550.5Q4099.4 -587.8 4179.6 -587.8Q4263.8 -587.8 4327.2 -550Q4390.6 -512.2 4426.3 -444.2Q4462 -376.2 4462 -285.4Q4462 -195.6 4426.3 -127.4Q4390.6 -59.2 4327.2 -21.4Q4263.8 16.4 4179.6 16.4Q4098.8 16.4 4035.1 -21.2Q3971.4 -58.8 3930.2 -126.7Q3889 -194.6 3874.8 -285.4ZM4255.6 -285.4Q4255.6 -328 4238.1 -361Q4220.6 -394 4189.5 -412.8Q4158.4 -431.6 4118 -431.6Q4077 -431.6 4039.8 -412.8Q4002.6 -394 3974.8 -361Q3947 -328 3932.2 -285.4Q3947 -242.8 3974.8 -210.1Q4002.6 -177.4 4039.8 -158.6Q4077 -139.8 4118 -139.8Q4158.4 -139.8 4189.5 -158.6Q4220.6 -177.4 4238.1 -210.1Q4255.6 -242.8 4255.6 -285.4Z"/></svg></span></a>
+  <div class="mid">
+  <h2 class="cap" data-t="devices"></h2>
+  <div id="devs"></div>
+  <h2 class="cap next" data-t="todayFiles"></h2>
+  <button class="pick" data-folder="screenshots"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="screenshots"></b><small id="n-screenshots"></small></span></button>
+  <button class="pick" data-folder="logs"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="logsWord"></b><small id="n-logs"></small></span></button>
   </div>
-  <span class="spacer"></span>
-  <div class="seg">
-    <button id="btn-start" data-t="start"></button>
-    <button id="btn-restart" data-t="restart"></button>
-    <button id="btn-stop" data-t="stop"></button>
+  <div class="foot">
+    <div class="row"><a class="btn plain" id="help" href="/guide" target="_blank" data-t="help"></a>
+      <div class="seg lang" role="group" data-al="language"><button data-setlang="en" lang="en">EN</button><button data-setlang="ru" lang="ru">RU</button></div></div>
+    <button class="plain" id="quit" data-t="quit"></button>
+    <div class="seg" role="group" data-al="theme"><button data-settheme="auto" data-t="auto"></button><button data-settheme="light" data-t="light"></button><button data-settheme="dark" data-t="dark"></button></div>
   </div>
-  <div class="seg">
-    <button id="btn-reload" data-t="reload"></button>
-    <button id="btn-newtab" data-t="newtab"></button>
-  </div>
-  <div class="seg">
-    <button id="btn-shot" data-t="shot"></button>
-    <button id="btn-save" data-t="saveLogs"></button>
-    <button id="btn-folder" data-t="folder"></button>
-  </div>
-  <button id="btn-caps" class="blue" data-t="caps"></button>
-  <button id="btn-help" data-t="help"></button>
-  <div class="seg"><button class="lang" data-setlang="en">EN</button><button class="lang" data-setlang="ru">RU</button></div>
-  <button id="btn-quit" data-t="quit"></button>
-</div>
+</aside>
 <main>
-  <div id="inspector-wrap">
-    <iframe id="inspector" title="Appium Inspector"></iframe>
-    <div id="inspector-wait"><b data-t="waitTitle"></b><span data-t="waitText"></span></div>
+  <div class="bar">
+    <div class="seg" role="group" data-al="view"><button id="tab-screen" data-t="screen"></button><button id="tab-elements" data-t="elements"></button></div><i></i>
+    <button id="shot" data-t="screenshot" hidden></button><button id="save" data-t="saveLog"></button><button id="control" class="main" hidden></button>
   </div>
-  <aside>
-    <div class="head ios-only"><div class="seg"><button class="top sel" data-top="tunnel" data-t="tunnel"></button><button class="top" data-top="iphone" data-t="iphoneLog"></button></div><div class="seg" id="ios-modes"><button class="top" data-lmode="ios:crashes" data-t="modeCrashes"></button><button class="top" data-lmode="ios:app" data-t="modeApp"></button></div><code id="top-code">xcuitest tunnel-creation</code><span class="spacer"></span><button id="btn-clear-top" data-t="clear"></button></div>
-    <pre class="term ios-only" id="log-tunnel"></pre>
-    <pre class="term ios-only" id="log-iphone"></pre>
-    <div class="head android-only"><b data-t="androidLog"></b><div class="seg"><button class="top" data-lmode="android:crashes" data-t="modeCrashes"></button><button class="top" data-lmode="android:app" data-t="modeApp"></button></div><code id="android-code">adb logcat · crashes</code><span class="spacer"></span><button data-clear="android" data-t="clear"></button></div>
-    <pre class="term android-only" id="log-android"></pre>
-    <div class="head"><b data-t="appiumServer"></b><code>appium --use-plugins=inspector</code><span class="spacer"></span><button data-clear="appium" data-t="clear"></button></div>
-    <pre class="term" id="log-appium"></pre>
-  </aside>
+  <div class="strip" id="strip-control" hidden><span id="control-text"></span><button class="sm main" id="btn-takeback" data-t="takeControl"></button><button class="sm" id="btn-home" data-t="home"></button><button class="sm" id="btn-back" data-t="back"></button></div>
+  <div class="strip warn" id="strip-wda" hidden><span id="wda-text"></span><button class="sm main" id="wda-renew" data-t="renew"></button><button class="sm" id="wda-open" data-t="openXcode" hidden></button><a class="btn sm" id="wda-help" href="/guide#expired" target="_blank" data-t="getHelp"></a></div>
+  <div class="strip" id="strip-engine" hidden><span id="engine-text"></span><a class="btn sm" target="_blank" href="/guide#ai-not-see" data-t="getHelp"></a></div>
+  <div class="work">
+    <div class="stage" id="stage">
+      <div class="frame" id="frame" hidden><div class="screen" id="screen"><div class="wait" id="waitpic" data-t="waitPicture"></div></div></div>
+      <div class="ghost" id="ghost" hidden aria-hidden="true"></div>
+      <div class="why" id="why" hidden></div>
+      <div class="busy" id="busy" hidden></div>
+      <iframe class="insp" id="insp" data-ti="elements" hidden></iframe>
+    </div>
+    <section class="feed" data-al="feed">
+      <h2 id="feed-title"></h2>
+      <div class="list" id="list" role="log" aria-live="off" tabindex="0" data-al="feed"></div>
+      <button id="showlog" data-t="showLog"></button>
+    </section>
+  </div>
+  <div class="logs" id="logs" hidden>
+    <div class="log">
+      <header><select id="logpick" data-al="whichLog"></select>
+        <div class="seg" id="logmode" role="group" data-al="logFilter"><button data-mode="errors" data-t="errors"></button><button data-mode="app" data-t="wholeApp"></button></div>
+        <i></i><button id="clear-left" data-t="clear"></button></header>
+      <pre id="log-left" tabindex="0" data-al="phoneLog"></pre>
+    </div>
+    <div class="log">
+      <header><span data-t="appiumLog"></span><i></i><button id="clear-right" data-t="clear"></button><button id="hidelog" data-t="hide"></button></header>
+      <pre id="log-right" tabindex="0" data-al="appiumLog"></pre>
+    </div>
+  </div>
 </main>
-
-<dialog id="caps-dialog">
-  <h3 data-t="capsTitle"></h3>
-  <ol><li data-t="caps1"></li><li data-t="caps2"></li></ol>
-  <pre id="caps-json"></pre>
-  <div class="row"><button id="btn-copy" class="blue" data-t="copy"></button><button id="btn-caps-close" data-t="close"></button></div>
-</dialog>
-
-
-<dialog id="wda-dialog">
-  <h3>WebDriverAgent</h3>
-  <p data-t="wdaAbout"></p>
-  <p class="big" id="wda-left"></p>
-  <ul><li data-t="wdaHow1"></li><li data-t="wdaHow2"></li><li data-t="wdaHow3"></li></ul>
-  <pre id="log-wda" class="term" style="max-height:260px"></pre>
-  <div class="row"><button id="btn-wda-open" data-t="wdaOpen"></button><button id="btn-wda-renew" class="blue" data-t="wdaRenew"></button><button id="btn-wda-close" data-t="close"></button></div>
-</dialog>
-
-<div id="stopped" data-t="stopped"></div>
+<div class="toast" id="toast" hidden></div>
+<dialog id="quitdlg" aria-labelledby="quit-h"><h2 id="quit-h" data-t="quitTitle"></h2><p data-t="quitText"></p><div class="btns"><button id="quit-no" data-t="cancel"></button><button id="quit-yes" class="main" data-t="quit"></button></div></dialog>
+<div class="cover" id="cover" hidden role="alertdialog" aria-labelledby="cover-h"><img src="/icon.png" alt=""><h1 id="cover-h" tabindex="-1"></h1><p id="cover-p"></p></div>
+<div class="sr" id="live" role="status" aria-live="polite"></div>
 
 <script>
-  const T = {
-    en: {
-      start:'Start', restart:'Restart', stop:'Stop', reload:'Reload', newtab:'Second tab', caps:'Capabilities', help:'Guide & FAQ', quit:'Quit',
-      waitTitle:'Waiting for the Appium server…', waitText:'The Inspector appears here as soon as Appium is ready.',
-      tunnel:'Tunnel', appiumServer:'Appium server', clear:'Clear', copy:'Copy', copied:'Copied', close:'Close',
-      capsTitle:'Capabilities for the Inspector', caps1:'In the Inspector on the left, switch the capabilities editor to JSON.',
-      caps2:'Paste this, click Save As (first time only), then Start Session.',
-      stopped:'Phone Lab is stopped. You can close this tab.', quitConfirm:'Stop the Appium server and the tunnel?',
-      iphoneChecking:'iPhone: checking…', iphoneNotFound:'iPhone: not found', iphoneOffline:'not connected',
-      tunnelOn:'Tunnel: running', tunnelStarting:'Tunnel: starting…', tunnelOff:'Tunnel: stopped', appiumOn:'Appium: ready', appiumStarting:'Appium: starting…', appiumOff:'Appium: stopped',
-      androidLog:'Android log', iphoneLog:'iPhone log', saveLogs:'Save logs', saved:'Saved ✓', shot:'Screenshot', shotSaved:'Saved ✓', noSession:'Start a session first', folder:'Folder', modeCrashes:'Crashes', modeApp:'Whole app', androidChecking:'Android: checking…', androidNotFound:'Android: not found',
-      androidUnauthorized:'tap “Allow” on the phone', androidOffline:'not ready', noAdb:'Android: adb is not installed',
-      wdaUnknown:'WDA: ?', wdaDays:'WDA: {n} d left', wdaHours:'WDA: < 1 day', wdaExpired:'WDA: expired', wdaRenewing:'WDA: renewing…',
-      wdaAbout:'The helper app on the iPhone that does the taps. With a free Apple ID its signature lasts 7 days.',
-      wdaLeft:'Signature valid until {d} — {n} days left.', wdaLeftNone:'Could not find the signature on this Mac.', wdaLeftExpired:'The signature expired on {d}.',
-      wdaHow1:'Renew: keep the iPhone on the cable and unlocked, close the Inspector session, click Renew. It takes 1–3 minutes.',
-      wdaHow2:'Phone Lab also renews it by itself on Start when less than 1 day is left.',
-      wdaHow3:'If renewing fails, click Open in Xcode and sign it there (Guide, step 4).',
-      wdaRenew:'Renew', wdaOpen:'Open in Xcode', wdaNoIphone:'Connect the iPhone first.', wdaBusy:'Already renewing…'
-    },
-    ru: {
-      start:'Запустить', restart:'Перезапустить', stop:'Остановить', reload:'Обновить', newtab:'Вторая вкладка', caps:'Capabilities', help:'Инструкция', quit:'Выйти',
-      waitTitle:'Ждём Appium…', waitText:'Inspector появится здесь, как только Appium запустится.',
-      tunnel:'Tunnel', appiumServer:'Appium server', clear:'Очистить', copy:'Скопировать', copied:'Скопировано', close:'Закрыть',
-      capsTitle:'Capabilities для Inspector', caps1:'В Inspector слева переключи редактор capabilities на JSON.',
-      caps2:'Вставь это, нажми Save As (только в первый раз), потом Start Session.',
-      stopped:'Phone Lab выключен. Вкладку можно закрыть.', quitConfirm:'Остановить Appium и Tunnel?',
-      iphoneChecking:'iPhone: проверяю…', iphoneNotFound:'iPhone: не найден', iphoneOffline:'не подключён',
-      tunnelOn:'Tunnel: работает', tunnelStarting:'Tunnel: запускается…', tunnelOff:'Tunnel: остановлен', appiumOn:'Appium: готов', appiumStarting:'Appium: запускается…', appiumOff:'Appium: остановлен',
-      androidLog:'Лог Android', iphoneLog:'Лог iPhone', saveLogs:'Сохранить логи', saved:'Сохранено ✓', shot:'Скриншот', shotSaved:'Сохранено ✓', noSession:'Сначала запусти сессию', folder:'Папка', modeCrashes:'Краши', modeApp:'Всё приложение', androidChecking:'Android: проверяю…', androidNotFound:'Android: не найден',
-      androidUnauthorized:'нажми «Разрешить» на телефоне', androidOffline:'не готов', noAdb:'Android: adb не установлен',
-      wdaUnknown:'WDA: ?', wdaDays:'WDA: ещё {n} дн.', wdaHours:'WDA: меньше дня', wdaExpired:'WDA: истёк', wdaRenewing:'WDA: продлеваю…',
-      wdaAbout:'Приложение-помощник на iPhone, которое и нажимает. С бесплатным Apple ID его подпись действует 7 дней.',
-      wdaLeft:'Подпись действует до {d} — осталось {n} дн.', wdaLeftNone:'Не нашёл подпись на этом Mac.', wdaLeftExpired:'Подпись истекла {d}.',
-      wdaHow1:'Продлить: iPhone на проводе и разблокирован, сессию в Inspector закрой, нажми «Продлить». Занимает 1–3 минуты.',
-      wdaHow2:'Phone Lab сам продлит её при запуске, если остался меньше 1 дня.',
-      wdaHow3:'Если не получилось — нажми «Открыть в Xcode» и подпиши там (Инструкция, шаг 4).',
-      wdaRenew:'Продлить', wdaOpen:'Открыть в Xcode', wdaNoIphone:'Сначала подключи iPhone.', wdaBusy:'Уже продлеваю…'
-    }
+'use strict';
+const T = {
+en: {
+  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', help:'Help', quit:'Quit', auto:'Auto', light:'Light', dark:'Dark',
+  theme:'Theme', language:'Language', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
+  takeControl:'Take control', taking:'Taking control…', giveBack:'Give back', home:'Home', back:'Back', inControl:'You are in control. The AI is waiting.',
+  otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', disconnect:'Disconnect', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
+  feed:'What happened', testing:'AI is testing', notConnected:'Not connected', feedEmpty:'What the AI does on the phone will show up here.',
+  showLog:'Show technical log', hide:'Hide', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
+  iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'iPhone renewal log', appiumLog:'Appium log',
+  waitPicture:'Waiting for the picture…', screenOf:'Screen of {n}', screenControl:'Phone screen. Click to tap, drag or scroll to swipe, type on the keyboard.',
+  quitTitle:'Quit realtap?', quitText:'The AI will lose the phones until you open realtap again.', cancel:'Cancel',
+  closedTitle:'You can close this tab', closedText:'realtap has stopped.', goneTitle:'realtap is not running', goneText:'Open realtap again. This page reconnects by itself.',
+  files:{one:'{n} file',other:'{n} files'}, iphone:'iPhone', android:'Android phone',
+  s_none:'not found', s_connected:'connected', s_ready:'ready', s_connecting:'connecting…', s_released:'disconnected', s_busy:'not answering',
+  r_wifi:'no cable', 'r_no-wda':'setup needed', r_locked:'locked', 'r_not-installed':'helper missing', r_untrusted:'not trusted', r_expired:'helper expired', r_other:'did not connect', r_timeout:'no answer', 'r_port-busy':'did not connect', 'r_no-iproxy':'setup needed', 'r_iproxy-broken':'setup needed', r_unauthorized:'waiting for Allow', r_offline:'not ready', 'r_no-adb':'setup needed',
+  saved:'Log saved', shotSaved:'Screenshot saved', openFolder:'Open folder', close:'Close',
+  privacy:'The log can contain personal data from the phone. Check it before you share it.',
+  noPicture:'The phone gave no picture. Check that it is unlocked and try again.',
+  notSaved:'The file could not be saved. Check that realtap may use your Downloads folder and that the disk is not full.',
+  noSession:'A session is needed first. Press Take control or open Elements, then try again.',
+  shotFailed:'Could not take a screenshot. Try again.', saveFailed:'Could not save the log. Try again.', folderFailed:'Could not open the folder. Try again.',
+  controlFailed:'Could not take control. Check the phone and try again.',
+  noAnswer:'realtap did not answer. Try again.', failedGeneric:'That did not work. Try again.',
+  notReady:'The phone is not ready for this yet. Try again in a few seconds.', lostControl:'Control was given back. Press Take control again.',
+  engineWait:'Take control and Elements are getting ready…', engineBad:'Take control and Elements are not available right now.',
+  elWait:'Opening elements…', elFail:'Could not open elements', elFailText:'Check the phone and try again.', elGone:'The session has ended', elGoneText:'Press Retry to look at the elements again.',
+  wdaSoon:{one:'The helper app on your iPhone stops working in {n} day.',other:'The helper app on your iPhone stops working in {n} days.'},
+  wdaToday:'The helper app on your iPhone stops working in less than a day.', wdaExpired:'The helper app on your iPhone has expired.',
+  wdaRenewing:'Renewing the helper app. It takes 1–3 minutes. Keep the iPhone unlocked and on the cable.', wdaNoIphone:'Connect the iPhone with a cable first.', wdaBusy:'Renewal is already running.',
+  wdaSame:'The date did not move. Apple may keep it until it runs out: renew again after that.',
+  wdaFailed:'Renewing did not work. Open the project in Xcode and sign it there.',
+  errApp:'Error in the app', bugReport:'Save for a bug report',
+  e_connected:'Connected to {name}', e_session:'Started working with {app}', e_session0:'Started working', e_opened:'Opened {app}', e_closed:'Closed {app}', e_tapped:'Tapped “{target}”', e_tappedXY:'Tapped the screen',
+  e_typed:{one:'Typed {n} character',other:'Typed {n} characters'}, e_into:' into “{target}”', e_swiped:'Swiped {dir}', d_up:'up', d_down:'down', d_left:'left', d_right:'right', e_swiped0:'Swiped',
+  e_back:'Went back', e_home:'Went to the home screen', e_key:'Pressed {key}', e_looked:'Looked at the screen', e_waited:'Waited', e_notFound:'Did not find “{target}”', e_failed:'A step failed: {command}',
+  e_on:'You took control', e_off:'You gave control back'
+},
+ru: {
+  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', help:'Помощь', quit:'Выйти', auto:'Авто', light:'Светлая', dark:'Тёмная',
+  theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохраняю…',
+  takeControl:'Взять управление', taking:'Беру управление…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Управляешь ты. ИИ ждёт.',
+  otherControl:'Телефоном управляют из другого окна. ИИ ждёт.', tookControl:'Управление телефоном забрали в другом окне.', disconnect:'Отключить', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
+  feed:'Что происходило', testing:'ИИ тестирует', notConnected:'Не подключён', feedEmpty:'Здесь появится всё, что ИИ делает на телефоне.',
+  showLog:'Показать технический лог', hide:'Скрыть', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
+  iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления iPhone', appiumLog:'Лог Appium',
+  waitPicture:'Жду картинку…', screenOf:'Экран: {n}', screenControl:'Экран телефона. Клик — нажатие, протянуть или прокрутить — свайп, печатай на клавиатуре.',
+  quitTitle:'Выйти из realtap?', quitText:'ИИ не сможет работать с телефонами, пока ты снова не откроешь realtap.', cancel:'Отмена',
+  closedTitle:'Вкладку можно закрыть', closedText:'realtap выключен.', goneTitle:'realtap не запущен', goneText:'Открой realtap снова. Страница переподключится сама.',
+  files:{one:'{n} файл',few:'{n} файла',many:'{n} файлов',other:'{n} файла'}, iphone:'iPhone', android:'Android-телефон',
+  s_none:'не найден', s_connected:'подключён', s_ready:'готов', s_connecting:'подключаюсь…', s_released:'отключён', s_busy:'не отвечает',
+  r_wifi:'нет провода', 'r_no-wda':'нужна настройка', r_locked:'заблокирован', 'r_not-installed':'нет помощника', r_untrusted:'нет доверия', r_expired:'помощник истёк', r_other:'не подключился', r_timeout:'нет ответа', 'r_port-busy':'не подключился', 'r_no-iproxy':'нужна настройка', 'r_iproxy-broken':'нужна настройка', r_unauthorized:'ждёт «Разрешить»', r_offline:'не готов', 'r_no-adb':'нужна настройка',
+  saved:'Лог сохранён', shotSaved:'Скриншот сохранён', openFolder:'Открыть папку', close:'Закрыть',
+  privacy:'В логе могут быть личные данные с телефона. Проверь, прежде чем делиться.',
+  noPicture:'Телефон не отдал картинку. Проверь, что он разблокирован, и попробуй ещё раз.',
+  notSaved:'Файл не записался. Проверь, что у realtap есть доступ к папке «Загрузки» и что на диске есть место.',
+  noSession:'Сначала нужна сессия. Нажми «Взять управление» или открой «Элементы» и повтори.',
+  shotFailed:'Не получилось сделать скриншот. Попробуй ещё раз.', saveFailed:'Не получилось сохранить лог. Попробуй ещё раз.', folderFailed:'Не получилось открыть папку. Попробуй ещё раз.',
+  controlFailed:'Не получилось взять управление. Проверь телефон и попробуй ещё раз.',
+  noAnswer:'realtap не ответил. Попробуй ещё раз.', failedGeneric:'Не получилось. Попробуй ещё раз.',
+  notReady:'Телефон ещё не готов. Попробуй через несколько секунд.', lostControl:'Управление вернулось к ИИ. Нажми «Взять управление» ещё раз.',
+  engineWait:'«Взять управление» и «Элементы» ещё готовятся…', engineBad:'«Взять управление» и «Элементы» сейчас недоступны.',
+  elWait:'Открываю элементы…', elFail:'Не получилось открыть элементы', elFailText:'Проверь телефон и попробуй ещё раз.', elGone:'Сессия закончилась', elGoneText:'Нажми «Повторить», чтобы снова посмотреть элементы.',
+  wdaSoon:{one:'Помощник на iPhone перестанет работать через {n} день.',few:'Помощник на iPhone перестанет работать через {n} дня.',many:'Помощник на iPhone перестанет работать через {n} дней.',other:'Помощник на iPhone перестанет работать через {n} дня.'},
+  wdaToday:'Помощник на iPhone перестанет работать меньше чем через день.', wdaExpired:'Срок помощника на iPhone истёк.',
+  wdaRenewing:'Продлеваю помощника. Это 1–3 минуты. iPhone разблокирован и на проводе.', wdaNoIphone:'Сначала подключи iPhone проводом.', wdaBusy:'Уже продлеваю.',
+  wdaSame:'Дата не сдвинулась. Apple может держать её до конца срока: продли ещё раз после этого.',
+  wdaFailed:'Продлить не получилось. Открой проект в Xcode и подпиши там.',
+  errApp:'Ошибка в приложении', bugReport:'Сохранить для баг-репорта',
+  e_connected:'Подключён {name}', e_session:'Начал работу с {app}', e_session0:'Начал работу', e_opened:'Открыл {app}', e_closed:'Закрыл {app}', e_tapped:'Нажал «{target}»', e_tappedXY:'Нажал на экран',
+  e_typed:{one:'Ввёл {n} символ',few:'Ввёл {n} символа',many:'Ввёл {n} символов',other:'Ввёл {n} символа'}, e_into:' в «{target}»', e_swiped:'Свайпнул {dir}', d_up:'вверх', d_down:'вниз', d_left:'влево', d_right:'вправо', e_swiped0:'Свайпнул',
+  e_back:'Вернулся назад', e_home:'Перешёл на домашний экран', e_key:'Нажал клавишу {key}', e_looked:'Посмотрел на экран', e_waited:'Подождал', e_notFound:'Не нашёл «{target}»', e_failed:'Шаг не выполнился: {command}',
+  e_on:'Ты взял управление', e_off:'Ты вернул управление'
+}};
+
+// Reasons shown in place of the screen: [title, what to do, help anchor, title RU, text RU].
+const WHY = {
+  none_ios:['Connect your iPhone with a cable','Unlock it. If it asks “Trust This Computer?”, tap Trust.','not-seen','Подключи iPhone проводом','Разблокируй его. Если спросит «Доверять этому компьютеру?», нажми «Доверять».'],
+  none_android:['Connect your Android phone with a cable','Turn on USB debugging. When the phone asks, tap Allow.','not-seen','Подключи Android-телефон проводом','Включи отладку по USB. Когда телефон спросит, нажми «Разрешить».'],
+  connecting_ios:['Connecting…','If your iPhone asks for the passcode, enter it.','not-connecting','Подключаюсь…','Если iPhone просит код-пароль, введи его.'],
+  connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключаюсь…','Это несколько секунд. Не блокируй телефон.'],
+  released_ios:['Disconnected','realtap let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','realtap отпустил iPhone. Нажми «Подключить», чтобы вернуть его.'],
+  released_android:['Disconnected','realtap let your phone go. Press Connect to use it again.','not-connecting','Отключён','realtap отпустил телефон. Нажми «Подключить», чтобы вернуть его.'],
+  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone проводом','Сейчас он виден только по Wi-Fi, этого мало.'],
+  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open realtap again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи ID приложения-помощника и снова открой realtap. В помощи есть как.'],
+  locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. realtap will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код, если спросит. realtap подключится сам.'],
+  'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет приложения-помощника','Не блокируй iPhone и нажми «Продлить». Помощник установится заново.'],
+  untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone пока не доверяет помощнику','На iPhone открой «Настройки», «Основные», «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
+  expired:['The helper app on your iPhone has expired','With a free Apple ID it lasts 7 days. Keep the iPhone unlocked and press Renew.','expired','Срок помощника на iPhone истёк','С бесплатным Apple ID он работает 7 дней. Не блокируй iPhone и нажми «Продлить».'],
+  other:['Your iPhone did not connect','Unlock it, check that Developer Mode is on, then press Retry.','not-connecting','iPhone не подключился','Разблокируй его, проверь, что включён режим разработчика, и нажми «Повторить».'],
+  timeout:['Your iPhone did not answer','Look at its screen: it may be asking for the passcode. Then press Retry.','not-connecting','iPhone не ответил','Посмотри на экран: возможно, он просит код-пароль. Потом нажми «Повторить».'],
+  'port-busy':['Another program is in the way','It uses the connection realtap needs. Close other phone tools or restart the Mac, then press Retry.','not-connecting','Мешает другая программа','Она занимает соединение, нужное realtap. Закрой другие программы для телефонов или перезагрузи Mac и нажми «Повторить».'],
+  'no-iproxy':['A part needed for iPhone is missing','Run install.command again, then open realtap again.','not-connecting','Не хватает детали для iPhone','Запусти install.command ещё раз и снова открой realtap.'],
+  'iproxy-broken':['A part needed for iPhone does not work','Run install.command again, then open realtap again.','not-connecting','Деталь для iPhone не работает','Запусти install.command ещё раз и снова открой realtap.'],
+  busy:['Your iPhone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','iPhone не отвечает','Картинка может быть старой. Разблокируй телефон или нажми «Повторить».'],
+  unauthorized:['Allow this Mac on your phone','Unlock the phone, tick “Always allow from this computer” and tap Allow.','not-seen','Разреши этот Mac на телефоне','Разблокируй телефон, отметь «Всегда разрешать с этого компьютера» и нажми «Разрешить».'],
+  offline:['Your phone is not ready','Unplug the cable, plug it in again and unlock the phone.','not-seen','Телефон не готов','Отключи провод, подключи снова и разблокируй телефон.'],
+  'no-adb':['Android tools are not installed','Run install.command again, answer y when it asks about Android, then open realtap again.','not-connecting','Нет инструментов для Android','Запусти install.command ещё раз, ответь y на вопрос про Android и снова открой realtap.'],
+  busy_android:['Your phone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','Телефон не отвечает','Картинка может быть старой. Разблокируй телефон или нажми «Повторить».'],
+  unknown:['The phone is not ready','Press Retry. If it does not help, see Help.','nothing','Телефон не готов','Нажми «Повторить». Не поможет — открой помощь.']
+};
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); for (const k of kids) if (k) n.append(k); return n; };
+const svg = (cls, view, d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('class', cls); s.setAttribute('viewBox', view); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(s.namespaceURI, 'path'); p.setAttribute('d', d); if (cls === 'tri') p.setAttribute('fill', 'currentColor'); s.append(p); return s; };
+const chev = () => svg('chev', '0 0 14 14', 'M4 2l6 5-6 5');
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const PAGE = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+const PLATFORMS = ['ios', 'android'];
+
+let lang = store.get('phonelab-lang') || ((navigator.language || '').startsWith('ru') ? 'ru' : 'en');
+if (lang !== 'ru') lang = 'en';
+let theme = store.get('realtap-theme') || 'auto';
+const asked = new URLSearchParams(location.search).get('p') || store.get('realtap-phone');
+let platform = PLATFORMS.includes(asked) ? asked : 'ios';
+let platformChosen = false;
+let status = null;
+let tab = 'screen';
+let gone = false;
+let quitted = false;
+let failures = 0;
+let taking = false;
+let saving = false;
+let leaving = false;
+
+const t = (k, v) => {
+  let s = T[lang][k] !== undefined ? T[lang][k] : (T.en[k] !== undefined ? T.en[k] : k);
+  if (typeof s === 'object') s = s[new Intl.PluralRules(lang).select(v.n)] || s.other;
+  return v ? s.replace(/\{(\w+)\}/g, (_, x) => (v[x] === undefined || v[x] === null ? '' : String(v[x]))) : s;
+};
+const say = (text) => { $('live').textContent = ''; setTimeout(() => { $('live').textContent = text; }, 50); };
+const phone = (p = platform) => (status && status.phones && status.phones[p]) || { state: 'none' };
+const phoneName = (p = platform) => phone(p).name || t(p === 'ios' ? 'iphone' : 'android');
+const engine = () => (status && (status.appium || phone().appium)) || { ready: true };
+const mine = () => phone().state === 'ready' && phone().control === 'me';
+// The text for an error code of screenshot, save-logs, open-folder and the like.
+const errorText = (code, other) => t({ 'no-picture': 'noPicture', 'no-session': 'noSession', 'not-saved': 'notSaved', offline: 'noAnswer' }[code] || other || 'failedGeneric');
+
+async function api(url, body) {
+  try {
+    const opts = { method: 'POST', headers: { 'X-Phone-Lab': '1' } };
+    if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const r = await fetch(url, opts);
+    let j = null;
+    try { j = await r.json(); } catch {}
+    if (!j) return { error: 'failed' };
+    if (!r.ok && !j.error) j.error = 'failed';
+    return j;
+  } catch { return { error: 'offline' }; }
+}
+
+/* ---------- theme and language ---------- */
+const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : (darkQuery.matches ? 'dark' : 'light');
+  document.querySelectorAll('[data-settheme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.settheme === theme)));
+}
+darkQuery.addEventListener('change', applyTheme);
+document.querySelectorAll('[data-settheme]').forEach((b) => { b.onclick = () => { theme = b.dataset.settheme; store.set('realtap-theme', theme); applyTheme(); }; });
+window.addEventListener('storage', (e) => {
+  if (e.key === 'realtap-theme') { theme = e.newValue || 'auto'; applyTheme(); }
+  if (e.key === 'phonelab-lang' && e.newValue) { lang = e.newValue === 'ru' ? 'ru' : 'en'; applyLang(); }
+});
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t); });
+  document.querySelectorAll('[data-al]').forEach((n) => n.setAttribute('aria-label', t(n.dataset.al)));
+  document.querySelectorAll('[data-ti]').forEach((n) => { n.title = t(n.dataset.ti); });
+  document.querySelectorAll('[data-setlang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setlang === lang)));
+  whyKey = busyKey = null;
+  buildLogPick();
+  $('toast').hidden = true;
+  if (gone || quitted) cover();
+  render();
+  renderFeed();
+}
+document.querySelectorAll('[data-setlang]').forEach((b) => { b.onclick = () => { lang = b.dataset.setlang; store.set('phonelab-lang', lang); applyLang(); }; });
+
+/* ---------- sidebar ---------- */
+const devs = {};
+for (const p of PLATFORMS) {
+  const b = el('b'), small = el('small');
+  const pick = el('button', { className: 'pick', onclick: () => select(p) }, chev(), el('span', {}, b, small));
+  const act = el('button', { className: 'act sm' });
+  const box = el('div', { className: 'dev' }, pick, act);
+  act.onclick = async () => {
+    const released = phone(p).state === 'released';
+    act.disabled = true;
+    const r = await api(`/api/${released ? 'connect' : 'disconnect'}?p=${p}`);
+    act.disabled = false;
+    if (r.error) toast(errorText(r.error));
+    poll();
   };
-  const $ = (id) => document.getElementById(id);
-  let lang = 'en';
-  try { lang = localStorage.getItem('phonelab-lang') || ((navigator.language || '').startsWith('ru') ? 'ru' : 'en'); } catch {}
-  const t = (k) => (T[lang] && T[lang][k]) || T.en[k] || k;
-
-  function applyLang() {
-    document.documentElement.lang = lang;
-    document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
-    document.querySelectorAll('[data-lang]').forEach((el) => { el.style.display = el.dataset.lang === lang ? 'block' : 'none'; });
-    document.querySelectorAll('[data-setlang]').forEach((b) => b.classList.toggle('sel', b.dataset.setlang === lang));
-    if (lastStatus) renderStatus(lastStatus);
+  devs[p] = { box, b, small, pick, act };
+  $('devs').append(box);
+}
+function show(p) {
+  // Typed text is for the phone it was typed on.
+  flushText();
+  down = wheel = null;
+  platform = p;
+  stopStream();
+  elements.key = null;
+  $('toast').hidden = true;
+  whyKey = busyKey = null;
+  wasMine = mine();
+  buildLogPick();
+  logs.left.clear();
+  syncFeed();
+  renderFeed();
+}
+function select(p) {
+  platformChosen = true;
+  if (p === platform) return;
+  store.set('realtap-phone', p);
+  show(p);
+  render();
+}
+function stateWord(p) {
+  const d = phone(p);
+  if (d.state === 'ready') return d.reason === 'busy' ? t('s_busy') : t(d.session ? 's_connected' : 's_ready');
+  if (d.state === 'connecting') return t('s_connecting');
+  if (d.state === 'released') return t('s_released');
+  if (d.reason) return t('r_' + d.reason);
+  return t('s_none');
+}
+let spoken = '';
+function renderSide() {
+  for (const p of PLATFORMS) {
+    const d = phone(p), v = devs[p];
+    v.box.classList.toggle('on', p === platform);
+    v.pick.setAttribute('aria-current', p === platform ? 'true' : 'false');
+    v.b.textContent = phoneName(p);
+    v.pick.title = phoneName(p);
+    const os = d.os ? `${p === 'ios' ? 'iOS' : 'Android'} ${d.os}, ` : '';
+    v.small.textContent = status ? os + stateWord(p) : '…';
+    v.act.hidden = p !== platform || !status || d.state === 'none' || d.state === 'attention';
+    v.act.textContent = t(d.state === 'released' ? 'connect' : 'disconnect');
   }
-  document.querySelectorAll('[data-setlang]').forEach((b) => b.onclick = () => {
-    lang = b.dataset.setlang; try { localStorage.setItem('phonelab-lang', lang); } catch {} applyLang();
-  });
+  if (!status) return;
+  const now = `${phoneName()}: ${stateWord(platform)}`;
+  if (spoken && now !== spoken) say(now);
+  spoken = now;
+  for (const kind of ['screenshots', 'logs']) $('n-' + kind).textContent = t('files', { n: (status.files && status.files[kind]) || 0 });
+}
+async function openFolder(kind) {
+  const r = await api('/api/open-folder?kind=' + kind);
+  if (!r.error) return;
+  const text = errorText(r.error, 'folderFailed');
+  // Keep the path on the screen when the button was in the "saved" card.
+  if ($('toast').hidden) return toast(text, { stay: true });
+  let line = $('toast').querySelector('.bad');
+  if (!line) { line = el('p', { className: 'bad' }); $('toast').insertBefore(line, $('toast').lastChild); }
+  line.textContent = text;
+  say(text);
+}
+document.querySelectorAll('[data-folder]').forEach((b) => { b.onclick = () => { $('toast').hidden = true; openFolder(b.dataset.folder); }; });
 
-  let inspectorLoaded = false;
-  let lastStatus = null;
-  let platform = 'ios';
-  try { platform = new URLSearchParams(location.search).get('p') || sessionStorage.getItem('phonelab-platform') || localStorage.getItem('phonelab-platform') || 'ios'; } catch {}
-  if (platform !== 'android') platform = 'ios';
-  const fill = (k, v) => t(k).replace(/\{(\w)\}/g, (_, x) => v[x]);
-
-  let topLog = 'tunnel';
-  let autoSwitched = false;
-  function applyTop() {
-    $('log-tunnel').classList.toggle('hide', platform !== 'ios' || topLog !== 'tunnel');
-    $('log-iphone').classList.toggle('hide', platform !== 'ios' || topLog !== 'iphone');
-    $('ios-modes').classList.toggle('hide', topLog !== 'iphone');
-    renderModes();
-    document.querySelectorAll('[data-top]').forEach((b) => b.classList.toggle('sel', b.dataset.top === topLog));
+/* ---------- centre: the picture, or why there is none ---------- */
+let whyKey = null;
+let busyKey = null;
+function reasonKey() {
+  const d = phone();
+  if (d.state === 'none') return d.reason && WHY[d.reason] ? d.reason : 'none_' + platform;
+  if (d.state === 'connecting') return 'connecting_' + platform;
+  if (d.state === 'released') return 'released_' + platform;
+  if (d.reason === 'busy') return platform === 'ios' ? 'busy' : 'busy_android';
+  return WHY[d.reason] ? d.reason : 'unknown';
+}
+function whyBox(title, text, buttons) {
+  const btns = el('div', { className: 'btns' });
+  for (const b of buttons) btns.append(b);
+  return [el('h2', { textContent: title }), el('p', { textContent: text }), btns];
+}
+const button = (label, main, onclick) => el('button', { textContent: label, className: main ? 'main' : '', onclick });
+const helpLink = (anchor) => el('a', { className: 'btn', href: '/guide#' + anchor, target: '_blank', textContent: t('getHelp') });
+function reasonNodes(key) {
+  const w = WHY[key], ru = lang === 'ru';
+  const p = platform, buttons = [];
+  const act = async (name) => { const r = await api(`/api/${name}?p=${p}`); if (r.error) toast(errorText(r.error)); poll(); };
+  if (key.startsWith('released')) buttons.push(button(t('connect'), true, () => act('connect')));
+  else {
+    const renews = key === 'expired' || key === 'not-installed';
+    if (renews) buttons.push(button(t('renew'), true, renew));
+    buttons.push(button(t('retry'), !renews && !key.startsWith('connecting'), () => act('retry')));
   }
-  document.querySelectorAll('[data-top]').forEach((b) => b.onclick = () => { topLog = b.dataset.top; autoSwitched = true; applyTop(); });
+  buttons.push(helpLink(w[2]));
+  return whyBox(w[ru ? 3 : 0], w[ru ? 4 : 1], buttons);
+}
+function showWhy(key, nodes) {
+  if (whyKey !== key) { const had = $('why').contains(document.activeElement); $('why').replaceChildren(...nodes()); whyKey = key; if (had) { const b = $('why').querySelector('button'); if (b) b.focus(); } }
+}
 
-  function renderModes() {
-    const s = lastStatus;
-    const mode = (s && s.logMode) || { ios: 'crashes', android: 'crashes' };
-    document.querySelectorAll('[data-lmode]').forEach((b) => {
-      const [p, m] = b.dataset.lmode.split(':');
-      b.classList.toggle('sel', mode[p] === m);
-    });
-    const iosName = mode.ios === 'app' ? ((s && s.iosApp && s.iosApp.bundleId) || 'app') : 'crashes';
-    const androidName = mode.android === 'app' ? ((s && s.androidApp && s.androidApp.pkg) || 'app') : 'crashes';
-    $('top-code').textContent = topLog === 'tunnel' ? 'xcuitest tunnel-creation' : 'idevicesyslog · ' + iosName;
-    $('android-code').textContent = 'adb logcat · ' + androidName;
-  }
-  document.querySelectorAll('[data-lmode]').forEach((b) => b.onclick = () => {
-    const [p, m] = b.dataset.lmode.split(':');
-    if (lastStatus) { lastStatus.logMode = { ...(lastStatus.logMode || {}), [p]: m }; renderModes(); }
-    post('/api/log-mode?p=' + p + '&mode=' + m);
-  });
-
-  function applyPlatform() {
-    document.querySelectorAll('.ios-only').forEach((el) => el.classList.toggle('hide', platform !== 'ios'));
-    applyTop();
-    document.querySelectorAll('.android-only').forEach((el) => el.classList.toggle('hide', platform !== 'android'));
-    document.querySelectorAll('[data-plat]').forEach((b) => b.classList.toggle('sel', b.dataset.plat === platform));
-  }
-  document.querySelectorAll('[data-plat]').forEach((b) => b.onclick = () => {
-    platform = b.dataset.plat;
-    try { sessionStorage.setItem('phonelab-platform', platform); localStorage.setItem('phonelab-platform', platform); } catch {}
-    applyPlatform(); if (lastStatus) { renderStatus(lastStatus); $('caps-json').textContent = JSON.stringify(lastStatus.capabilities[platform], null, 2); }
-  });
-
-  function setSt(id, state, text) {
-    const el = $(id);
-    el.classList.remove('on', 'off', 'wait'); el.classList.add(state);
-    el.lastElementChild.textContent = text;
-  }
-
-  function renderWda(w) {
-    const date = w.expires ? new Date(w.expires).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
-    if (w.renewing) setSt('st-wda', 'wait', t('wdaRenewing'));
-    else if (w.daysLeft === null) setSt('st-wda', w.checkedAt ? 'off' : 'wait', t('wdaUnknown'));
-    else if (w.daysLeft <= 0) setSt('st-wda', 'off', t('wdaExpired'));
-    else if (w.daysLeft < 1) setSt('st-wda', 'wait', t('wdaHours'));
-    else setSt('st-wda', w.daysLeft <= 2 ? 'wait' : 'on', fill('wdaDays', { n: Math.floor(w.daysLeft) }));
-    $('wda-left').textContent = w.daysLeft === null ? t('wdaLeftNone')
-      : (w.daysLeft <= 0 ? fill('wdaLeftExpired', { d: date }) : fill('wdaLeft', { d: date, n: Math.max(0, Math.floor(w.daysLeft)) }));
-  }
-
-  function renderStatus(s) {
-    if (platform === 'ios') {
-      const d = s.device;
-      if (d.udid && d.connected) setSt('st-device', 'on', `${d.name} · iOS ${d.os}`);
-      else if (d.udid) setSt('st-device', 'wait', `${d.name}: ${t('iphoneOffline')}`);
-      else setSt('st-device', d.checkedAt ? 'off' : 'wait', d.checkedAt ? t('iphoneNotFound') : t('iphoneChecking'));
-    } else {
-      const a = s.android;
-      if (a.state === 'no-adb') setSt('st-device', 'off', t('noAdb'));
-      else if (a.state === 'device') setSt('st-device', 'on', `${a.name}${a.os ? ' · Android ' + a.os : ''}`);
-      else if (a.state === 'unauthorized') setSt('st-device', 'wait', `${a.name}: ${t('androidUnauthorized')}`);
-      else if (a.state) setSt('st-device', 'wait', `${a.name}: ${t('androidOffline')}`);
-      else setSt('st-device', a.checkedAt ? 'off' : 'wait', a.checkedAt ? t('androidNotFound') : t('androidChecking'));
+function renderStage() {
+  const d = phone();
+  const ready = d.state === 'ready';
+  const busy = ready && d.reason === 'busy';
+  const onElements = tab === 'elements' && ready;
+  $('tab-screen').setAttribute('aria-pressed', String(tab === 'screen'));
+  $('tab-elements').setAttribute('aria-pressed', String(tab === 'elements'));
+  if (!ready) elements.key = null;
+  let frame = false, ghost = false, why = false, insp = false;
+  if (!status) { /* nothing yet */ }
+  else if (onElements) {
+    syncElements();
+    if (elements.state === 'ok') insp = true;
+    else {
+      why = true;
+      const k = 'el-' + elements.state + lang + engine().ready;
+      showWhy(k, () => elements.state === 'wait'
+        ? whyBox(t(engine().ready ? 'elWait' : 'engineWait'), '', [helpLink('ai-not-see')])
+        : whyBox(t(elements.state === 'gone' ? 'elGone' : 'elFail'), t(elements.state === 'gone' ? 'elGoneText' : 'elFailText'), [button(t('retry'), true, () => { elements.key = null; render(); }), helpLink('ai-not-see')]));
     }
-    renderWda(s.wda);
-    setSt('st-tunnel', s.tunnelReady ? 'on' : (s.tunnel || s.askingPassword ? 'wait' : 'off'), s.tunnelReady ? t('tunnelOn') : (s.tunnel || s.askingPassword ? t('tunnelStarting') : t('tunnelOff')));
-    setSt('st-appium', s.appium.ready ? 'on' : (s.appium.running ? 'wait' : 'off'),
-      s.appium.ready ? t('appiumOn') : (s.appium.running ? t('appiumStarting') : t('appiumOff')));
+  } else if (ready && (!busy || (stream.img && stream.p === platform))) {
+    frame = true;
+  } else {
+    why = true; ghost = true;
+    const key = reasonKey();
+    showWhy(key + lang + platform, () => reasonNodes(key));
   }
-
-  async function post(url) { try { await fetch(url, { method: 'POST', headers: { 'X-Phone-Lab': '1' } }); } catch {} setTimeout(refresh, 500); }
-
-  async function refresh() {
-    let s;
-    try { s = await (await fetch('/api/status')).json(); } catch { return; }
-    lastStatus = s;
-    renderStatus(s);
-    if (!autoSwitched && s.tunnelReady) { autoSwitched = true; topLog = 'iphone'; applyTop(); }
-    renderModes();
-    $('caps-json').textContent = JSON.stringify(s.capabilities[platform], null, 2);
-    if (s.appium.ready && !inspectorLoaded) {
-      $('inspector').src = s.inspectorUrl; $('inspector-wait').style.display = 'none'; inspectorLoaded = true;
-    }
-    if (!s.appium.running && inspectorLoaded) {
-      $('inspector').removeAttribute('src'); $('inspector-wait').style.display = 'flex'; inspectorLoaded = false;
-    }
+  $('frame').hidden = !frame;
+  $('ghost').hidden = !ghost;
+  $('why').hidden = !why;
+  $('insp').hidden = !insp;
+  if (!why) whyKey = null;
+  if (frame) startStream(); else stopStream();
+  const showBusy = frame && busy;
+  if (showBusy && busyKey !== lang + platform) { $('busy').replaceChildren(...reasonNodes(reasonKey())); busyKey = lang + platform; }
+  if (!showBusy) busyKey = null;
+  $('busy').hidden = !showBusy;
+  if (frame) {
+    const me = mine() && !busy;
+    const f = $('frame');
+    f.classList.toggle('mine', me);
+    if (me) { f.tabIndex = 0; f.setAttribute('role', 'application'); f.setAttribute('aria-label', t('screenControl')); }
+    else { f.removeAttribute('tabindex'); f.removeAttribute('role'); f.removeAttribute('aria-label'); }
+    if (stream.img) stream.img.alt = t('screenOf', { n: phoneName() });
+    fit();
   }
+}
 
-  const ANSI = { 30:'gray', 31:'red', 32:'green', 33:'yellow', 34:'blue', 35:'magenta', 36:'cyan', 37:'white',
-    90:'gray', 91:'red', 92:'green', 93:'yellow', 94:'blue', 95:'magenta', 96:'cyan', 97:'white' };
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+/* The stream. A new <img> replaces the old one only when its first frame is in, so nothing blinks. */
+const stream = { p: null, img: null, next: null, timer: null, n: 0, ratio: null };
+function startStream() {
+  if (document.hidden || gone) return;
+  if (stream.p === platform && (stream.img || stream.next || stream.timer)) return;
+  stopStream();
+  stream.p = platform;
+  connectStream();
+}
+function connectStream() {
+  clearTimeout(stream.timer); stream.timer = null;
+  drop(stream.next);
+  const img = new Image();
+  img.draggable = false;
+  img.alt = t('screenOf', { n: phoneName() });
+  img.onload = () => {
+    if (stream.next !== img) return;
+    stream.next = null;
+    drop(stream.img);
+    stream.img = img;
+    $('screen').prepend(img);
+    $('waitpic').hidden = true;
+    fit();
+  };
+  img.onerror = () => {
+    if (stream.next !== img && stream.img !== img) return;
+    if (stream.next === img) { stream.next = null; drop(img); }
+    reconnect(1500);
+  };
+  img.src = `/api/screen?p=${stream.p}&page=${PAGE}&n=${++stream.n}`;
+  stream.next = img;
+}
+function reconnect(delay) {
+  if (!stream.p || stream.timer) return;
+  stream.timer = setTimeout(connectStream, delay);
+}
+function drop(img) { if (img) { img.onload = img.onerror = null; img.removeAttribute('src'); img.remove(); } }
+function stopStream() {
+  clearTimeout(stream.timer);
+  drop(stream.img); drop(stream.next);
+  stream.p = stream.img = stream.next = stream.timer = stream.ratio = null;
+  $('waitpic').hidden = false;
+}
+// A stream that ends without an error shows up only here.
+try {
+  new PerformanceObserver((list) => {
+    for (const e of list.getEntries()) if (stream.img && e.name === stream.img.src && !stream.next) reconnect(700);
+  }).observe({ type: 'resource' });
+} catch {}
 
-  function guessColor(line) {
-    if (/^\d\d-\d\d [\d:.]+ [EF]\//.test(line) || /<(Error|Fault)>/.test(line)) return 'red';
-    if (/^\d\d-\d\d [\d:.]+ W\//.test(line)) return 'yellow';
-    if (/\b(error|failed|fail|exception|ERR!|refused|denied|crash|crashed|fatal)\b/i.test(line)) return 'red';
-    if (/\bwarn(ing)?\b/i.test(line)) return 'yellow';
-    if (/(listening|started|ready|created|connected|success|running|Welcome)/i.test(line)) return 'green';
-    if (/^\s*\[HTTP\]|-->|<--/.test(line)) return 'cyan';
-    if (/^\s*\[(XCUITest|WD Proxy|WebDriverAgent|DevCon)/.test(line)) return 'blue';
-    if (/^\s*\[(Appium|AppiumDriver|Inspector)/.test(line)) return 'magenta';
-    return '';
+// Size the frame to the real proportions of the picture.
+function fit() {
+  if ($('frame').hidden) return;
+  const stage = $('stage'), cs = getComputedStyle(stage);
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  const W = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const H = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  const img = stream.img;
+  const r = img && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 9 / 19.5;
+  stream.ratio = r;
+  const bz = Math.max(5, Math.round(Math.min(60 * rem, r < 1 ? H : W) * 0.011));
+  let w = Math.min(W - 2 * bz, (H - 2 * bz) * r, r < 1 ? 60 * rem * r : 60 * rem);
+  w = Math.max(40, Math.floor(w));
+  const h = Math.round(w / r);
+  const f = $('frame').style;
+  f.setProperty('--bz', bz + 'px');
+  f.setProperty('--rad', Math.round(Math.min(w, h) * 0.13) + bz + 'px');
+  f.width = w + 2 * bz + 'px';
+  f.height = h + 2 * bz + 'px';
+}
+new ResizeObserver(fit).observe($('stage'));
+setInterval(() => {
+  const img = stream.img;
+  if (img && img.naturalWidth && Math.abs(img.naturalWidth / img.naturalHeight - stream.ratio) > 0.001) fit();
+}, 300);
+
+/* ---------- Elements ---------- */
+const elements = { key: null, session: null, state: 'wait', missing: 0 };
+function inspectorUrl(id) {
+  const host = location.hostname, { port, path } = status.inspector;
+  const state = { attachSessId: id, serverType: 'remote', server: { remote: { hostname: host, port, path: '/', ssl: false } } };
+  return `http://${host}:${port}${path}?autoStart=1&state=${encodeURIComponent(JSON.stringify(state))}`;
+}
+function loadInspector(id) {
+  elements.session = id;
+  elements.state = 'ok';
+  elements.missing = 0;
+  $('insp').src = inspectorUrl(id);
+}
+function syncElements() {
+  if (!engine().ready) { elements.key = null; elements.state = 'wait'; return; }
+  const session = phone().session;
+  if (elements.key === platform) {
+    if (elements.state === 'ok') {
+      if (session && session.id !== elements.session) loadInspector(session.id);
+      else if (!session && ++elements.missing > 3) { elements.state = 'gone'; $('insp').removeAttribute('src'); }
+      else if (session) elements.missing = 0;
+    } else if (elements.state === 'gone' && session) loadInspector(session.id);
+    return;
   }
+  const key = elements.key = platform;
+  elements.state = 'wait';
+  $('insp').removeAttribute('src');
+  api('/api/elements?p=' + key).then((r) => {
+    if (elements.key !== key || tab !== 'elements') return;
+    if (r.sessionId) loadInspector(r.sessionId); else elements.state = 'fail';
+    render();
+  });
+}
+$('tab-screen').onclick = () => { tab = 'screen'; elements.key = null; $('insp').removeAttribute('src'); render(); };
+// The name leads home: the page is open already, so only the tab changes and control stays.
+$('home').addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  $('tab-screen').click();
+});
+$('tab-elements').onclick = () => { if (tab === 'elements') return; tab = 'elements'; elements.key = null; render(); };
 
-  function renderLine(line) {
-    if (line.includes('\u001b[')) {
-      let out = '', cls = [], last = 0;
-      const re = /\u001b\[([0-9;]*)m/g; let m;
-      while ((m = re.exec(line))) {
-        out += cls.length ? `<span class="${cls.join(' ')}">${esc(line.slice(last, m.index))}</span>` : esc(line.slice(last, m.index));
-        last = re.lastIndex;
-        for (const c of (m[1] || '0').split(';').map(Number)) {
-          if (c === 0) cls = [];
-          else if (c === 39) cls = cls.filter((x) => x === 'c-bold');
-          else if (c === 1) cls.push('c-bold');
-          else if (ANSI[c]) cls = cls.filter((x) => !x.startsWith('c-') || x === 'c-bold').concat('c-' + ANSI[c]);
-        }
+/* ---------- control and input ---------- */
+let wasMine = false;
+// Counts control changes made here: a status asked for before one of them is out of date.
+let controlSeq = 0;
+const takenFrom = {};
+let gaveBack = false;
+let giving = false; // Give back is pressed and not answered yet
+async function toggleControl() {
+  const p = platform, on = mine() ? 0 : 1;
+  if (on) { taking = true; tab = 'screen'; elements.key = null; }
+  else { flushText(); gaveBack = giving = true; $('control').disabled = true; await queue; }
+  render();
+  const r = await api(`/api/control?p=${p}&on=${on}&page=${PAGE}`);
+  taking = giving = false;
+  if (r.error) { gaveBack = false; toast(r.error === 'offline' ? t('noAnswer') : t(on ? 'controlFailed' : 'failedGeneric'), { stay: true }); }
+  else if (status) { status.phones[p].control = on ? 'me' : null; controlSeq += 1; }
+  render();
+  if (on && !r.error && mine()) $('frame').focus({ preventScroll: true });
+  poll();
+}
+$('control').onclick = toggleControl;
+$('btn-takeback').onclick = () => { if (!taking && !mine()) toggleControl(); };
+let queue = Promise.resolve();
+function send(body) {
+  const p = platform;
+  return queue = queue.then(async () => {
+    if (phone(p).state !== 'ready' || phone(p).control !== 'me') return;
+    const r = await api(`/api/input?p=${p}&page=${PAGE}`, body);
+    if (!r.error) return;
+    if (r.error === 'no-control') poll();
+    else toast(r.error === 'no-session' ? t('notReady') : errorText(r.error));
+  });
+}
+let typed = '';
+let typing = false; // a text is on its way
+function sendText(text, paste) {
+  // One request takes 1000 characters at most.
+  const chars = Array.from(text);
+  for (let i = 0; i < chars.length; i += 500) send({ type: 'text', text: chars.slice(i, i + 500).join(''), paste });
+  return queue;
+}
+// What waits goes now: before anything that must come after it.
+function flushText() {
+  const text = typed;
+  typed = '';
+  return sendText(text, false);
+}
+// The first character goes at once. Those typed while it is on its way go together when it has answered.
+function typeText(s) {
+  typed += s;
+  if (typing || !typed) return;
+  typing = true;
+  flushText().finally(() => { typing = false; typeText(''); });
+}
+function press(name) { flushText(); send({ type: 'button', name }); }
+$('btn-home').onclick = () => press('home');
+$('btn-back').onclick = () => press('back');
+function typingHere(e) {
+  return mine() && tab === 'screen' && !$('quitdlg').open && (e.target === document.body || $('frame').contains(e.target));
+}
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.isComposing || !typingHere(e)) return;
+  if (e.key === 'Backspace') press('delete');
+  else if (e.key === 'Enter') press('enter');
+  else if ([...e.key].length === 1) typeText(e.key);
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('paste', (e) => {
+  if (!typingHere(e)) return;
+  const s = e.clipboardData.getData('text');
+  if (s) { flushText(); sendText(s, true); e.preventDefault(); }
+});
+const at = (e, r) => ({ x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) });
+const canTouch = () => mine() && !!stream.img && phone().reason !== 'busy';
+// Movement that starts soon after the press is a swipe. After a still press it drags: an icon, a slider.
+const HOLD = 400, SWIPE_MS = 200, SLOP = 8;
+let down = null;
+const far = (e, from) => Math.hypot(e.clientX - from.cx, e.clientY - from.cy) >= SLOP;
+$('screen').addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !canTouch()) return;
+  e.preventDefault();
+  $('frame').focus({ preventScroll: true });
+  const r = stream.img.getBoundingClientRect();
+  down = { ...at(e, r), r, cx: e.clientX, cy: e.clientY, time: performance.now(), moved: null };
+  $('screen').setPointerCapture(e.pointerId);
+});
+$('screen').addEventListener('pointermove', (e) => { if (down && down.moved === null && far(e, down)) down.moved = performance.now(); });
+$('screen').addEventListener('pointercancel', () => { down = null; });
+$('screen').addEventListener('pointerup', (e) => {
+  if (!down) return;
+  const from = down; down = null;
+  const to = at(e, from.r), now = performance.now(), ms = Math.round(now - from.time);
+  const drag = { type: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y };
+  flushText();
+  if (!far(e, from)) {
+    // Not moved: a tap, or a long press.
+    if (ms < 500) send({ type: 'tap', x: from.x, y: from.y });
+    else send({ ...drag, x2: from.x, y2: from.y, ms: Math.min(3000, ms) });
+  } else {
+    const still = (from.moved === null ? now : from.moved) - from.time;
+    if (still < HOLD) send({ ...drag, ms: Math.min(SWIPE_MS, ms) });
+    else send({ ...drag, hold: Math.min(3000, Math.round(still)), ms: Math.round(ms - still) });
+  }
+  const dot = el('span', { className: 'dot' });
+  dot.style.left = to.x * 100 + '%'; dot.style.top = to.y * 100 + '%';
+  $('screen').append(dot);
+  setTimeout(() => dot.remove(), 600);
+});
+
+/* The wheel and two fingers on the trackpad: what was scrolled in a moment is one swipe,
+   and the next one waits for the answer, so the phone never runs behind. */
+const WHEEL = { collect: 80, silence: 200, first: 4, next: 20, min: 0.08, max: 0.6, edge: 0.08 };
+let wheel = null; // the gesture going on: {dx, dy, axis, at, size, sent, over, collect, quiet}
+let wheelFlying = false;
+function wheelSwipe() {
+  const g = wheel;
+  if (!g || wheelFlying) return;
+  clearTimeout(g.collect);
+  g.collect = null;
+  if (!canTouch()) { wheel = null; return; }
+  g.axis = g.axis || (Math.abs(g.dx) > Math.abs(g.dy) ? 'x' : 'y');
+  const delta = g.axis === 'x' ? g.dx : g.dy;
+  // One swipe per sideways gesture: the rest is inertia.
+  if ((g.axis === 'x' && g.sent) || Math.abs(delta) < (g.sent ? WHEEL.next : WHEEL.first)) {
+    if (g.over) wheel = null;
+    return;
+  }
+  g.dx = g.dy = 0;
+  g.sent = true;
+  // The finger goes against the scroll, and both of its ends stay off the edges.
+  const length = Math.min(WHEEL.max, Math.max(WHEEL.min, Math.abs(delta) / g.size[g.axis])) * -Math.sign(delta);
+  const inside = (v, low, high) => Math.min(high, Math.max(low, v));
+  const from = { x: inside(g.at.x, WHEEL.edge, 1 - WHEEL.edge), y: inside(g.at.y, WHEEL.edge, 1 - WHEEL.edge) };
+  from[g.axis] = inside(from[g.axis], WHEEL.edge - Math.min(0, length), 1 - WHEEL.edge - Math.max(0, length));
+  const to = { ...from };
+  to[g.axis] += length;
+  flushText();
+  wheelFlying = true;
+  send({ type: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y, ms: SWIPE_MS }).then(() => { wheelFlying = false; wheelSwipe(); });
+}
+$('screen').addEventListener('wheel', (e) => {
+  // With Ctrl or Cmd it zooms the page.
+  if (e.ctrlKey || e.metaKey || !canTouch()) return;
+  e.preventDefault();
+  const r = stream.img.getBoundingClientRect();
+  if (!wheel || wheel.over) wheel = { dx: 0, dy: 0, axis: null, sent: false, over: false, collect: null, quiet: null };
+  const g = wheel;
+  const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? r.height : 1;
+  g.dx += e.deltaX * unit;
+  g.dy += e.deltaY * unit;
+  g.at = at(e, r);
+  g.size = { x: r.width, y: r.height };
+  clearTimeout(g.quiet);
+  g.quiet = setTimeout(() => { g.over = true; if (wheel === g) wheelSwipe(); }, WHEEL.silence);
+  if (!g.collect && !wheelFlying) g.collect = setTimeout(() => { if (wheel === g) wheelSwipe(); }, WHEEL.collect);
+}, { passive: false });
+
+/* ---------- bar and strips ---------- */
+let wdaBefore = null;
+let wdaRenewingSeen = false;
+let wdaSame = false;
+function renderBar() {
+  const d = phone(), ready = d.state === 'ready', me = mine();
+  $('shot').hidden = !ready;
+  $('control').hidden = !ready;
+  $('save').disabled = saving || !status;
+  $('save').textContent = t(saving ? 'saving' : 'saveLog');
+  $('control').textContent = t(taking ? 'taking' : (me ? 'giveBack' : 'takeControl'));
+  $('control').disabled = taking || giving || (!me && (!engine().ready || d.reason === 'busy'));
+  const other = ready && d.control === 'other';
+  $('strip-control').hidden = !me && !other;
+  if (!other) takenFrom[platform] = false;
+  else if (wasMine && !me) takenFrom[platform] = true;
+  $('control-text').textContent = t(other ? (takenFrom[platform] ? 'tookControl' : 'otherControl') : 'inControl');
+  $('strip-control').classList.toggle('warn', other);
+  $('btn-takeback').hidden = !other;
+  $('btn-takeback').disabled = taking || !engine().ready;
+  $('btn-home').hidden = !me;
+  $('btn-back').hidden = !me || platform !== 'android';
+  if (me !== wasMine) {
+    if (me) say(t('inControl'));
+    else if (other) say($('control-text').textContent);
+    else if (gaveBack) say(t('e_off'));
+    else toast(t('lostControl'), { stay: true });
+    wasMine = me; gaveBack = false;
+  }
+  const e = engine();
+  $('strip-engine').hidden = !(status && ready && !e.ready);
+  $('engine-text').textContent = t(e.problem ? 'engineBad' : 'engineWait');
+  $('engine-text').title = e.problem || '';
+  renderWda();
+}
+function renderWda() {
+  const w = (status && status.wda) || {};
+  if (wdaRenewingSeen && !w.renewing) wdaSame = w.expires === wdaBefore;
+  if (w.renewing && !wdaRenewingSeen) wdaBefore = w.expires;
+  wdaRenewingSeen = !!w.renewing;
+  const days = typeof w.daysLeft === 'number' ? w.daysLeft : null;
+  const low = days !== null && days <= 2;
+  const show = (platform === 'ios' || phone('ios').state !== 'none') && (low || w.renewing);
+  if (!low) wdaSame = false;
+  $('strip-wda').hidden = !show;
+  if (!show) return;
+  const text = w.renewing ? t('wdaRenewing') : (days <= 0 ? t('wdaExpired') : (days < 1 ? t('wdaToday') : t('wdaSoon', { n: Math.floor(days) })));
+  const full = wdaSame && !w.renewing ? `${text} ${t(days <= 0 ? 'wdaFailed' : 'wdaSame')}` : text;
+  if ($('wda-text').textContent !== full) { $('wda-text').textContent = full; say(full); }
+  $('wda-renew').hidden = !!w.renewing;
+  $('wda-open').hidden = !(wdaSame && !w.renewing);
+}
+async function renew() {
+  wdaSame = false;
+  const r = await api('/api/wda/renew');
+  const code = r.error || r.result;
+  if (code === 'no-iphone') toast(t('wdaNoIphone'));
+  else if (code === 'busy') toast(t('wdaBusy'));
+  else if (r.error) toast(errorText(r.error));
+  poll();
+}
+$('wda-renew').onclick = renew;
+$('wda-open').onclick = async () => { const r = await api('/api/wda/open'); if (r.error) toast(errorText(r.error)); };
+
+/* ---------- saving ---------- */
+let toastTimer = null;
+function toast(text, opts = {}) {
+  clearTimeout(toastTimer);
+  const btns = el('div', { className: 'btns' });
+  if (opts.kind) btns.append(el('button', { className: 'sm main', textContent: t('openFolder'), onclick: () => openFolder(opts.kind) }));
+  btns.append(el('button', { className: 'sm', textContent: t('close'), onclick: () => { $('toast').hidden = true; } }));
+  $('toast').replaceChildren(el('b', { textContent: text }), ...[opts.path && el('code', { textContent: opts.path }), opts.note && el('p', { textContent: opts.note })].filter(Boolean), btns);
+  $('toast').hidden = false;
+  say([text, opts.path, opts.note].filter(Boolean).join('. '));
+  if (!opts.stay) toastTimer = setTimeout(() => { if (!$('toast').contains(document.activeElement)) $('toast').hidden = true; }, 9000);
+}
+async function saveLog(around, btn) {
+  if (saving) return;
+  saving = true; if (btn) btn.disabled = true; renderBar();
+  const r = await api(`/api/save-logs?p=${platform}${around === undefined ? '' : '&around=' + encodeURIComponent(around)}`);
+  saving = false; if (btn) btn.disabled = false; renderBar();
+  if (r.dir) toast(t('saved'), { path: r.dir, note: t('privacy'), kind: 'logs', stay: true });
+  else toast(errorText(r.error, 'saveFailed'), { stay: true });
+  poll();
+}
+$('save').onclick = () => saveLog();
+$('shot').onclick = async () => {
+  $('shot').disabled = true;
+  const r = await api('/api/screenshot?p=' + platform);
+  $('shot').disabled = false;
+  if (r.file) toast(t('shotSaved'), { path: r.file, kind: 'screenshots' });
+  else toast(errorText(r.error, 'shotFailed'), { stay: true });
+  poll();
+};
+
+/* ---------- feed ---------- */
+const MAX_EVENTS = 500, MAX_ROWS = 300;
+const events = new Map();
+const rows = new Map();
+let pendingEvents = new Set();
+let feedTimer = null;
+const str = (v) => (v && typeof v === 'object' ? String(v.name || v.id || '') : String(v === undefined || v === null ? '' : v)).slice(0, 600);
+function words(ev) {
+  const x = ev.text || {};
+  switch (ev.kind) {
+    case 'connected': return t('e_connected', { name: str(x.name) });
+    case 'session': return str(x.app) ? t('e_session', { app: str(x.app) }) : t('e_session0');
+    case 'opened': return t('e_opened', { app: str(x.app) });
+    case 'closed': return t('e_closed', { app: str(x.app) });
+    case 'tapped': return str(x.target) ? t('e_tapped', { target: str(x.target) }) : t('e_tappedXY');
+    case 'typed': return t('e_typed', { n: Number(x.n) || 0 }) + (str(x.target) ? t('e_into', { target: str(x.target) }) : '');
+    case 'swiped': return ['up', 'down', 'left', 'right'].includes(x.dir) ? t('e_swiped', { dir: t('d_' + x.dir) }) : t('e_swiped0');
+    case 'back': return t('e_back');
+    case 'home': return t('e_home');
+    case 'key': return t('e_key', { key: str(x.key) });
+    case 'looked': return t('e_looked');
+    case 'waited': return t('e_waited');
+    case 'notFound': return t('e_notFound', { target: str(x.target) });
+    case 'failed': return t('e_failed', { command: str(x.command) });
+    case 'appError': return t('errApp');
+    case 'note': return str(x.message);
+    case 'control': return t(x.on ? 'e_on' : 'e_off');
+    default: return str(ev.kind);
+  }
+}
+function buildRow(ev) {
+  const x = ev.text || {};
+  const time = el('small', { textContent: new Date(ev.at).toLocaleTimeString('en-GB', { hour12: false }) });
+  const label = words(ev) + (ev.count > 1 ? ` ×${ev.count}` : '');
+  const tri = () => svg('tri', '0 0 16 16', 'M8 1l7.4 13.4H.6z');
+  if (ev.kind === 'appError') {
+    const save = el('button', { className: 'sm', textContent: t('bugReport') });
+    save.onclick = () => saveLog(ev.id, save);
+    return el('div', { className: 'err' }, el('div', { className: 'li' }, tri(), el('span', { textContent: (str(x.app) ? `${label}: ${str(x.app)}` : label) }), time), el('code', { textContent: str(x.message), tabIndex: 0 }), save);
+  }
+  const span = el('span', { textContent: label });
+  if (ev.kind === 'failed' && str(x.message)) span.append(el('code', { textContent: str(x.message), title: str(x.message) }));
+  return el('div', { className: ev.kind === 'note' ? 'li note' : 'li' }, ev.kind === 'failed' || ev.kind === 'notFound' ? tri() : chev(), span, time);
+}
+const shownHere = (ev) => !ev.p || ev.p === platform;
+const atEnd = () => { const l = $('list'); return l.scrollTop + l.clientHeight >= l.scrollHeight - 40; };
+function markNote() {
+  const notes = $('list').querySelectorAll('.note');
+  notes.forEach((n, i) => n.classList.toggle('now', i === notes.length - 1));
+}
+function feedHead() {
+  $('feed-title').textContent = status && phone().state === 'ready' ? t('testing') : t('notConnected');
+  const has = rows.size > 0;
+  let empty = $('list').querySelector('.empty');
+  if (!has && !empty) $('list').append(el('p', { className: 'empty', textContent: t('feedEmpty') }));
+  else if (!has) empty.textContent = t('feedEmpty');
+  else if (empty) empty.remove();
+}
+function renderFeed() {
+  rows.clear();
+  const list = [...events.values()].filter(shownHere).slice(-MAX_ROWS);
+  $('list').replaceChildren(...list.map((ev) => { const n = buildRow(ev); rows.set(ev.id, n); return n; }));
+  pendingEvents = new Set();
+  markNote();
+  feedHead();
+  $('list').scrollTop = $('list').scrollHeight;
+}
+function flushFeed() {
+  feedTimer = null;
+  const stick = atEnd();
+  for (const id of pendingEvents) {
+    const ev = events.get(id);
+    if (!ev || !shownHere(ev)) continue;
+    const node = buildRow(ev), old = rows.get(id);
+    if (old) { const focused = old.contains(document.activeElement); old.replaceWith(node); if (focused) { const b = node.querySelector('button'); if (b) b.focus(); } }
+    else $('list').append(node);
+    rows.set(id, node);
+  }
+  pendingEvents.clear();
+  while (rows.size > MAX_ROWS) { const [id, node] = rows.entries().next().value; node.remove(); rows.delete(id); }
+  markNote();
+  feedHead();
+  if (stick) $('list').scrollTop = $('list').scrollHeight;
+}
+/* ---------- technical log ---------- */
+const ANSI = { 30: 'gray', 31: 'red', 32: 'green', 33: 'yellow', 34: 'blue', 35: 'magenta', 36: 'cyan', 37: 'white', 90: 'gray', 91: 'red', 92: 'green', 93: 'yellow', 94: 'blue', 95: 'magenta', 96: 'cyan', 97: 'white' };
+const MAX_LINES = 2000;
+function guessColor(line) {
+  if (/^\d\d-\d\d [\d:.]+ [EF]\//.test(line) || /<(Error|Fault)>/.test(line)) return 'red';
+  if (/^\d\d-\d\d [\d:.]+ W\//.test(line)) return 'yellow';
+  if (/\b(error|failed|fail|exception|ERR!|refused|denied|crash|crashed|fatal)\b/i.test(line)) return 'red';
+  if (/\bwarn(ing)?\b/i.test(line)) return 'yellow';
+  if (/(listening|started|ready|created|connected|success|running|Welcome)/i.test(line)) return 'green';
+  if (/^\s*\[HTTP\]|-->|<--/.test(line)) return 'cyan';
+  if (/^\s*\[(XCUITest|WD Proxy|WebDriverAgent|DevCon)/.test(line)) return 'blue';
+  if (/^\s*\[(Appium|AppiumDriver|Inspector)/.test(line)) return 'magenta';
+  return '';
+}
+function renderLine(line) {
+  const row = el('div');
+  const put = (text, cls) => { if (text) row.append(cls ? el('span', { className: cls, textContent: text }) : text); };
+  if (line.length > 4000) line = line.slice(0, 4000) + '…';
+  if (line.includes('\u001b[')) {
+    let cls = [], last = 0, m;
+    const re = /\u001b\[([0-9;]*)m/g;
+    while ((m = re.exec(line))) {
+      put(line.slice(last, m.index), cls.join(' '));
+      last = re.lastIndex;
+      for (const c of (m[1] || '0').split(';').map(Number)) {
+        if (c === 0) cls = [];
+        else if (c === 39) cls = cls.filter((x) => x === 'c-bold');
+        else if (c === 1) cls.push('c-bold');
+        else if (ANSI[c]) cls = cls.filter((x) => x === 'c-bold').concat('c-' + ANSI[c]);
       }
-      out += cls.length ? `<span class="${cls.join(' ')}">${esc(line.slice(last))}</span>` : esc(line.slice(last));
-      return out;
     }
+    put(line.slice(last), cls.join(' '));
+  } else {
+    const ts = line.match(/^(\d{4}-\d\d-\d\d[ T][\d:.]+Z?\s*|\d\d-\d\d [\d:.]+\s*|\d\d:\d\d:\d\d(\.\d+)?\s*)/);
     const c = guessColor(line);
-    const ts = line.match(/^(\d{4}-\d\d-\d\d[ T][\d:.]+Z?\s*|\d\d:\d\d:\d\d(\.\d+)?\s*)/);
-    const head = ts ? `<span class="c-gray">${esc(ts[0])}</span>` : '';
-    const body = esc(ts ? line.slice(ts[0].length) : line);
-    return head + (c ? `<span class="c-${c}">${body}</span>` : body);
+    if (ts) put(ts[0], 'c-gray');
+    put(ts ? line.slice(ts[0].length) : line, c ? 'c-' + c : '');
   }
+  if (!row.firstChild) row.append(el('br'));
+  return row;
+}
+function logView(pre) {
+  let lines = [], rest = '', timer = null;
+  const flush = () => {
+    timer = null;
+    const stick = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+    if (lines.length > MAX_LINES) lines = lines.slice(-MAX_LINES);
+    const frag = document.createDocumentFragment();
+    for (const l of lines) frag.append(renderLine(l));
+    lines = [];
+    pre.append(frag);
+    while (pre.childElementCount > MAX_LINES) pre.firstChild.remove();
+    if (stick) pre.scrollTop = pre.scrollHeight;
+  };
+  const clear = () => { pre.replaceChildren(); lines = []; rest = ''; };
+  const push = (text) => {
+    const parts = (rest + text).split('\n');
+    rest = parts.pop().slice(-8000);
+    for (const l of parts) lines.push(l);
+    if (lines.length > 2 * MAX_LINES) lines = lines.slice(-MAX_LINES);
+    if (!timer) timer = setTimeout(flush, 120);
+  };
+  return { clear, push };
+}
+const logs = { left: logView($('log-left')), right: logView($('log-right')) };
+let iosLog = 'iphone';
+const leftName = () => (platform === 'android' ? 'android' : iosLog);
+function buildLogPick() {
+  const options = platform === 'android' ? [['android', 'androidLog']] : [['iphone', 'iphoneLog'], ['link', 'linkLog'], ['wda', 'wdaLog']];
+  $('logpick').replaceChildren(...options.map(([value, key]) => el('option', { value, textContent: t(key) })));
+  $('logpick').value = leftName();
+  $('logmode').hidden = leftName() === 'link' || leftName() === 'wda';
+}
+function renderLogMode() {
+  const mode = phone().logMode || 'errors';
+  document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+}
 
-  function follow(name) {
-    const el = $('log-' + name);
-    let pending = '';
-    const es = new EventSource('/api/logs/' + name);
-    es.onmessage = (e) => {
-      const text = JSON.parse(e.data);
-      if (text === '\u0000RESET') { el.innerHTML = ''; pending = ''; return; }
-      const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
-      const lines = (pending + text).split('\n');
-      pending = lines.pop();
-      if (lines.length) el.insertAdjacentHTML('beforeend', lines.map((l) => renderLine(l) + '\n').join(''));
-      while (el.childNodes.length > 12000) el.removeChild(el.firstChild);
-      if (atBottom) el.scrollTop = el.scrollHeight;
-    };
+/* ---------- the one event stream: what the AI does and the visible logs ---------- */
+// A browser allows six connections to one server, so a window holds two: the picture and this one.
+let feed = null;
+let feedUrl = '';
+let feedDropped = false;
+let feedRetry = null;
+const holding = () => PLATFORMS.some((p) => phone(p).control === 'me');
+function logNames() { return $('logs').hidden || document.hidden ? [] : [leftName(), 'appium']; }
+function closeFeed() { clearTimeout(feedRetry); if (feed) feed.close(); feed = null; feedUrl = ''; }
+function syncFeed() {
+  // A hidden tab lets go, but not while it holds control: the server knows by this stream that the page is here.
+  if (quitted || gone || leaving || (document.hidden && !holding())) return closeFeed();
+  const url = `/api/events?page=${PAGE}&logs=${logNames().join(',')}`;
+  if (feed && feed.readyState !== 2 && url === feedUrl) return;
+  closeFeed();
+  feedUrl = url;
+  const es = feed = new EventSource(url);
+  let opened = Date.now();
+  es.onopen = () => {
+    opened = Date.now();
+    // The logs are sent again from their tail; actions are sent again too and merge by id.
+    logs.left.clear(); logs.right.clear();
+    if (!feedDropped) return;
+    feedDropped = false;
+    events.clear(); renderFeed();
+    if (stream.p) reconnect(0);
+  };
+  es.onerror = () => {
+    feedDropped = true;
+    if (es.readyState === 2) feedRetry = setTimeout(() => { if (feed === es) { closeFeed(); syncFeed(); } }, 3000);
+  };
+  es.onmessage = (m) => {
+    let msg;
+    try { msg = JSON.parse(m.data); } catch { return; }
+    if (msg && msg.type === 'log') {
+      const view = msg.name === 'appium' ? logs.right : (msg.name === leftName() ? logs.left : null);
+      if (!view) return;
+      if (msg.reset) view.clear();
+      if (typeof msg.text === 'string') view.push(msg.text);
+    } else if (msg && msg.type === 'action') action(msg.event, opened);
+  };
+}
+function action(ev, opened) {
+  if (!ev || ev.id === undefined) return;
+  const old = events.get(ev.id);
+  if (old && old.count === ev.count && old.at === ev.at) return;
+  events.set(ev.id, ev);
+  while (events.size > MAX_EVENTS) events.delete(events.keys().next().value);
+  pendingEvents.add(ev.id);
+  if (!feedTimer) feedTimer = setTimeout(flushFeed, 60);
+  if (!old && shownHere(ev) && Date.now() - opened > 3000 && (ev.kind === 'appError' || ev.kind === 'note')) say(ev.kind === 'note' ? words(ev) : `${t('errApp')}. ${str((ev.text || {}).message)}`);
+}
+function setLogs(open) {
+  $('logs').hidden = !open;
+  $('showlog').hidden = open;
+  store.set('realtap-log', open ? '1' : '0');
+  if (!open) { logs.left.clear(); logs.right.clear(); }
+  syncFeed();
+}
+$('showlog').onclick = () => { setLogs(true); $('logpick').focus(); };
+$('hidelog').onclick = () => { setLogs(false); $('showlog').focus(); };
+$('logpick').onchange = () => { if (platform === 'ios') iosLog = $('logpick').value; $('logmode').hidden = leftName() === 'link' || leftName() === 'wda'; logs.left.clear(); syncFeed(); };
+document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = async () => {
+  const p = platform;
+  if (status) { status.phones[p].logMode = b.dataset.mode; renderLogMode(); }
+  const r = await api(`/api/log-mode?p=${p}&mode=${b.dataset.mode}`);
+  if (r.error) toast(errorText(r.error));
+  poll();
+}; });
+async function clearLog(view, name) {
+  view.clear();
+  const r = await api('/api/clear-log?name=' + name);
+  if (r.error) toast(errorText(r.error));
+}
+$('clear-left').onclick = () => clearLog(logs.left, leftName());
+$('clear-right').onclick = () => clearLog(logs.right, 'appium');
+
+/* ---------- quit, server gone ---------- */
+function cover() {
+  $('cover-h').textContent = t(quitted ? 'closedTitle' : 'goneTitle');
+  $('cover-p').textContent = t(quitted ? 'closedText' : 'goneText');
+  const fresh = $('cover').hidden;
+  $('cover').hidden = false;
+  document.querySelectorAll('aside,main,.toast').forEach((n) => { n.inert = true; });
+  if (fresh) $('cover-h').focus();
+}
+function uncover() { $('cover').hidden = true; document.querySelectorAll('aside,main,.toast').forEach((n) => { n.inert = false; }); }
+function closeStreams() { stopStream(); closeFeed(); }
+function openStreams() { syncFeed(); render(); }
+$('quit').onclick = () => { $('quitdlg').showModal(); $('quit-no').focus(); };
+$('quit-no').onclick = () => $('quitdlg').close();
+$('quit-yes').onclick = async () => {
+  $('quitdlg').close();
+  const r = await api('/api/quit');
+  if (r.error) return toast(errorText(r.error));
+  quitted = true;
+  closeStreams();
+  $('toast').hidden = true;
+  cover();
+};
+
+/* ---------- status ---------- */
+function render() {
+  renderSide();
+  renderBar();
+  renderStage();
+  renderLogMode();
+  feedHead();
+}
+let polling = false;
+async function poll() {
+  if (polling || quitted) return;
+  polling = true;
+  const seq = controlSeq;
+  let s = null;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 6000);
+  try { s = await (await fetch('/api/status?page=' + PAGE, { signal: ctl.signal })).json(); } catch {}
+  clearTimeout(timer);
+  polling = false;
+  if (quitted) return;
+  if (seq !== controlSeq) return poll();
+  if (!s || !s.phones) {
+    if (++failures >= 2 && !gone) { gone = true; $('quitdlg').close(); closeStreams(); cover(); }
+    return;
   }
-
-  $('btn-start').onclick = () => post('/api/start?for=' + platform);
-  $('btn-stop').onclick = () => post('/api/stop');
-  $('btn-restart').onclick = () => { inspectorLoaded = false; post('/api/appium/restart?for=' + platform); };
-  $('btn-reload').onclick = () => { if (lastStatus && lastStatus.appium.ready) $('inspector').src = lastStatus.inspectorUrl; };
-  $('btn-newtab').onclick = () => window.open('/?p=' + (platform === 'ios' ? 'android' : 'ios'), '_blank');
-  $('btn-caps').onclick = () => $('caps-dialog').showModal();
-  $('st-wda').onclick = () => $('wda-dialog').showModal();
-  $('btn-wda-close').onclick = () => $('wda-dialog').close();
-  $('btn-wda-open').onclick = () => post('/api/wda/open');
-  $('btn-wda-renew').onclick = async () => {
-    let r = {};
-    try { r = await (await fetch('/api/wda/renew', { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).json(); } catch {}
-    if (r.result === 'no-iphone') alertLine(t('wdaNoIphone'));
-    if (r.result === 'busy') alertLine(t('wdaBusy'));
-    setTimeout(refresh, 500);
-  };
-  function alertLine(text) { $('log-wda').insertAdjacentHTML('beforeend', `<span class="c-yellow">${esc(text)}</span>\n`); }
-  $('btn-caps-close').onclick = () => $('caps-dialog').close();
-  $('btn-help').onclick = () => window.open('/guide', '_blank');
-  $('btn-copy').onclick = async () => {
-    try { await navigator.clipboard.writeText($('caps-json').textContent); } catch {}
-    $('btn-copy').textContent = t('copied'); setTimeout(() => { $('btn-copy').textContent = t('copy'); }, 1500);
-  };
-  $('btn-quit').onclick = async () => {
-    if (!confirm(t('quitConfirm'))) return;
-    try { await fetch('/api/quit', { method: 'POST', headers: { 'X-Phone-Lab': '1' } }); } catch {}
-    $('stopped').style.display = 'flex';
-  };
-  $('btn-clear-top').onclick = () => { $('log-' + topLog).innerHTML = ''; };
-  async function api(url) {
-    try { return await (await fetch(url, { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).json(); } catch { return {}; }
+  failures = 0;
+  status = s;
+  if (gone) { gone = false; uncover(); openStreams(); }
+  // On the first answer show the phone that is there.
+  if (!platformChosen) {
+    platformChosen = true;
+    const other = platform === 'ios' ? 'android' : 'ios';
+    if (phone().state === 'none' && phone(other).state !== 'none') show(other);
   }
-  function flash(id, key, back) { $(id).textContent = t(key); setTimeout(() => { $(id).textContent = t(back); }, 2500); }
-  $('btn-save').onclick = async () => { await api('/api/save-logs?p=' + platform); flash('btn-save', 'saved', 'saveLogs'); };
-  $('btn-shot').onclick = async () => {
-    const r = await api('/api/screenshot?p=' + platform);
-    flash('btn-shot', r.file ? 'shotSaved' : 'noSession', 'shot');
-  };
-  $('btn-folder').onclick = () => api('/api/open-folder?p=' + platform);
-  document.querySelectorAll('[data-clear]').forEach((b) => b.onclick = () => { $('log-' + b.dataset.clear).innerHTML = ''; });
+  render();
+  // A hidden tab that lost control has nothing left to hold.
+  if (document.hidden) { stopStream(); syncFeed(); }
+}
+setInterval(poll, 1500);
+// Hidden tabs let go of their streams: a browser allows only six connections to one server.
+document.addEventListener('visibilitychange', () => {
+  if (quitted || gone || leaving) return;
+  if (!document.hidden) { openStreams(); poll(); return; }
+  stopStream();
+  syncFeed();
+});
+// A page kept in the back/forward cache must not hold connections: the next one would wait for them.
+window.addEventListener('pageshow', (e) => { leaving = false; if (e.persisted && !quitted && !gone) { openStreams(); poll(); } });
+window.addEventListener('pagehide', () => {
+  // visibilitychange comes after this and must not open anything again.
+  leaving = true;
+  closeStreams();
+  for (const p of PLATFORMS) if (status && phone(p).control === 'me') fetch(`/api/control?p=${p}&on=0&page=${PAGE}`, { method: 'POST', headers: { 'X-Phone-Lab': '1' }, keepalive: true }).catch(() => {});
+});
 
-  applyLang();
-  applyPlatform();
-  follow('tunnel');
-  follow('android');
-  follow('iphone');
-  follow('appium');
-  follow('wda');
-  refresh();
-  setInterval(refresh, 3000);
+applyTheme();
+const logsOpen = store.get('realtap-log') === '1';
+$('logs').hidden = !logsOpen;
+$('showlog').hidden = logsOpen;
+applyLang();
+if (!document.hidden) openStreams();
+poll();
 </script>
 </body>
 </html>
