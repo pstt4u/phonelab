@@ -96,7 +96,7 @@ test('an aborted client request keeps the phone blocked for a while', async () =
   assert.ok((await settleWith(f, s.ensure('ios'))).v);
 });
 
-test('creating + ensure joins; creating + removeOwn cancels, and a late session is deleted', async () => {
+test('creating + ensure joins; creating + removeOwn cancels, and a late session is deleted', { timeout: 5000 }, async () => {
   const f = fakeAppium();
   const s = make(f, { removeWait: 10 });
   const one = s.ensure('ios').then(() => 'made', (e) => e.message);
@@ -307,4 +307,266 @@ test('ours that does not answer is replaced before it is handed out; the one of 
   f.calls.length = 0;
   assert.deepStrictEqual(await settleWith(f, s.ensure('android')), { v: theirs });
   assert.ok(f.sessions.has(theirs) && !f.calls.some((c) => c.includes('window/rect') || c.startsWith('DELETE')));
+});
+
+test('a creation that nobody waits for is not sent; one waiter is enough, and the page always waits', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  let waits = true;
+  const alone = s.ensure('ios', { wanted: () => waits });
+  waits = false;
+  assert.strictEqual((await settleWith(f, alone)).e, 'cancelled');
+  assert.deepStrictEqual([posts(f), s.ownState('ios')], [0, 'none']);
+  for (const other of [undefined, { wanted: () => true }]) {
+    const gone = s.ensure('ios', { wanted: () => false });
+    const second = s.ensure('ios', other);
+    assert.ok((await settleWith(f, second)).v);
+    assert.ok(await gone);
+    s.removeOwn('ios');
+    await f.settle();
+  }
+});
+
+test('the wish of a caller is passed on while the previous session is closed', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  await settleWith(f, s.ensure('ios'));
+  s.removeOwn('ios');
+  const next = s.ensure('ios', { wanted: () => false });
+  assert.strictEqual((await settleWith(f, next)).e, 'cancelled');
+  assert.strictEqual(posts(f), 1);
+});
+
+test('a doubted session of a client is not chosen until it is trusted; it is kept, counts as in use, and Disconnect ends it', async () => {
+  const f = fakeAppium();
+  const theirs = f.add('ios', 'client');
+  const s = make(f);
+  await settleWith(f, s.sync());
+  s.doubt(theirs);
+  s.doubt('nobody');
+  assert.strictEqual(s.current('ios'), null);
+  assert.ok(s.inUse('ios'));
+  await settleWith(f, s.sync());
+  assert.strictEqual(s.current('ios'), null, 'the list does not restore the trust');
+  const { v } = await settleWith(f, s.ensure('ios'));
+  assert.deepStrictEqual([s.current('ios'), v === theirs, f.sessions.has(theirs)], [{ id: v, owner: 'realtap' }, false, true]);
+  s.trust(theirs);
+  assert.strictEqual(s.current('ios').id, theirs);
+  s.doubt(theirs);
+  await settleWith(f, s.removeAll('ios'));
+  assert.strictEqual(f.sessions.size, 0);
+});
+
+test('doubt does not touch ours', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  const { v } = await settleWith(f, s.ensure('ios'));
+  s.doubt(v);
+  assert.strictEqual(s.current('ios').id, v);
+});
+
+test('reset ends what clients had asked for', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  s.clientStarting();
+  s.reset();
+  assert.ok((await settleWith(f, s.ensure('ios'))).v);
+});
+
+function mulberry32(a) {
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const turns = async (n = 10) => { for (let i = 0; i < n; i += 1) await new Promise(setImmediate); };
+const answerNext = async (f, method) => {
+  await turns();
+  const at = f.queue.findIndex((q) => q.method === method);
+  assert.ok(at >= 0, `no ${method} is on its way: ${f.calls}`);
+  f.queue.splice(at, 1)[0].run();
+  await turns();
+};
+
+// Where a creation can be when the last one who waits for it goes away, and what is still sent after that.
+const WHERE = [
+  { at: 'before the list', steps: [], after: [] },
+  { at: 'during the list', steps: ['list'], after: [] },
+  { at: 'during the list, with a session of ours', during: 'list', dead: true, steps: ['list'], after: [] },
+  { at: 'during the probe of ours, which answers', ours: true, steps: ['list', 'probe'], after: [] },
+  { at: 'during the probe of ours', dead: true, steps: ['list', 'probe'], after: [] },
+  { at: 'during the wait for a delete', going: true, steps: ['list', 'wait'], after: [] },
+  // Sent: it is made whether somebody waits or not, and kept.
+  { at: 'during POST', steps: ['list', 'post'], after: [], kept: true },
+];
+
+test('R2: given up at every await of ensure, one after the other: nothing more is sent', async () => {
+  for (const row of WHERE) {
+    const f = fakeAppium();
+    const s = make(f);
+    if (row.dead || row.ours) {
+      const { v } = await settleWith(f, s.ensure('ios'));
+      if (row.dead) f.dead = [v];
+    }
+    if (row.going) {
+      const old = f.add('ios', 'client');
+      await settleWith(f, s.sync());
+      s.removeAll('ios'); // the delete hangs
+      await turns();
+      f.queue = f.queue.filter((q) => q.method === 'DELETE' && q.url.endsWith(old));
+    }
+    const hanging = [...f.queue];
+    f.queue.length = 0;
+    let waits = true;
+    const made = s.ensure('ios', { wanted: () => waits }).then(() => 'made', (e) => e.message);
+    for (const step of row.steps) {
+      if (step === 'list') {
+        await turns();
+        if (row.at === 'during the list' || row.during === 'list') break;
+        await answerNext(f, 'GET');
+      }
+    }
+    if (row.at.startsWith('during the probe')) assert.ok(f.calls.at(-1).includes('window/rect'), row.at);
+    if (row.at === 'during the wait for a delete') assert.deepStrictEqual([f.queue.length, f.calls.at(-1)], [0, 'GET /appium/sessions'], row.at);
+    if (row.at === 'during POST') assert.strictEqual(f.calls.at(-1), 'POST /session', row.at);
+    const sent = f.calls.length;
+    waits = false;
+    f.queue.push(...hanging);
+    await f.settle();
+    assert.strictEqual(await made, row.kept ? 'made' : 'cancelled', row.at);
+    assert.deepStrictEqual(f.calls.slice(sent), row.after, row.at);
+    assert.strictEqual(s.ownState('ios'), row.kept ? 'live' : 'none', row.at);
+  }
+});
+
+test('R2: a creation that was given up is not joined: who comes then gets one of his own', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  let waits = true;
+  const first = s.ensure('ios', { wanted: () => waits }).then(() => 'made', (e) => e.message);
+  await turns();
+  waits = false;
+  await answerNext(f, 'GET');
+  const second = settleWith(f, s.ensure('ios'));
+  assert.ok((await second).v);
+  assert.strictEqual(await first, 'cancelled');
+});
+
+test('R2: who comes in the moment in which a creation is given up does not join it', async () => {
+  const f = fakeAppium();
+  const s = make(f);
+  let second = null;
+  const first = s.ensure('ios', { wanted: () => {
+    // Runs after the question, before the creation has ended.
+    queueMicrotask(() => { second = second || s.ensure('ios').then(() => 'made', (e) => e.message); });
+    return false;
+  } }).then(() => 'made', (e) => e.message);
+  await turns();
+  await f.settle();
+  assert.deepStrictEqual([await first, await second], ['cancelled', 'made']);
+});
+
+test('R2: random order: with nobody waiting nothing is sent; with one who waits the creation finishes', async () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 500; seed += 1) {
+    const rnd = mulberry32(seed);
+    const n = (k) => Math.floor(rnd() * k);
+    const f = fakeAppium();
+    f.dead = [];
+    const s = make(f);
+    const waiters = [];
+    const living = () => waiters.filter((w) => !w.done && w.waits).length;
+    const trail = [];
+    let removed = false; // removeOwn was called: from then on a DELETE may be its clean-up
+    for (let step = 0; step < 60; step += 1) {
+      const what = ['ensure', 'leave', 'answer', 'answer', 'answer', 'die', 'remove'][n(7)];
+      trail.push(what);
+      const sent = f.calls.length;
+      const nobody = living() === 0;
+      if (what === 'ensure' && waiters.filter((w) => !w.done).length < 3) {
+        const w = { waits: true, done: false, error: null };
+        waiters.push(w);
+        if (waiters.some((o) => o !== w && !o.done)) seen.add('joined');
+        s.ensure('ios', { wanted: () => w.waits }).then(() => { w.done = true; }, (e) => { w.done = true; w.error = e.message; });
+      } else if (what === 'leave') {
+        const open = waiters.filter((w) => !w.done && w.waits);
+        if (open.length) { open[n(open.length)].waits = false; seen.add(living() ? 'one left' : 'last left'); }
+      } else if (what === 'die') {
+        const ours = [...f.sessions.keys()];
+        if (ours.length) { f.dead.push(ours[n(ours.length)]); seen.add('died'); }
+      } else if (what === 'remove' && !n(4) && living() === 0) {
+        s.removeOwn('ios');
+        removed = true;
+        seen.add('removed');
+      }
+      await turns(3);
+      if (what === 'answer' && f.queue.length) f.queue.splice(n(f.queue.length), 1)[0].run();
+      await turns(3);
+      if (nobody && living() === 0) {
+        const more = f.calls.slice(sent).filter((c) => !(removed && c.startsWith('DELETE')));
+        assert.deepStrictEqual(more, [], `seed ${seed}: ${trail.join(' ')}`);
+        seen.add('nobody waits');
+      }
+    }
+    await f.settle();
+    await turns();
+    for (const w of waiters) {
+      if (!w.waits) continue;
+      assert.deepStrictEqual([w.done, w.error], [true, null], `seed ${seed}: ${trail.join(' ')}`);
+      seen.add('one who waited was served');
+    }
+    if (waiters.some((w) => w.error === 'cancelled')) seen.add('cancelled');
+  }
+  for (const e of ['removed', 'joined', 'one left', 'last left', 'died', 'nobody waits', 'one who waited was served', 'cancelled']) {
+    assert.ok(seen.has(e), `never happened: ${e}`);
+  }
+});
+
+test('R2: Appium gone is said first, also when the creation was given up or its answer is no session', async () => {
+  for (const at of ['list', 'probe', 'wait for a delete', 'post']) {
+    const f = fakeAppium();
+    const s = make(f);
+    if (at === 'probe') await settleWith(f, s.ensure('ios'));
+    let hanging = [];
+    if (at === 'wait for a delete') {
+      f.add('ios', 'client');
+      await settleWith(f, s.sync());
+      s.removeAll('ios');
+      await turns();
+      hanging = f.queue.filter((q) => q.method === 'DELETE');
+      f.queue.length = 0;
+    }
+    const made = s.ensure('ios').then(() => 'made', (e) => e.message);
+    await turns();
+    if (at !== 'list') await answerNext(f, 'GET'); // the list
+    if (at === 'probe') assert.ok(f.calls.at(-1).includes('window/rect'), at);
+    if (at === 'wait for a delete') assert.deepStrictEqual([f.queue.length, f.calls.at(-1)], [0, 'GET /appium/sessions'], at);
+    if (at === 'post') f.createFails = true;
+    s.reset();
+    f.queue.push(...hanging);
+    await f.settle();
+    assert.strictEqual(await made, 'Appium stopped', at);
+  }
+});
+
+test('R2: Disconnect ends the sessions of the phone that was picked when it was pressed', async () => {
+  const f = fakeAppium();
+  let device = 'UDID';
+  const s = make(f, { deviceId: () => device });
+  const add = (udid) => {
+    const id = f.add('ios', 'client');
+    f.sessions.get(id).capabilities['appium:udid'] = udid;
+    f.sessions.get(id).created = 0;
+    return id;
+  };
+  const mineOld = add('UDID');
+  const other = add('NEXT');
+  const removed = s.removeAll('ios'); // pressed; the list is not read yet
+  device = 'NEXT';
+  await f.settle();
+  await removed;
+  assert.deepStrictEqual([f.sessions.has(mineOld), f.sessions.has(other)], [false, true]);
 });

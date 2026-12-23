@@ -244,7 +244,8 @@ test('Save: cut around an event, one at a time, the summary warns about personal
   const line = (min, text) => `12-22 10:${String(min).padStart(2, '0')}:00.000 I/x( 1): ${text}`;
   fs.writeFileSync(source, [line(1, 'early'), '  its tail', line(9, 'before'), line(10, 'at'), '  trace', line(11, 'after'), line(14, 'late'), ''].join('\n'));
   const at = new Date(new Date().getFullYear(), 11, 22, 10, 10, 0).getTime();
-  const feed = { get: (id) => (id === 7 ? { at } : null), errors: () => ({ since: null, list: [{ p: 'ios', at, kind: 'appError', count: 3, text: { message: 'boom' } }] }) };
+  const boom = { id: 7, p: 'ios', at, kind: 'appError', count: 3, text: { message: 'boom' } };
+  const feed = { get: (id) => (id === 7 ? boom : null), isOfNow: () => true, errors: () => ({ since: null, list: [boom] }) };
   let running = 0;
   const saver = createSaver({
     downloads: createDownloads({ root: path.join(dir, 'Downloads') }), feed, info: () => [['realtap', '1']],
@@ -257,6 +258,46 @@ test('Save: cut around an event, one at a time, the summary warns about personal
   assert.strictEqual(fs.readFileSync(path.join(full, 'phone-full.log'), 'utf8'), fs.readFileSync(source, 'utf8'));
   assert.deepStrictEqual(fs.readdirSync(full).sort(), ['phone-full.log', 'summary.md']);
   const summary = fs.readFileSync(path.join(cut, 'summary.md'), 'utf8');
-  for (const part of ['appError (3 times): boom', 'phone-full.log', 'personal data', 'realtap: 1']) assert.ok(summary.includes(part), part);
+  for (const part of ['appError (3 times): boom', 'phone-full.log', 'personal data', 'the app under test may', 'also for passwords', 'realtap: 1']) assert.ok(summary.includes(part), part);
   await assert.rejects(saver.save('ios', 99), /not known/);
+});
+
+test('the copy buttons of the guide keep the width of their longest text, in both languages', () => {
+  const guide = fs.readFileSync(path.join(__dirname, '..', 'public', 'guide.html'), 'utf8');
+  assert.match(guide, /\.copy\[data-all\]::after\{content:attr\(data-all\);[^}]*height:0;[^}]*visibility:hidden;white-space:pre/);
+  assert.match(guide, /querySelectorAll\('\.copy'\)\.forEach\(\(b\) => \{[^\n]*b\.dataset\.all = \[\.\.\.COPY\.en, \.\.\.COPY\.ru\]\.join\('\\n'\)/);
+});
+
+test('the page: no save button on an error of another phone, and it says why a save was refused', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const source = page.match(/function offerSave\(button, ev\) \{[\s\S]*?\n\}/)[0];
+  const offered = new Function('status', `${source}; return (ev) => { const b = { style: {} }; offerSave(b, ev); return b.style.visibility !== 'hidden'; };`);
+  const rows = [
+    // phone of the event, phone of now, offered
+    ['1111', '1111', true],
+    ['1111', '2222', false],
+    ['1111', null, true],
+    [null, '2222', true],
+  ];
+  for (const [phone, tag, expected] of rows) assert.strictEqual(offered({ phones: { ios: { tag } } })({ p: 'ios', phone }), expected, `${phone} ${tag}`);
+  assert.strictEqual(offered(null)({ p: 'ios', phone: '1111' }), true);
+  // Also after the phone has changed, for the rows that are there.
+  assert.match(page, /function render\(\) \{[^}]*offerSaves\(\);\n\}/);
+  assert.match(page, /offerSave\(save, ev\);/);
+  assert.match(page, /'other-phone': 'otherPhone'/);
+  const texts = [...page.matchAll(/^ {2}otherPhone:'([^']+)',$/gm)].map((m) => m[1]);
+  assert.strictEqual(texts.length, 2);
+  assert.ok(/another phone/.test(texts[0]) && /другом телефоне/.test(texts[1]), String(texts));
+});
+
+// What a run of the server cannot show: a replaced reader is never read, and a set of pids changes while a
+// log is being read only by chance. So the lines that wire it are looked at.
+test('server.js: the reader says whose an error is, and a filter gets its own copy of the pids', () => {
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /onLine: \(line, key\) => appError\(p, line, lastApp\[p\], key\),/);
+  assert.match(server, /emit: \(p, text, id\) => feed\.add\(p, 'appError', [^\n]*, \{ id \}\)/);
+  assert.match(server, /head: HEADS\[p\],/);
+  assert.match(server, /^  arrival,$/m); // for a caller without HTTP
+  assert.doesNotMatch(server, /appLines\(p, used\[p\]/);
+  assert.match(server, /hideWhole: \(value\) => typed\.hide\(value, \{ starts: false \}\),/);
 });

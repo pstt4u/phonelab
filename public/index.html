@@ -16,7 +16,7 @@
 </script>
 <style>
 @font-face{font-family:Onest;src:url(/fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(15px,calc(8.6px + .52vw),23px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
+:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(14px,calc(8px + .48vw),21px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
 --err:#b3163a;--errbg:#fdecef;--now:#fff1df;--stage1:#f6f7f9;--stage2:#d9dde2;--term:#f6f7f9;--shadow:0 1px 3px rgba(29,31,34,.16);--seg:#d9dce1;--segon:#fff;--bezel:#1d1f22;--focus:#0a5fd6;
 --c-red:#b3163a;--c-green:#1a6b35;--c-yellow:#7d5200;--c-blue:#0b57c0;--c-cyan:#006674;--c-magenta:#8e2a86;--c-gray:#545a63;--c-white:#1d1f22}
 [data-theme=dark]{color-scheme:dark;--bg:#34373c;--side:#2d3034;--card:#474b52;--soft:#454950;--line:#4d5158;--text:#f1f2f4;--dim:#c2c7ce;--mark:#ffb35c;--accent:#ffa23a;--onaccent:#17181b;--err:#ffb0ba;--errbg:#523b42;--now:#4b443c;--stage1:#45494f;--stage2:#383b40;--term:#2d3034;--shadow:none;--seg:#26282c;--segon:#5a5f67;--bezel:#6a7079;--focus:#8ec2ff;
@@ -33,6 +33,9 @@ button:hover:not(:disabled),.btn:hover{filter:brightness(.96)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 small{font-size:.88rem;color:var(--dim)}
 h1,h2,h3,p{margin:0}
+/* A button is as wide as the longest text it can ever show, in both languages and in bold: only the text changes. See label(). */
+[data-all]::after{content:attr(data-all);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre;font-weight:600;pointer-events:none}
+.btn[data-all]{display:inline-grid;align-content:center;justify-items:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sm{min-height:2.4rem;padding:0 .9rem;font-size:.92rem}
 
@@ -46,19 +49,25 @@ aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflo
 .dev{border-radius:.85rem;padding:.2rem 0}
 .dev.on{background:var(--card);box-shadow:var(--shadow)}
 .pick{display:flex;align-items:center;gap:.6rem;width:100%;background:none;text-align:left;white-space:normal;padding:.55rem .85rem;border-radius:.85rem;min-height:3rem}
-.pick>span{flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block}
+.pick>span{flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dev>.act{margin:.15rem 0 .55rem 2.3rem}
 [data-theme=dark] .dev .act{background:var(--segon)}
 .chev{width:.85rem;height:.85rem;flex:none;fill:none;stroke:var(--mark);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
 .dev.on .chev{visibility:visible;stroke:var(--accent)}
-.foot{margin-top:auto!important;display:flex;flex-direction:column}
-.foot .plain{background:none;text-align:left;justify-content:flex-start;padding:0 .85rem;min-height:2.7rem}
-.foot .row{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+.foot{margin-top:auto!important;position:relative;display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:.45rem}
+.foot>button,.foot>a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.6rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:.84rem}
+.ico{width:1.3rem;height:1.3rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.foot>[aria-expanded=true]{color:var(--mark);box-shadow:0 0 0 2px var(--accent)}
+.pop{position:absolute;z-index:3;left:0;right:0;bottom:calc(100% + .6rem);display:flex;flex-direction:column;gap:.55rem;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3);transform-origin:20% 100%;animation:pop .15s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(.5rem) scale(.97)}}
+.pop .set{display:flex;align-items:center;justify-content:space-between;gap:.35rem}.pop .set>span{display:flex;align-items:center;gap:.4rem;font-size:.88rem}.pop .ico{width:1.1rem;height:1.1rem}
 .seg{display:flex;background:var(--seg);border-radius:.8rem;padding:.2rem;flex:none}
 .seg button{background:none;flex:1;min-height:2.6rem;border-radius:.62rem;padding:0 1.15rem}
-.seg button[aria-pressed=true]{background:var(--segon);font-weight:600;box-shadow:var(--shadow)}
-.foot .seg{margin-top:.5rem}.foot .seg button{font-size:.88rem;padding:0 .3rem;min-height:2.3rem}
-.foot .seg.lang{margin:0}.foot .seg.lang button{padding:0 .55rem;min-height:2rem}
+.seg button[aria-pressed=true]{font-weight:600}
+/* The mark of the chosen option slides to it. Its place is set by slideMarks(). */
+.seg{position:relative;isolation:isolate}.seg::before{content:"";position:absolute;z-index:-1;top:.2rem;bottom:.2rem;left:var(--at,0);width:var(--wide,0);border-radius:.62rem;background:var(--segon);box-shadow:var(--shadow)}
+.seg.slides::before{transition:left .2s ease,width .2s ease}
+.pop .seg{width:6.8rem}.pop .seg button{display:flex;align-items:center;justify-content:center;font-size:.86rem;padding:0;min-height:2.1rem}
 
 main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.9rem 1.4rem;border-bottom:1px solid var(--line)}.bar i{flex:1}
@@ -68,7 +77,7 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 [data-theme=dark] .strip button:not(.main),[data-theme=dark] .strip .btn{background:var(--segon)}
 .strip.warn{background:var(--errbg)}.strip.warn>span{color:var(--err)}
 .work{flex:1;min-height:0;display:flex}
-.stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:1.5rem;overflow:hidden;container-type:inline-size}
+.stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:1.5rem 1.5rem 3.4rem;overflow:hidden;container-type:inline-size}
 .frame{position:relative;border:var(--bz,8px) solid var(--bezel);background:#000;border-radius:var(--rad,40px);flex:none}
 .frame.mine{outline:4px solid var(--accent);outline-offset:4px}
 .screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--rad,40px) - var(--bz,8px))}
@@ -78,14 +87,19 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .dot{position:absolute;width:2.4rem;height:2.4rem;margin:-1.2rem 0 0 -1.2rem;border-radius:50%;border:3px solid var(--accent);background:rgba(255,154,38,.3);pointer-events:none;animation:dot .5s ease-out forwards}
 @keyframes dot{from{transform:scale(.4);opacity:1}to{transform:scale(1.3);opacity:0}}
 .busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(24rem,calc(100% - 2rem));max-height:calc(100% - 1rem);overflow:auto;background:var(--card);border-radius:1rem;padding:1.2rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.35)}
-.why{max-width:30rem;min-width:0;max-height:100%;overflow:auto;padding:4px}
+/* One size for every state, so that nothing moves when the text changes: the title grows upwards, the buttons stay. */
+.why{flex:0 1 30rem;min-width:0;min-height:17rem;max-height:100%;overflow:auto;padding:4px}
+.why h2,.why p{display:grid}.why h2{min-height:2.4em;align-items:end}.why p{min-height:2.8em}
+/* Both languages lie on each other, one of them seen: the taller one makes the room. */
+.why [data-en]>span,.why [data-en]::before,.why [data-en]::after{grid-area:1/1}.why [data-en]::before,.why [data-en]::after{visibility:hidden;pointer-events:none}
+.why [data-en]::before{content:attr(data-en)}.why [data-en]::after{content:attr(data-ru)}
 .why h2,.busy h2{font-size:1.75rem;line-height:1.2;margin:0 0 .7rem}.busy h2{font-size:1.25rem}
 .why p,.busy p{font-size:1.1rem;margin:0 0 1.5rem;color:var(--dim)}.busy p{font-size:1rem;margin-bottom:1rem;color:var(--text)}
 .why .btns,.busy .btns{display:flex;flex-wrap:wrap;gap:.6rem}
 [data-theme=dark] .busy button:not(.main),[data-theme=dark] .busy .btn{background:var(--segon)}
 .ghost{height:min(100%,34rem);aspect-ratio:318/655;border:.5rem solid var(--dim);opacity:.35;border-radius:2.6rem;margin-right:3.5rem;flex:none}
 @container (max-width:44rem){.ghost{display:none}}
-.insp{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.insp{position:absolute;inset:0;width:100%;height:calc(100% - 2.4rem);border:0;background:#fff}
 
 .feed{width:26rem;flex:none;border-left:1px solid var(--line);padding:1.4rem 0 1rem;display:flex;flex-direction:column;gap:1rem;min-height:0}
 .feed h2{font-size:1.2rem;padding:0 1.4rem}
@@ -102,13 +116,18 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
 .err code{display:block;margin:.65rem 0 .9rem;white-space:pre-wrap;max-height:9.5em;overflow:auto}
 .li code{display:block;color:var(--dim);white-space:pre-wrap;max-height:4.5em;overflow:hidden}
-.feed>button{align-self:flex-start;flex:none;margin:0 1.4rem;white-space:normal}
 
-.logs{height:36vh;flex:none;border-top:1px solid var(--line);display:flex;min-height:12rem}
+/* The logs slide out from under the page. The tab on the edge belongs to both of them and is always there. */
+.drawer{--logs:max(36vh,12rem);flex:none;position:relative;height:0;border-top:1px solid var(--line)}.drawer.open{height:var(--logs)}
+.drawer.moves,.drawer.moves .tab svg{transition:height .25s ease,transform .25s ease}
+.clip{height:100%;overflow:hidden}.logs{height:var(--logs);display:flex}
+.tab{position:absolute;z-index:1;left:50%;bottom:100%;transform:translateX(-50%);display:grid;align-content:center;justify-items:center;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:.8rem .8rem 0 0;padding:0 1.2rem;min-height:2.3rem;font-size:.92rem;font-weight:600}
+.tab>span{display:flex;align-items:center;gap:.5rem}.tab[data-all]::after{padding-left:1.35rem}
+.tab .chev{visibility:visible;stroke:var(--accent);transform:rotate(-90deg)}.drawer.open .tab .chev{transform:rotate(90deg)}
 .log{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size}.log+.log{border-left:1px solid var(--line)}
 .log header{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.55rem 1rem;font-weight:600}.log header i{flex:1}.log header button{min-height:2.4rem;padding:0 .9rem;font-size:.92rem;font-weight:400}
-.log header select{min-height:2.4rem;padding:0 .6rem;font-weight:600;font-size:.95rem;max-width:100%}
-.log header .seg button{min-height:2rem;padding:0 .8rem}.log header .seg button[aria-pressed=true]{font-weight:600}
+.log header select{width:9.4rem;min-height:2.4rem;padding:0 .6rem;font-weight:600;font-size:.95rem;max-width:100%}
+.log header .seg button{min-height:2rem;padding:0 .6rem}.log header .seg button[aria-pressed=true]{font-weight:600}
 .log pre{flex:1;min-height:0;margin:0;background:var(--term);padding:.8rem 1rem;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}
 @container (max-width:30rem){.log header{padding:.45rem .7rem;gap:.4rem}.log header button{padding:0 .6rem}.log header .seg{order:5}}
 .c-red{color:var(--c-red)}.c-green{color:var(--c-green)}.c-yellow{color:var(--c-yellow)}.c-blue{color:var(--c-blue)}.c-cyan{color:var(--c-cyan)}.c-magenta{color:var(--c-magenta)}.c-gray{color:var(--c-gray)}.c-white{color:var(--c-white)}.c-bold{font-weight:700}
@@ -127,9 +146,10 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 
 @media (max-width:1150px){
   aside{width:13rem;padding:1rem .6rem}
-  .feed{width:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}.feed>button{margin:0 1rem}
+  .foot{gap:.3rem}.foot>button,.foot>a{padding:0 .1rem;font-size:.76rem}.pop{padding:.55rem}.pop .seg{width:6rem}.pop .set>span{gap:.3rem;font-size:.84rem}
+  .feed{width:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}
   .bar{padding:.7rem .8rem;gap:.45rem}.bar button{padding:0 .8rem}.bar .seg button{padding:0 .7rem}
-  .strip{padding:.5rem .8rem}.stage{padding:1rem}
+  .strip{padding:.5rem .8rem}.stage{padding:1rem 1rem 3rem}
   .why h2{font-size:1.4rem}.why p{font-size:1rem}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dot{display:none}}
@@ -146,10 +166,15 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   <button class="pick" data-folder="logs"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="logsWord"></b><small id="n-logs"></small></span></button>
   </div>
   <div class="foot">
-    <div class="row"><a class="btn plain" id="help" href="/guide" target="_blank" data-t="help"></a>
-      <div class="seg lang" role="group" data-al="language"><button data-setlang="en" lang="en">EN</button><button data-setlang="ru" lang="ru">RU</button></div></div>
-    <button class="plain" id="quit" data-t="quit"></button>
-    <div class="seg" role="group" data-al="theme"><button data-settheme="auto" data-t="auto"></button><button data-settheme="light" data-t="light"></button><button data-settheme="dark" data-t="dark"></button></div>
+    <div class="pop" id="settings" role="group" data-al="settings" hidden>
+      <div class="set"><span><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M2.6 10h14.8M10 2.6c4 4.4 4 10.4 0 14.8M10 2.6c-4 4.4-4 10.4 0 14.8"/></svg><span data-t="language"></span></span>
+        <div class="seg" role="group" data-al="language"><button data-setlang="en" lang="en">EN</button><button data-setlang="ru" lang="ru">RU</button></div></div>
+      <div class="set"><span><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6a7.4 7.4 0 0 0 0 14.8c1.4 0 1.9-.9 1.6-1.9-.4-1.4.4-2.3 1.7-2.3h1.5a2.6 2.6 0 0 0 2.6-2.8c-.2-4.4-3.4-7.8-7.4-7.8z"/><path d="M6.3 9.8v.1M8.4 6.4v.1M12.2 6.4v.1"/></svg><span data-t="theme"></span></span>
+        <div class="seg" role="group" data-al="theme"><button data-settheme="auto" data-ti="auto" data-al="auto"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button><button data-settheme="light" data-ti="light" data-al="light"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v1.9M10 15.9v1.9M2.2 10h1.9M15.9 10h1.9M4.5 4.5l1.3 1.3M14.2 14.2l1.3 1.3M15.5 4.5l-1.3 1.3M5.8 14.2l-1.3 1.3"/></svg></button><button data-settheme="dark" data-ti="dark" data-al="dark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z"/></svg></button></div></div>
+    </div>
+    <button id="settingsbtn" aria-expanded="false" aria-controls="settings"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.4"/><circle cx="10" cy="10" r="5.3"/><path d="M10 2.4v2.3M10 15.3v2.3M2.4 10h2.3M15.3 10h2.3M4.6 4.6l1.7 1.7M13.7 13.7l1.7 1.7M15.4 4.6l-1.7 1.7M6.3 13.7l-1.7 1.7"/></svg><span data-t="settings"></span></button>
+    <a class="btn" id="help" href="/guide" target="_blank"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M10 14.2v.1"/></svg><span data-t="help"></span></a>
+    <button id="quit"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6v7M5.8 5a7 7 0 1 0 8.4 0"/></svg><span data-t="quit"></span></button>
   </div>
 </aside>
 <main>
@@ -171,10 +196,11 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
     <section class="feed" data-al="feed">
       <h2 id="feed-title"></h2>
       <div class="list" id="list" role="log" aria-live="off" tabindex="0" data-al="feed"></div>
-      <button id="showlog" data-t="showLog"></button>
     </section>
   </div>
-  <div class="logs" id="logs" hidden>
+  <div class="drawer" id="drawer">
+  <button class="tab" id="logtab" aria-controls="logs"><span><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span id="logtab-text"></span></span></button>
+  <div class="clip"><div class="logs" id="logs" hidden>
     <div class="log">
       <header><select id="logpick" data-al="whichLog"></select>
         <div class="seg" id="logmode" role="group" data-al="logFilter"><button data-mode="errors" data-t="errors"></button><button data-mode="app" data-t="wholeApp"></button></div>
@@ -182,9 +208,10 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
       <pre id="log-left" tabindex="0" data-al="phoneLog"></pre>
     </div>
     <div class="log">
-      <header><span data-t="appiumLog"></span><i></i><button id="clear-right" data-t="clear"></button><button id="hidelog" data-t="hide"></button></header>
+      <header><span data-t="appiumLog"></span><i></i><button id="clear-right" data-t="clear"></button></header>
       <pre id="log-right" tabindex="0" data-al="appiumLog"></pre>
     </div>
+  </div></div>
   </div>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -196,12 +223,12 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 'use strict';
 const T = {
 en: {
-  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', help:'Help', quit:'Quit', auto:'Auto', light:'Light', dark:'Dark',
-  theme:'Theme', language:'Language', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
+  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Quit', auto:'Like the Mac', light:'Light', dark:'Dark',
+  theme:'Theme', language:'Lang', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
   takeControl:'Take control', taking:'Taking control…', giveBack:'Give back', home:'Home', back:'Back', inControl:'You are in control. The AI is waiting.',
   otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', disconnect:'Disconnect', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
   feed:'What happened', testing:'AI is testing', notConnected:'Not connected', feedEmpty:'What the AI does on the phone will show up here.',
-  showLog:'Show technical log', hide:'Hide', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
+  showLogs:'Show logs', hideLogs:'Hide logs', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
   iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'iPhone renewal log', appiumLog:'Appium log',
   waitPicture:'Waiting for the picture…', screenOf:'Screen of {n}', screenControl:'Phone screen. Click to tap, drag or scroll to swipe, type on the keyboard.',
   quitTitle:'Quit realtap?', quitText:'The AI will lose the phones until you open realtap again.', cancel:'Cancel',
@@ -210,9 +237,10 @@ en: {
   s_none:'not found', s_connected:'connected', s_ready:'ready', s_connecting:'connecting…', s_released:'disconnected', s_busy:'not answering',
   r_wifi:'no cable', 'r_no-wda':'setup needed', r_locked:'locked', 'r_not-installed':'helper missing', r_untrusted:'not trusted', r_expired:'helper expired', r_other:'did not connect', r_timeout:'no answer', 'r_port-busy':'did not connect', 'r_no-iproxy':'setup needed', 'r_iproxy-broken':'setup needed', r_unauthorized:'waiting for Allow', r_offline:'not ready', 'r_no-adb':'setup needed',
   saved:'Log saved', shotSaved:'Screenshot saved', openFolder:'Open folder', close:'Close',
-  privacy:'The log can contain personal data from the phone. Check it before you share it.',
+  privacy:'The log can contain personal data from the phone, and the app under test may write typed passwords into it. Check it before you share it.',
   noPicture:'The phone gave no picture. Check that it is unlocked and try again.',
   notSaved:'The file could not be saved. Check that realtap may use your Downloads folder and that the disk is not full.',
+  otherPhone:'This error is from another phone. A report about it cannot be made now: the logs and the picture would be of the phone of now.',
   noSession:'A session is needed first. Press Take control or open Elements, then try again.',
   shotFailed:'Could not take a screenshot. Try again.', saveFailed:'Could not save the log. Try again.', folderFailed:'Could not open the folder. Try again.',
   controlFailed:'Could not take control. Check the phone and try again.',
@@ -232,12 +260,12 @@ en: {
   e_on:'You took control', e_off:'You gave control back'
 },
 ru: {
-  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', help:'Помощь', quit:'Выйти', auto:'Авто', light:'Светлая', dark:'Тёмная',
+  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выйти', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
   theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохраняю…',
   takeControl:'Взять управление', taking:'Беру управление…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Управляешь ты. ИИ ждёт.',
   otherControl:'Телефоном управляют из другого окна. ИИ ждёт.', tookControl:'Управление телефоном забрали в другом окне.', disconnect:'Отключить', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
   feed:'Что происходило', testing:'ИИ тестирует', notConnected:'Не подключён', feedEmpty:'Здесь появится всё, что ИИ делает на телефоне.',
-  showLog:'Показать технический лог', hide:'Скрыть', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
+  showLogs:'Показать логи', hideLogs:'Скрыть логи', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
   iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления iPhone', appiumLog:'Лог Appium',
   waitPicture:'Жду картинку…', screenOf:'Экран: {n}', screenControl:'Экран телефона. Клик — нажатие, протянуть или прокрутить — свайп, печатай на клавиатуре.',
   quitTitle:'Выйти из realtap?', quitText:'ИИ не сможет работать с телефонами, пока ты снова не откроешь realtap.', cancel:'Отмена',
@@ -246,9 +274,10 @@ ru: {
   s_none:'не найден', s_connected:'подключён', s_ready:'готов', s_connecting:'подключаюсь…', s_released:'отключён', s_busy:'не отвечает',
   r_wifi:'нет провода', 'r_no-wda':'нужна настройка', r_locked:'заблокирован', 'r_not-installed':'нет помощника', r_untrusted:'нет доверия', r_expired:'помощник истёк', r_other:'не подключился', r_timeout:'нет ответа', 'r_port-busy':'не подключился', 'r_no-iproxy':'нужна настройка', 'r_iproxy-broken':'нужна настройка', r_unauthorized:'ждёт «Разрешить»', r_offline:'не готов', 'r_no-adb':'нужна настройка',
   saved:'Лог сохранён', shotSaved:'Скриншот сохранён', openFolder:'Открыть папку', close:'Закрыть',
-  privacy:'В логе могут быть личные данные с телефона. Проверь, прежде чем делиться.',
+  privacy:'В логе могут быть личные данные с телефона, а тестируемое приложение может записать туда введённые пароли. Проверь, прежде чем делиться.',
   noPicture:'Телефон не отдал картинку. Проверь, что он разблокирован, и попробуй ещё раз.',
   notSaved:'Файл не записался. Проверь, что у realtap есть доступ к папке «Загрузки» и что на диске есть место.',
+  otherPhone:'Эта ошибка была на другом телефоне. Отчёт по ней теперь не собрать: логи и снимок были бы от нынешнего.',
   noSession:'Сначала нужна сессия. Нажми «Взять управление» или открой «Элементы» и повтори.',
   shotFailed:'Не получилось сделать скриншот. Попробуй ещё раз.', saveFailed:'Не получилось сохранить лог. Попробуй ещё раз.', folderFailed:'Не получилось открыть папку. Попробуй ещё раз.',
   controlFailed:'Не получилось взять управление. Проверь телефон и попробуй ещё раз.',
@@ -329,7 +358,7 @@ const phoneName = (p = platform) => phone(p).name || t(p === 'ios' ? 'iphone' : 
 const engine = () => (status && (status.appium || phone().appium)) || { ready: true };
 const mine = () => phone().state === 'ready' && phone().control === 'me';
 // The text for an error code of screenshot, save-logs, open-folder and the like.
-const errorText = (code, other) => t({ 'no-picture': 'noPicture', 'no-session': 'noSession', 'not-saved': 'notSaved', offline: 'noAnswer' }[code] || other || 'failedGeneric');
+const errorText = (code, other) => t({ 'no-picture': 'noPicture', 'no-session': 'noSession', 'not-saved': 'notSaved', 'other-phone': 'otherPhone', offline: 'noAnswer' }[code] || other || 'failedGeneric');
 
 async function api(url, body) {
   try {
@@ -356,19 +385,58 @@ window.addEventListener('storage', (e) => {
   if (e.key === 'realtap-theme') { theme = e.newValue || 'auto'; applyTheme(); }
   if (e.key === 'phonelab-lang' && e.newValue) { lang = e.newValue === 'ru' ? 'ru' : 'en'; applyLang(); }
 });
+// The text of a button. keys: all that it can show, the first one is shown now.
+function label(node, ...keys) {
+  node.textContent = t(keys[0]);
+  return room(node, keys);
+}
+function room(node, keys) {
+  node.dataset.all = keys.flatMap((k) => [T.en[k], T.ru[k]]).join('\n');
+  return node;
+}
 function applyLang() {
   document.documentElement.lang = lang;
-  document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t); });
+  document.querySelectorAll('[data-t]').forEach((n) => { if (n.matches('button,.btn')) label(n, n.dataset.t); else n.textContent = t(n.dataset.t); });
   document.querySelectorAll('[data-al]').forEach((n) => n.setAttribute('aria-label', t(n.dataset.al)));
   document.querySelectorAll('[data-ti]').forEach((n) => { n.title = t(n.dataset.ti); });
   document.querySelectorAll('[data-setlang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setlang === lang)));
   whyKey = busyKey = null;
   buildLogPick();
+  renderLogs();
   $('toast').hidden = true;
   if (gone || quitted) cover();
   render();
   renderFeed();
 }
+// The mark of a switch slides to the chosen option. At once, without sliding, when the switch has just appeared.
+function slideMarks() {
+  const place = (seg) => {
+    const on = seg.querySelector('[aria-pressed=true]'), wide = on ? on.offsetWidth : 0;
+    seg.classList.toggle('slides', !!wide && parseFloat(seg.style.getPropertyValue('--wide')) > 0);
+    seg.style.setProperty('--at', (on ? on.offsetLeft : 0) + 'px');
+    seg.style.setProperty('--wide', wide + 'px');
+  };
+  const pressed = new MutationObserver((list) => new Set(list.map((m) => m.target.closest('.seg'))).forEach(place));
+  const sized = new ResizeObserver((list) => new Set(list.map((e) => e.target.closest('.seg'))).forEach(place));
+  document.querySelectorAll('.seg').forEach((seg) => {
+    pressed.observe(seg, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+    seg.querySelectorAll('button').forEach((b) => sized.observe(b));
+  });
+}
+slideMarks();
+function showSettings(open) {
+  $('settings').hidden = !open;
+  $('settingsbtn').setAttribute('aria-expanded', String(open));
+}
+$('settingsbtn').onclick = () => showSettings($('settings').hidden);
+document.addEventListener('pointerdown', (e) => { if (!$('settings').hidden && !$('settings').contains(e.target) && !$('settingsbtn').contains(e.target)) showSettings(false); });
+// Closes also when a click goes into the Inspector, which is a page of its own.
+window.addEventListener('blur', () => showSettings(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || $('settings').hidden) return;
+  showSettings(false);
+  $('settingsbtn').focus();
+});
 document.querySelectorAll('[data-setlang]').forEach((b) => { b.onclick = () => { lang = b.dataset.setlang; store.set('phonelab-lang', lang); applyLang(); }; });
 
 /* ---------- sidebar ---------- */
@@ -428,9 +496,9 @@ function renderSide() {
     v.b.textContent = phoneName(p);
     v.pick.title = phoneName(p);
     const os = d.os ? `${p === 'ios' ? 'iOS' : 'Android'} ${d.os}, ` : '';
-    v.small.textContent = status ? os + stateWord(p) : '…';
+    v.small.textContent = v.small.title = status ? os + stateWord(p) : '…';
     v.act.hidden = p !== platform || !status || d.state === 'none' || d.state === 'attention';
-    v.act.textContent = t(d.state === 'released' ? 'connect' : 'disconnect');
+    label(v.act, ...(d.state === 'released' ? ['connect', 'disconnect'] : ['disconnect', 'connect']));
   }
   if (!status) return;
   const now = `${phoneName()}: ${stateWord(platform)}`;
@@ -462,25 +530,27 @@ function reasonKey() {
   if (d.reason === 'busy') return platform === 'ios' ? 'busy' : 'busy_android';
   return WHY[d.reason] ? d.reason : 'unknown';
 }
+// title and text are pairs: English, Russian.
 function whyBox(title, text, buttons) {
+  const both = (tag, [en, ru]) => { const n = el(tag, {}, el('span', { textContent: lang === 'ru' ? ru : en })); n.dataset.en = en; n.dataset.ru = ru; return n; };
   const btns = el('div', { className: 'btns' });
   for (const b of buttons) btns.append(b);
-  return [el('h2', { textContent: title }), el('p', { textContent: text }), btns];
+  return [both('h2', title), both('p', text), btns];
 }
-const button = (label, main, onclick) => el('button', { textContent: label, className: main ? 'main' : '', onclick });
-const helpLink = (anchor) => el('a', { className: 'btn', href: '/guide#' + anchor, target: '_blank', textContent: t('getHelp') });
+const button = (key, main, onclick) => label(el('button', { className: main ? 'main' : '', onclick }), key);
+const helpLink = (anchor) => label(el('a', { className: 'btn', href: '/guide#' + anchor, target: '_blank' }), 'getHelp');
 function reasonNodes(key) {
-  const w = WHY[key], ru = lang === 'ru';
+  const w = WHY[key];
   const p = platform, buttons = [];
   const act = async (name) => { const r = await api(`/api/${name}?p=${p}`); if (r.error) toast(errorText(r.error)); poll(); };
-  if (key.startsWith('released')) buttons.push(button(t('connect'), true, () => act('connect')));
+  if (key.startsWith('released')) buttons.push(button('connect', true, () => act('connect')));
   else {
     const renews = key === 'expired' || key === 'not-installed';
-    if (renews) buttons.push(button(t('renew'), true, renew));
-    buttons.push(button(t('retry'), !renews && !key.startsWith('connecting'), () => act('retry')));
+    if (renews) buttons.push(button('renew', true, renew));
+    buttons.push(button('retry', !renews && !key.startsWith('connecting'), () => act('retry')));
   }
   buttons.push(helpLink(w[2]));
-  return whyBox(w[ru ? 3 : 0], w[ru ? 4 : 1], buttons);
+  return whyBox([w[0], w[3]], [w[1], w[4]], buttons);
 }
 function showWhy(key, nodes) {
   if (whyKey !== key) { const had = $('why').contains(document.activeElement); $('why').replaceChildren(...nodes()); whyKey = key; if (had) { const b = $('why').querySelector('button'); if (b) b.focus(); } }
@@ -502,9 +572,10 @@ function renderStage() {
     else {
       why = true;
       const k = 'el-' + elements.state + lang + engine().ready;
+      const two = (name) => [T.en[name], T.ru[name]];
       showWhy(k, () => elements.state === 'wait'
-        ? whyBox(t(engine().ready ? 'elWait' : 'engineWait'), '', [helpLink('ai-not-see')])
-        : whyBox(t(elements.state === 'gone' ? 'elGone' : 'elFail'), t(elements.state === 'gone' ? 'elGoneText' : 'elFailText'), [button(t('retry'), true, () => { elements.key = null; render(); }), helpLink('ai-not-see')]));
+        ? whyBox(two(engine().ready ? 'elWait' : 'engineWait'), ['', ''], [helpLink('ai-not-see')])
+        : whyBox(two(elements.state === 'gone' ? 'elGone' : 'elFail'), two(elements.state === 'gone' ? 'elGoneText' : 'elFailText'), [button('retry', true, () => { elements.key = null; render(); }), helpLink('ai-not-see')]));
     }
   } else if (ready && (!busy || (stream.img && stream.p === platform))) {
     frame = true;
@@ -819,8 +890,8 @@ function renderBar() {
   $('shot').hidden = !ready;
   $('control').hidden = !ready;
   $('save').disabled = saving || !status;
-  $('save').textContent = t(saving ? 'saving' : 'saveLog');
-  $('control').textContent = t(taking ? 'taking' : (me ? 'giveBack' : 'takeControl'));
+  label($('save'), ...(saving ? ['saving', 'saveLog'] : ['saveLog', 'saving']));
+  label($('control'), taking ? 'taking' : (me ? 'giveBack' : 'takeControl'), 'taking', 'giveBack', 'takeControl');
   $('control').disabled = taking || giving || (!me && (!engine().ready || d.reason === 'busy'));
   const other = ready && d.control === 'other';
   $('strip-control').hidden = !me && !other;
@@ -879,8 +950,8 @@ let toastTimer = null;
 function toast(text, opts = {}) {
   clearTimeout(toastTimer);
   const btns = el('div', { className: 'btns' });
-  if (opts.kind) btns.append(el('button', { className: 'sm main', textContent: t('openFolder'), onclick: () => openFolder(opts.kind) }));
-  btns.append(el('button', { className: 'sm', textContent: t('close'), onclick: () => { $('toast').hidden = true; } }));
+  if (opts.kind) btns.append(label(el('button', { className: 'sm main', onclick: () => openFolder(opts.kind) }), 'openFolder'));
+  btns.append(label(el('button', { className: 'sm', onclick: () => { $('toast').hidden = true; } }), 'close'));
   $('toast').replaceChildren(el('b', { textContent: text }), ...[opts.path && el('code', { textContent: opts.path }), opts.note && el('p', { textContent: opts.note })].filter(Boolean), btns);
   $('toast').hidden = false;
   say([text, opts.path, opts.note].filter(Boolean).join('. '));
@@ -941,13 +1012,22 @@ function buildRow(ev) {
   const label = words(ev) + (ev.count > 1 ? ` ×${ev.count}` : '');
   const tri = () => svg('tri', '0 0 16 16', 'M8 1l7.4 13.4H.6z');
   if (ev.kind === 'appError') {
-    const save = el('button', { className: 'sm', textContent: t('bugReport') });
+    const save = room(el('button', { className: 'sm', textContent: t('bugReport') }), ['bugReport']);
+    offerSave(save, ev);
     save.onclick = () => saveLog(ev.id, save);
     return el('div', { className: 'err' }, el('div', { className: 'li' }, tri(), el('span', { textContent: (str(x.app) ? `${label}: ${str(x.app)}` : label) }), time), el('code', { textContent: str(x.message), tabIndex: 0 }), save);
   }
   const span = el('span', { textContent: label });
   if (ev.kind === 'failed' && str(x.message)) span.append(el('code', { textContent: str(x.message), title: str(x.message) }));
   return el('div', { className: ev.kind === 'note' ? 'li note' : 'li' }, ev.kind === 'failed' || ev.kind === 'notFound' ? tri() : chev(), span, time);
+}
+// A report about an error of another phone than the one of now cannot be made. The button keeps its place.
+function offerSave(button, ev) {
+  const tag = status && status.phones && status.phones[ev.p] && status.phones[ev.p].tag;
+  button.style.visibility = ev.phone && tag && ev.phone !== tag ? 'hidden' : '';
+}
+function offerSaves() {
+  for (const [id, node] of rows) { const button = node.querySelector('button'), ev = events.get(id); if (button && ev) offerSave(button, ev); }
 }
 const shownHere = (ev) => !ev.p || ev.p === platform;
 const atEnd = () => { const l = $('list'); return l.scrollTop + l.clientHeight >= l.scrollHeight - 40; };
@@ -1069,12 +1149,13 @@ function renderLogMode() {
 
 /* ---------- the one event stream: what the AI does and the visible logs ---------- */
 // A browser allows six connections to one server, so a window holds two: the picture and this one.
+let logsOpen = store.get('realtap-log') === '1';
 let feed = null;
 let feedUrl = '';
 let feedDropped = false;
 let feedRetry = null;
 const holding = () => PLATFORMS.some((p) => phone(p).control === 'me');
-function logNames() { return $('logs').hidden || document.hidden ? [] : [leftName(), 'appium']; }
+function logNames() { return !logsOpen || document.hidden ? [] : [leftName(), 'appium']; }
 function closeFeed() { clearTimeout(feedRetry); if (feed) feed.close(); feed = null; feedUrl = ''; }
 function syncFeed() {
   // A hidden tab lets go, but not while it holds control: the server knows by this stream that the page is here.
@@ -1119,15 +1200,24 @@ function action(ev, opened) {
   if (!feedTimer) feedTimer = setTimeout(flushFeed, 60);
   if (!old && shownHere(ev) && Date.now() - opened > 3000 && (ev.kind === 'appError' || ev.kind === 'note')) say(ev.kind === 'note' ? words(ev) : `${t('errApp')}. ${str((ev.text || {}).message)}`);
 }
-function setLogs(open) {
-  $('logs').hidden = !open;
-  $('showlog').hidden = open;
-  store.set('realtap-log', open ? '1' : '0');
-  if (!open) { logs.left.clear(); logs.right.clear(); }
-  syncFeed();
+function renderLogs() {
+  if (logsOpen) $('logs').hidden = false;
+  $('drawer').classList.toggle('open', logsOpen);
+  $('logtab').setAttribute('aria-expanded', String(logsOpen));
+  $('logtab-text').textContent = t(logsOpen ? 'hideLogs' : 'showLogs');
+  room($('logtab'), ['hideLogs', 'showLogs']);
 }
-$('showlog').onclick = () => { setLogs(true); $('logpick').focus(); };
-$('hidelog').onclick = () => { setLogs(false); $('showlog').focus(); };
+let logsTimer = null;
+$('logtab').onclick = () => {
+  logsOpen = !logsOpen;
+  store.set('realtap-log', logsOpen ? '1' : '0');
+  $('drawer').classList.add('moves');
+  renderLogs();
+  syncFeed();
+  // The text stays until the panel is out of sight.
+  clearTimeout(logsTimer);
+  if (!logsOpen) logsTimer = setTimeout(() => { $('logs').hidden = true; logs.left.clear(); logs.right.clear(); }, 260);
+};
 $('logpick').onchange = () => { if (platform === 'ios') iosLog = $('logpick').value; $('logmode').hidden = leftName() === 'link' || leftName() === 'wda'; logs.left.clear(); syncFeed(); };
 document.querySelectorAll('[data-mode]').forEach((b) => { b.onclick = async () => {
   const p = platform;
@@ -1175,6 +1265,7 @@ function render() {
   renderStage();
   renderLogMode();
   feedHead();
+  offerSaves();
 }
 let polling = false;
 async function poll() {
@@ -1223,9 +1314,6 @@ window.addEventListener('pagehide', () => {
 });
 
 applyTheme();
-const logsOpen = store.get('realtap-log') === '1';
-$('logs').hidden = !logsOpen;
-$('showlog').hidden = logsOpen;
 applyLang();
 if (!document.hidden) openStreams();
 poll();

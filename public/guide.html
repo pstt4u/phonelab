@@ -16,7 +16,7 @@
 </script>
 <style>
 @font-face{font-family:Onest;src:url(/fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(15px,calc(8.6px + .52vw),23px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
+:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(14px,calc(8px + .48vw),21px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
 --err:#b3163a;--errbg:#fdecef;--now:#fff1df;--stage1:#f6f7f9;--stage2:#d9dde2;--term:#f6f7f9;--shadow:0 1px 3px rgba(29,31,34,.16);--seg:#d9dce1;--segon:#fff;--bezel:#1d1f22;--focus:#0a5fd6;--group:#b34800;--hover:#ffe9d0;
 --c-red:#b3163a;--c-green:#1a6b35;--c-yellow:#7d5200;--c-blue:#0b57c0;--c-cyan:#006674;--c-magenta:#8e2a86;--c-gray:#545a63;--c-white:#1d1f22}
 [data-theme=dark]{color-scheme:dark;--bg:#34373c;--side:#2d3034;--card:#474b52;--soft:#454950;--line:#4d5158;--text:#f1f2f4;--dim:#c2c7ce;--mark:#ffb35c;--accent:#ffa23a;--onaccent:#17181b;--err:#ffb0ba;--errbg:#523b42;--now:#4b443c;--stage1:#45494f;--stage2:#383b40;--term:#2d3034;--shadow:none;--seg:#26282c;--segon:#5a5f67;--bezel:#6a7079;--focus:#8ec2ff;--group:#ffb35c;--hover:#4f4437;
@@ -47,7 +47,10 @@ nav [aria-expanded=true] svg{transform:rotate(90deg)}
 .switches{margin-top:auto!important;padding-top:1rem;display:flex;flex-direction:column;gap:.5rem}
 .seg{display:flex;background:var(--seg);border-radius:.8rem;padding:.2rem}
 .seg button{background:none;flex:1;min-height:2.3rem;border-radius:.62rem;font-size:.88rem;padding:0 .3rem}
-.seg button[aria-pressed=true]{background:var(--segon);font-weight:600;box-shadow:var(--shadow)}
+.seg button[aria-pressed=true]{font-weight:600}
+/* The mark of the chosen option slides to it. Its place is set by slideMarks(). */
+.seg{position:relative;isolation:isolate}.seg::before{content:"";position:absolute;z-index:-1;top:.2rem;bottom:.2rem;left:var(--at,0);width:var(--wide,0);border-radius:.62rem;background:var(--segon);box-shadow:var(--shadow)}
+.seg.slides::before{transition:left .2s ease,width .2s ease}
 main{flex:1;min-width:0}
 article{max-width:46rem;margin:0 auto;padding:2rem 2rem 6rem;overflow-wrap:break-word}
 h1{font-size:1.75rem;line-height:1.2;margin:0 0 .5rem}
@@ -60,6 +63,8 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.88em}
 .cmd{display:flex;align-items:flex-start;gap:.6rem;background:var(--term);border:1px solid var(--line);border-radius:.8rem;padding:.6rem .6rem .6rem 1rem;margin:.5rem 0}
 .cmd pre{flex:1;min-width:0;margin:0;padding:.45rem 0;font:.88rem/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .copy{flex:none;min-height:2.4rem;padding:0 .9rem;font-size:.92rem;background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
+/* As wide as the longest text it can show, in both languages: only the text changes. */
+.copy[data-all]::after{content:attr(data-all);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre;font-weight:600;pointer-events:none}
 .note{background:var(--now);border-radius:.85rem;padding:.8rem 1rem}
 section:target .note{background:var(--card)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -187,6 +192,27 @@ section:target .note{background:var(--card)}
 <section id="ai">
 <h3 data-l="en">Connect an AI</h3>
 <h3 data-l="ru" lang="ru">Подключить ИИ</h3>
+<h4 data-l="en">Connect an AI with MCP</h4>
+<h4 data-l="ru" lang="ru">Подключить ИИ через MCP</h4>
+<p data-l="en">The easiest way: the AI gets ready tools (look at the screen, tap, type, swipe, read logs, save evidence). For Claude Code, run this once:</p>
+<p data-l="ru" lang="ru">Самый простой способ: ИИ получает готовые инструменты (посмотреть экран, нажать, напечатать, пролистать, прочитать логи, сохранить находку). Для Claude Code выполни один раз:</p>
+<div class="cmd"><pre tabindex="0">claude mcp add --transport http --scope user realtap http://localhost:4800/mcp</pre><button type="button" class="copy"></button></div>
+<p data-l="en">Other apps that take a server address (Cursor, Codex and so on) need the URL <code>http://localhost:4800/mcp</code>. In JSON settings:</p>
+<p data-l="ru" lang="ru">Другим программам, которые принимают адрес сервера (Cursor, Codex и другие), нужен URL <code>http://localhost:4800/mcp</code>. В настройках в формате JSON:</p>
+<div class="cmd"><pre tabindex="0">{
+  "mcpServers": {
+    "realtap": {
+      "type": "http",
+      "url": "http://localhost:4800/mcp"
+    }
+  }
+}</pre><button type="button" class="copy"></button></div>
+<p data-l="en">realtap must be running. While you have the control, the AI can look but not touch.</p>
+<p data-l="ru" lang="ru">realtap должен быть запущен. Пока управление у тебя, ИИ может смотреть, но не трогать.</p>
+<ul data-l="en"><li>The AI taps and types only into an element whose whole name it gives. With a part of a name it gets the list of candidates.</li><li>The AI sees what ordinary fields hold (the first 60 characters) and every text on the screen. Of a password field it sees only the length. realtap does not write down what was typed: in the feed, in its notes and errors, and in the logs that the AI reads, a typed text is shown as …. The app under test may write it into the log of the phone itself. Those lines stay in the log files as the app wrote them, and in the answers to the AI a text is replaced only where it is found whole: that is not a promise. A screenshot shows the screen as it is.</li><li>If the phone did not answer an action, the AI is told that it may have been done and to look before it repeats it.</li></ul>
+<ul data-l="ru" lang="ru"><li>ИИ нажимает и печатает только в элемент, чьё имя назвал целиком. На часть имени он получает список кандидатов.</li><li>ИИ видит содержимое обычных полей (первые 60 символов) и все тексты на экране. У поля пароля видна только длина. realtap не записывает то, что печатали: в ленте действий, в своих заметках и ошибках и в логах, которые читает ИИ, напечатанный текст заменяется на …. Само тестируемое приложение может записать его в лог телефона. В файлах лога такие строки остаются так, как их написало приложение, а в ответах ИИ текст заменяется только там, где найден целиком: это не гарантия. Скриншот показывает экран как есть.</li><li>Если телефон не ответил на действие, ИИ получает сообщение, что оно могло выполниться и перед повтором надо посмотреть на экран.</li></ul>
+<h4 data-l="en">Appium, without MCP</h4>
+<h4 data-l="ru" lang="ru">Appium, без MCP</h4>
 <p data-l="en">The AI (or any test script) talks to realtap as to a normal Appium server on this Mac:</p>
 <p data-l="ru" lang="ru">ИИ (или любой тестовый скрипт) работает с realtap как с обычным сервером Appium на этом Mac:</p>
 <div class="cmd"><pre tabindex="0">http://127.0.0.1:4723</pre><button type="button" class="copy"></button></div>
@@ -230,10 +256,10 @@ section:target .note{background:var(--card)}
 <section id="logs">
 <h3 data-l="en">Logs</h3>
 <h3 data-l="ru" lang="ru">Логи</h3>
-<ul data-l="en"><li><b>Show technical log</b> opens two panels: the phone log and the Appium log. <b>Hide</b> closes them.</li><li><b>Errors</b> shows crashes and errors from the whole phone, not only from your app. <b>Whole app</b> shows everything the app on the screen writes, and on iPhone also crash reports.</li><li>For iPhone the list at the top of the left panel also has the connection log and the renewal log.</li><li><b>Save log</b> puts the full technical log into a folder in Downloads: a short summary, what the AI did, the log of the apps that were open (<code>phone-app.log</code>), Appium and connection logs, a picture of the screen if possible, and the very big full phone log. You can give the folder to an AI to analyse: the summary says in which order to read.</li><li><b>Save for a bug report</b> under an error does the same for the time around it: 2 minutes before and 1 minute after.</li><li><b>Screenshot</b> saves a picture of the screen. <b>Today’s files</b> on the left open the folders.</li></ul>
-<ul data-l="ru" lang="ru"><li><b>Показать технический лог</b> открывает две панели: лог телефона и лог Appium. <b>Скрыть</b> закрывает их.</li><li><b>Ошибки</b> — падения и ошибки со всего телефона, не только твоего приложения. <b>Всё приложение</b> — всё, что пишет приложение на экране, а на iPhone ещё и отчёты о падениях.</li><li>Для iPhone в списке вверху левой панели есть ещё лог связи и лог продления.</li><li><b>Сохранить лог</b> кладёт в «Загрузки» папку с полным техническим логом: краткая сводка, действия ИИ, лог открытых приложений (<code>phone-app.log</code>), логи Appium и связи, если получится, снимок экрана и очень большой полный лог телефона. Папку можно отдать ИИ на разбор: в сводке сказано, в каком порядке читать.</li><li><b>Сохранить для баг-репорта</b> под ошибкой делает то же для времени вокруг неё: 2 минуты до и 1 минута после.</li><li><b>Скриншот</b> сохраняет картинку экрана. <b>Файлы за сегодня</b> слева открывают папки.</li></ul>
-<p class="note" data-l="en">Logs can contain personal data from the phone: names, messages, addresses. Look through them before you share them.</p>
-<p class="note" data-l="ru" lang="ru">В логах могут быть личные данные с телефона: имена, сообщения, адреса. Просмотри их, прежде чем отдавать.</p>
+<ul data-l="en"><li><b>Show logs</b> at the bottom of the page opens two panels: the phone log and the Appium log. <b>Hide logs</b> closes them.</li><li><b>Errors</b> shows crashes and errors from the whole phone, not only from your app. <b>Whole app</b> shows everything the app on the screen writes, and on iPhone also crash reports.</li><li>For iPhone the list at the top of the left panel also has the connection log and the renewal log.</li><li><b>Save log</b> puts the full technical log into a folder in Downloads: a short summary, what the AI did, the log of the apps that were open (<code>phone-app.log</code>), Appium and connection logs, a picture of the screen if possible, and the very big full phone log. You can give the folder to an AI to analyse: the summary says in which order to read.</li><li><b>Save for a bug report</b> under an error does the same for the time around it: 2 minutes before and 1 minute after.</li><li><b>Screenshot</b> saves a picture of the screen. <b>Today’s files</b> on the left open the folders.</li></ul>
+<ul data-l="ru" lang="ru"><li><b>Показать логи</b> внизу страницы открывает две панели: лог телефона и лог Appium. <b>Скрыть логи</b> закрывает их.</li><li><b>Ошибки</b> — падения и ошибки со всего телефона, не только твоего приложения. <b>Всё приложение</b> — всё, что пишет приложение на экране, а на iPhone ещё и отчёты о падениях.</li><li>Для iPhone в списке вверху левой панели есть ещё лог связи и лог продления.</li><li><b>Сохранить лог</b> кладёт в «Загрузки» папку с полным техническим логом: краткая сводка, действия ИИ, лог открытых приложений (<code>phone-app.log</code>), логи Appium и связи, если получится, снимок экрана и очень большой полный лог телефона. Папку можно отдать ИИ на разбор: в сводке сказано, в каком порядке читать.</li><li><b>Сохранить для баг-репорта</b> под ошибкой делает то же для времени вокруг неё: 2 минуты до и 1 минута после.</li><li><b>Скриншот</b> сохраняет картинку экрана. <b>Файлы за сегодня</b> слева открывают папки.</li></ul>
+<p class="note" data-l="en">Logs can contain personal data from the phone: names, messages, addresses. realtap does not write down what was typed, but the app under test may. Look through the files, also for passwords, before you give them to anyone.</p>
+<p class="note" data-l="ru" lang="ru">В логах могут быть личные данные с телефона: имена, сообщения, адреса. realtap не записывает то, что печатали, но тестируемое приложение может. Просмотри файлы, в том числе на пароли, прежде чем кому-то отдавать.</p>
 </section>
 <h2 data-l="en">Problems and fixes</h2>
 <h2 data-l="ru" lang="ru">Проблемы и решения</h2>
@@ -288,8 +314,8 @@ section:target .note{background:var(--card)}
 <section id="ai-not-see">
 <h3 data-l="en">The AI does not see the phone</h3>
 <h3 data-l="ru" lang="ru">ИИ не видит телефон</h3>
-<ul data-l="en"><li>Check that the phone is <b>ready</b> or <b>connected</b> in the list on the left. If it is disconnected, press <b>Connect</b>.</li><li>The AI must run on this Mac and use <code>http://127.0.0.1:4723</code> with the right ID (<a href="#ai">Connect an AI</a>).</li><li>Are you in control? Press <b>Give back</b>.</li><li>“Not available right now” above the screen: open the technical log and read the Appium log.</li></ul>
-<ul data-l="ru" lang="ru"><li>Проверь, что в списке слева телефон <b>готов</b> или <b>подключён</b>. Если отключён, нажми <b>Подключить</b>.</li><li>ИИ должен работать на этом Mac и ходить на <code>http://127.0.0.1:4723</code> с правильным ID (<a href="#ai">Подключить ИИ</a>).</li><li>Управление у тебя? Нажми <b>Вернуть управление</b>.</li><li>Над экраном написано «сейчас недоступны»: открой технический лог и посмотри лог Appium.</li></ul>
+<ul data-l="en"><li>Check that the phone is <b>ready</b> or <b>connected</b> in the list on the left. If it is disconnected, press <b>Connect</b>.</li><li>The AI must run on this Mac and use <code>http://localhost:4800/mcp</code> (MCP), or <code>http://127.0.0.1:4723</code> with the right ID (<a href="#ai">Connect an AI</a>).</li><li>Are you in control? Press <b>Give back</b>.</li><li>“Not available right now” above the screen: open the technical log and read the Appium log.</li></ul>
+<ul data-l="ru" lang="ru"><li>Проверь, что в списке слева телефон <b>готов</b> или <b>подключён</b>. Если отключён, нажми <b>Подключить</b>.</li><li>ИИ должен работать на этом Mac и ходить на <code>http://localhost:4800/mcp</code> (MCP) или на <code>http://127.0.0.1:4723</code> с правильным ID (<a href="#ai">Подключить ИИ</a>).</li><li>Управление у тебя? Нажми <b>Вернуть управление</b>.</li><li>Над экраном написано «сейчас недоступны»: открой технический лог и посмотри лог Appium.</li></ul>
 </section>
 <section id="empty-log">
 <h3 data-l="en">The log is empty</h3>
@@ -300,8 +326,8 @@ section:target .note{background:var(--card)}
 <section id="nothing">
 <h3 data-l="en">Nothing helped</h3>
 <h3 data-l="ru" lang="ru">Ничего не помогло</h3>
-<ul data-l="en"><li>Press <b>Quit</b>, unplug the phone, restart it, plug it in and open realtap again.</li><li>Press <b>Save log</b> and give the folder to an AI or to whoever helps you. Check it for personal data first.</li></ul>
-<ul data-l="ru" lang="ru"><li>Нажми <b>Выйти</b>, вынь провод, перезагрузи телефон, подключи и снова открой realtap.</li><li>Нажми <b>Сохранить лог</b> и отдай папку ИИ или тому, кто помогает. Сначала проверь, нет ли там личных данных.</li></ul>
+<ul data-l="en"><li>Press <b>Quit</b>, unplug the phone, restart it, plug it in and open realtap again.</li><li>Press <b>Save log</b> and give the folder to an AI or to whoever helps you. Check it for personal data and passwords first.</li></ul>
+<ul data-l="ru" lang="ru"><li>Нажми <b>Выйти</b>, вынь провод, перезагрузи телефон, подключи и снова открой realtap.</li><li>Нажми <b>Сохранить лог</b> и отдай папку ИИ или тому, кто помогает. Сначала проверь, нет ли там личных данных и паролей.</li></ul>
 </section>
 </article></main>
 <div class="sr" id="live" role="status" aria-live="polite"></div>
@@ -318,10 +344,26 @@ function apply() {
   document.title = root.lang === 'ru' ? 'realtap · Помощь' : 'realtap · Help';
   document.querySelectorAll('[data-setlang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setlang === root.lang)));
   document.querySelectorAll('[data-settheme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.settheme === theme)));
-  document.querySelectorAll('.copy').forEach((b) => { b.textContent = COPY[root.lang][0]; });
+  document.querySelectorAll('.copy').forEach((b) => { b.textContent = COPY[root.lang][0]; b.dataset.all = [...COPY.en, ...COPY.ru].join('\n'); });
   document.getElementById('home').setAttribute('aria-label', root.lang === 'ru' ? 'realtap, к телефонам' : 'realtap, back to phones');
 }
 dark.addEventListener('change', apply);
+// The mark of a switch slides to the chosen option. At once, without sliding, when the switch has just appeared.
+function slideMarks() {
+  const place = (seg) => {
+    const on = seg.querySelector('[aria-pressed=true]'), wide = on ? on.offsetWidth : 0;
+    seg.classList.toggle('slides', !!wide && parseFloat(seg.style.getPropertyValue('--wide')) > 0);
+    seg.style.setProperty('--at', (on ? on.offsetLeft : 0) + 'px');
+    seg.style.setProperty('--wide', wide + 'px');
+  };
+  const pressed = new MutationObserver((list) => new Set(list.map((m) => m.target.closest('.seg'))).forEach(place));
+  const sized = new ResizeObserver((list) => new Set(list.map((e) => e.target.closest('.seg'))).forEach(place));
+  document.querySelectorAll('.seg').forEach((seg) => {
+    pressed.observe(seg, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+    seg.querySelectorAll('button').forEach((b) => sized.observe(b));
+  });
+}
+slideMarks();
 document.querySelectorAll('[data-setlang]').forEach((b) => { b.onclick = () => { root.lang = b.dataset.setlang; set('phonelab-lang', root.lang); apply(); }; });
 document.querySelectorAll('[data-settheme]').forEach((b) => { b.onclick = () => { theme = b.dataset.settheme; set('realtap-theme', theme); apply(); }; });
 window.addEventListener('storage', (e) => {

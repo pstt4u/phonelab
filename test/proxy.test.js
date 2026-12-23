@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
+const net = require('net');
 const { createGuard } = require('../lib/guard');
 const { createProxy, freePort } = require('../lib/appium-proxy');
 
@@ -206,4 +207,166 @@ test('long commands and idle connections are not cut', () => {
   assert.strictEqual(proxy.requestTimeout, 0);
   assert.strictEqual(proxy.keepAliveTimeout, 600000);
   assert.strictEqual(proxy.headersTimeout, 605000);
+});
+
+test('another port of this host is let in only with a page of ours as Referer, or as a link to a listed page', async (t) => {
+  const r = await rig(t, null, ['/guide']);
+  const site = { 'Sec-Fetch-Site': 'same-site' };
+  const link = { ...site, 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'document' };
+  const frame = { ...site, 'Sec-Fetch-Mode': 'navigate', 'Sec-Fetch-Dest': 'iframe' };
+  const good = [
+    { path: '/inspector', headers: { ...frame, Referer: `http://localhost:${r.pagePort}/` } },
+    { path: '/inspector', headers: { ...frame, Referer: `http://127.0.0.1:${r.pagePort}/?x=1` } },
+    { path: '/guide', headers: link },
+  ];
+  for (const g of good) assert.strictEqual((await call(r.port, g)).code, 201, JSON.stringify(g));
+  const bad = [
+    { headers: site },
+    { headers: { ...site, Referer: 'http://localhost:1/' } },
+    { headers: { ...site, Referer: `http://localhost.evil.example:${r.pagePort}/` } },
+    { headers: { ...site, Referer: 'not a url' } },
+    { path: '/inspector', headers: link },
+    { method: 'POST', path: '/guide', headers: link },
+    { headers: { 'Sec-Fetch-Site': 'cross-site', Referer: `http://localhost:${r.pagePort}/` } },
+  ];
+  for (const b of bad) assert.strictEqual((await call(r.port, b)).code, 403, JSON.stringify(b));
+  assert.strictEqual(r.seen.length, good.length);
+});
+
+test('the Inspector opens a session by its id also with Appium 4, which has no GET of a session', async (t) => {
+  const caps = { platformName: 'iOS', 'appium:udid': 'U' };
+  const handler = (answers) => (req, res) => {
+    const [code, value] = answers[req.url] || [405, { error: 'unknown method' }];
+    res.writeHead(code, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ value }));
+  };
+  const r = await rig(t, handler({ '/session/a/appium/capabilities': [200, { capabilities: caps }],
+    '/session/gone/appium/capabilities': [404, { error: 'invalid session id' }], '/session/odd/appium/capabilities': [200, null] }));
+  const own = { Origin: `http://127.0.0.1:${r.pagePort}` };
+  const opened = await call(r.port, { path: '/session/a', headers: own });
+  assert.deepStrictEqual([opened.code, JSON.parse(opened.text)], [200, { value: caps }]);
+  assert.strictEqual(opened.headers['access-control-allow-origin'], own.Origin);
+  const gone = await call(r.port, { path: '/session/gone' });
+  assert.deepStrictEqual([gone.code, JSON.parse(gone.text).value.error], [404, 'invalid session id']);
+  assert.strictEqual((await call(r.port, { path: '/session/odd' })).code, 502);
+  // Every other 405 is passed on as it is.
+  for (const [method, path] of [['PUT', '/session/a'], ['GET', '/session/a/url'], ['GET', '/session']]) {
+    const res = await call(r.port, { method, path });
+    assert.deepStrictEqual([res.code, JSON.parse(res.text).value.error], [405, 'unknown method'], `${method} ${path}`);
+    assert.strictEqual(r.seen.at(-1).url, path, 'nothing else is asked');
+  }
+
+  // An Appium that still has it answers itself.
+  const old = await rig(t, handler({ '/session/a': [200, { platformName: 'old' }] }));
+  assert.deepStrictEqual(JSON.parse((await call(old.port, { path: '/session/a' })).text), { value: { platformName: 'old' } });
+  assert.strictEqual(old.seen.length, 1);
+});
+
+test('the Inspector ends only a session that it started itself: closing it leaves the one of the AI alone', async (t) => {
+  const r = await rig(t, (req, res) => {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ value: req.method === 'POST' ? { sessionId: 'its own', capabilities: {} } : null }));
+  });
+  const page = { Origin: `http://localhost:${r.pagePort}` };
+  const asked = () => r.seen.map((req) => `${req.method} ${req.url}`);
+  for (const path of ['/session/ai', '/session/ai/', '/session/ai?x=1', '/session/%61i']) {
+    const res = await call(r.port, { method: 'DELETE', path, headers: page });
+    assert.deepStrictEqual([res.code, res.text], [200, '{"value":null}'], path);
+  }
+  assert.deepStrictEqual(asked(), [], 'nothing reached Appium');
+  // Its own one, and everything else that it does, passes.
+  await call(r.port, { method: 'POST', path: '/session', headers: page, body: '{}' });
+  await call(r.port, { method: 'DELETE', path: '/session/its%20own', headers: page });
+  await call(r.port, { method: 'DELETE', path: '/session/ai/actions', headers: page });
+  // A script has no Origin: it ends what it wants.
+  await call(r.port, { method: 'DELETE', path: '/session/ai' });
+  assert.deepStrictEqual(asked(), ['POST /session', 'DELETE /session/its%20own', 'DELETE /session/ai/actions', 'DELETE /session/ai']);
+});
+
+// An Appium that takes the start of a body and then, a little later, does what "then" says. It reads no more.
+async function stalled(t, then, { held = true, bodyLimit } = {}) {
+  const upstream = net.createServer((c) => {
+    let got = 0;
+    c.on('error', () => {});
+    c.on('data', (d) => {
+      const before = got;
+      got += d.length;
+      if (before > 1.5 * 1024 * 1024 || got <= 1.5 * 1024 * 1024) return;
+      c.pause();
+      setTimeout(() => then(c), 100);
+    });
+  });
+  const state = { port: await listen(upstream) };
+  const proxy = createProxy({ guard: () => true, getPort: () => state.port, bodyLimit, gate: () => (held ? { hold: () => null } : null) });
+  const port = await listen(proxy);
+  const sockets = [];
+  for (const s of [upstream, proxy]) s.on('connection', (c) => sockets.push(c));
+  t.after(() => { sockets.forEach((c) => c.destroy()); upstream.close(); proxy.close(); });
+  return port;
+}
+
+// A client that writes all of its body before it reads. Resolves to the status, or 'closed' or 'hung'.
+function writesFirst(t, port, size, sent = size) {
+  return new Promise((done) => {
+    const socket = net.connect(port, '127.0.0.1');
+    let text = '';
+    const timer = setTimeout(() => done('hung'), 4000);
+    const end = (result) => { clearTimeout(timer); done(result); };
+    t.after(() => socket.destroy());
+    socket.on('error', () => end('closed'));
+    socket.on('close', () => end((/^HTTP\/1.1 (\d+)/.exec(text) || [])[1] || 'closed'));
+    socket.pause();
+    socket.on('data', (d) => {
+      text += d;
+      const status = /^HTTP\/1.1 (\d+)/.exec(text);
+      if (status) end(status[1]);
+    });
+    socket.write(`POST /session/s/element/e/value HTTP/1.1\r\nHost: x\r\nContent-Length: ${size}\r\n\r\n`);
+    socket.write(Buffer.alloc(sent, 'x'), () => socket.resume());
+    if (sent < size) socket.resume();
+  });
+}
+
+const BIG = 32 * 1024 * 1024;
+const answer = (length, body) => `HTTP/1.1 415 No\r\nContent-Length: ${length}\r\n\r\n${body}`;
+
+test('Appium is over before the body is: the rest is read, so a client that writes all first gets the answer', async (t) => {
+  const rows = [
+    ['goes away', (c) => c.destroy(), '502'],
+    ['answers whole and keeps the socket', (c) => c.write(answer(2, '{}')), '415'],
+    ['answers whole and closes', (c) => c.end(answer(2, '{}')), '415'],
+  ];
+  for (const [name, then, status] of rows) {
+    for (const held of [true, false]) {
+      const port = await stalled(t, then, { held });
+      assert.strictEqual(await writesFirst(t, port, BIG), status, `${name}, ${held ? 'held' : 'piped'}`);
+    }
+  }
+  // An answer in part ends the connection: the client is not left either.
+  const port = await stalled(t, (c) => c.end(answer(100, '{')));
+  assert.notStrictEqual(await writesFirst(t, port, BIG), 'hung');
+});
+
+test('a client that stands still after Appium began to answer: the connection ends, the server does not', async (t) => {
+  const upstream = net.createServer((c) => {
+    c.on('error', () => {});
+    c.once('data', () => c.write(answer(100, '{')));
+    c.on('data', () => {});
+  });
+  const state = { port: await listen(upstream) };
+  const proxy = createProxy({ guard: () => true, getPort: () => state.port, bodyLimit: 300, gate: () => ({ hold: () => null }) });
+  const port = await listen(proxy);
+  const sockets = [];
+  for (const s of [upstream, proxy]) s.on('connection', (c) => sockets.push(c));
+  t.after(() => { sockets.forEach((c) => c.destroy()); upstream.close(); proxy.close(); });
+  const socket = net.connect(port, '127.0.0.1');
+  t.after(() => socket.destroy());
+  socket.on('error', () => {});
+  let text = '';
+  socket.on('data', (d) => { text += d; });
+  const closed = new Promise((done) => socket.on('close', done));
+  socket.write(`POST /session/s/element/e/value HTTP/1.1\r\nHost: x\r\nContent-Length: ${BIG}\r\n\r\n`);
+  socket.write(Buffer.alloc(1100 * 1024, 'x'));
+  await closed;
+  assert.match(text, /^HTTP\/1.1 415/);
 });

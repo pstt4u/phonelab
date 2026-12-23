@@ -10,9 +10,9 @@ const { createProxy, freePort } = require('./lib/appium-proxy');
 const { createAppiumServer } = require('./lib/appium-server');
 const { createIphoneCheck } = require('./lib/iphone');
 const { createChildren } = require('./lib/children');
-const { clean, number, requestJson } = require('./lib/util');
+const { clean, number, requestJson, phoneTag } = require('./lib/util');
 const { createLives, follow, ending } = require('./lib/life');
-const { createRedactor } = require('./lib/redact');
+const { createRedactor, createIphoneRedactor } = require('./lib/redact');
 const { createAndroidCheck } = require('./lib/android');
 const { createAppNames } = require('./lib/app-names');
 const { createSessions, PLATFORMS } = require('./lib/sessions');
@@ -21,11 +21,14 @@ const { createInput } = require('./lib/input');
 const { createScreen, mjpegSource, shotSource, isPng } = require('./lib/screen');
 const { createFeed } = require('./lib/feed');
 const { createWatcher } = require('./lib/actions');
+const { createTyped } = require('./lib/typed');
 const { createGate, TAKEN } = require('./lib/gate');
-const { createPhoneLogs, createAppErrors, panelWants, appLines, FULL_KEEP } = require('./lib/phone-logs');
+const { createPhoneLogs, createAppErrors, panelWants, appLines, FULL_KEEP, HEADS } = require('./lib/phone-logs');
 const { createLogWriter, logFiles, lineSplitter, appendLog, writeLogFile, childOutput, closeOutput } = require('./lib/log-writer');
 const { iosState, androidState, iosPresent, androidPresent, createWanted } = require('./lib/phones');
 const { createDownloads, createSaver } = require('./lib/downloads');
+const { createMcp } = require('./lib/mcp');
+const { createTools, createScaler } = require('./lib/mcp-tools');
 
 const DIR = __dirname;
 const LOGS = path.join(DIR, 'logs');
@@ -146,18 +149,31 @@ function run(command, args, options, done) {
 }
 
 // Straight to Appium on its private port, past the proxy.
-const appium = (method, urlPath, body, options = {}) => requestJson({ ...options, port: appiumServer.port, method, path: urlPath, body });
+const appium = async (method, urlPath, body, options = {}) => {
+  const res = await requestJson({ ...options, port: appiumServer.port, method, path: urlPath, body });
+  // A session that Appium does not know any more is not picked again until its client uses it.
+  const id = res && res.value && res.value.error === 'invalid session id' && urlPath.split('/')[2];
+  if (id) sessions.doubt?.(decodeURIComponent(id));
+  return res;
+};
 
 const idOf = (p) => (p === 'ios' ? device.udid : android.serial);
+
+// What was typed, of all phones: a name or a message repeats a text long after, also after the phone was
+// plugged in again. The log of a phone is written as it is.
+const typed = createTyped();
+const typedKey = (p) => `${p} ${idOf(p) || met[p] || ''}`;
+// p null: it is not known which phone. What was typed is hidden everywhere either way.
+const remember = (p, text, options) => typed.add(p ? typedKey(p) : null, text, options);
 
 // lastApp, used and the errors of the summary are of one phone: another one starts with none.
 function meet(p, id) {
   if (met[p] === id) return;
   if (met[p] !== undefined) {
-    feed.forgetErrors(p);
     shownState[p] = null; // "connected" is told again
   }
   met[p] = id;
+  appError.forget(p);
   lastApp[p] = null;
   used[p].clear();
 }
@@ -176,11 +192,19 @@ const sessions = createSessions({
   onSync: () => { for (const p of PLATFORMS) if (control.held(p) && !sessions.current(p)) control.release(p); },
 });
 
-const feed = createFeed({ file: ACTIONS_LOG });
+// The phone of now is met[p]: it stays when the cable is pulled, until another one is seen.
+const feed = createFeed({ file: ACTIONS_LOG, phoneOf: (p) => met[p] });
 
 const control = createControl({
   ensure: (p) => ensureSession(p),
-  emit: (p, on) => feed.add(p, 'control', { on }),
+  emit: (p, on) => {
+    // What goes over an open socket is not looked at. This reaches the sockets that go through the proxy:
+    // a client that uses Appium's own webSocketUrl goes past it.
+    if (on) appiumProxy.closeSockets?.(p);
+    // Other hands type now: what they type does not go on the text of those before.
+    typed.next(typedKey(p));
+    feed.add(p, 'control', { on });
+  },
   silent: timing.silent,
   closed: timing.closed,
 });
@@ -200,20 +224,26 @@ const appNames = createAppNames({
 // The events of the clients: an iPhone app is told by its name.
 const watch = createWatcher({
   sessions,
-  emit: (p, kind, text) => feed.add(p, kind, p === 'ios' && text.app ? { ...text, app: appNames.name(device.udid, String(text.app)) } : text),
+  typed,
+  keyOf: typedKey,
+  phoneOf: (p) => met[p],
+  emit: (p, kind, text, id) => feed.add(p, kind, p === 'ios' && text.app ? { ...text, app: appNames.name(device.udid, String(text.app)) } : text, { id }),
 });
-const input = createInput({ control, sessions, request: appium, lives, typed: watch.typed, picture: (p) => screen.orientation(p) });
+// What the user types by hand is hidden like what is typed by an AI.
+const input = createInput({ control, sessions, request: appium, lives, typed: remember, picture: (p) => screen.orientation(p) });
 
-function ensureSession(p) {
+// options.wanted() says whether somebody still waits for the session.
+function ensureSession(p, options) {
   if (!wanted.is(p) || phoneState(p).state !== 'ready' || appiumServer.status !== 'running') return Promise.reject(new Error('the phone is not ready'));
-  return sessions.ensure(p);
+  return sessions.ensure(p, options);
 }
 
 const pageGuard = createGuard([PORT, APPIUM_PORT], ['/', '/guide']);
 const appiumProxy = createProxy({
   guard: createGuard([PORT, APPIUM_PORT]),
   getPort: () => appiumServer.port,
-  gate: createGate({ sessions, control, watch, wait: timing.hold }),
+  gate: createGate({ sessions, control, watch, typed: watch.types, wait: timing.hold }),
+  where: (id) => sessions.where(id),
   locked: () => (control.any() ? TAKEN : null),
 });
 
@@ -251,8 +281,9 @@ const appiumServer = createAppiumServer({
     { env: toolEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     // Through our writer, which limits the size.
     for (const stream of [proc.stdout, proc.stderr]) {
-      const hide = createRedactor();
-      const lines = lineSplitter((all) => appiumLog.write(`${hide(all).join('\n')}\n`));
+      const redact = createRedactor({ commands: true });
+      // The Appium server is of both phones.
+      const lines = lineSplitter((all) => appiumLog.write(`${redact(all).map((line) => typed.hideLine(line)).join('\n')}\n`));
       stream?.on('data', lines.push);
       stream?.on('end', lines.end);
     }
@@ -351,7 +382,8 @@ async function checkIosApp() {
   }
 }
 
-const appError = createAppErrors({ emit: (p, text) => feed.add(p, 'appError', text) });
+// What was typed is taken out of an error before the feed cuts it.
+const appError = createAppErrors({ emit: (p, text, id) => feed.add(p, 'appError', { ...text, message: typed.hide(text.message) }, { id }) });
 
 const phoneLogs = {};
 for (const p of PLATFORMS) {
@@ -361,10 +393,11 @@ for (const p of PLATFORMS) {
     full: FULL_LOGS[p],
     panel: LOG_FILES[name],
     fresh: () => freshLog(name, ''),
-    // Only the phone server of Android writes what it says about typed text into the log of the phone.
-    ...(p === 'android' && { redactor: createRedactor }),
+    // What types on the phone for us writes the text into the log of the phone: that is cut, the apps' lines are not.
+    redactor: () => (p === 'android' ? createRedactor() : createIphoneRedactor()),
     wants: (line) => panelWants(p, line, logMode[p], lastApp[p] && lastApp[p].pid),
-    onLine: (line) => appError(p, line, lastApp[p]),
+    head: HEADS[p],
+    onLine: (line, key) => appError(p, line, lastApp[p], key),
     onMissing: () => {
       if (p !== 'ios') return;
       syslogMissing = true;
@@ -452,6 +485,7 @@ function renewWda() {
     { env: toolEnv(), stdio: ['ignore', out, out], detached: true }), true);
   closeOutput(out);
   wdaRenew = proc;
+  const { udid } = device;
   const ended = (code) => {
     // Until the whole group is gone the build may still use the phone.
     children.gone(proc).then(() => {
@@ -460,6 +494,7 @@ function renewWda() {
         ? '\n[Phone Lab] Done. WebDriverAgent is renewed.\n'
         : `\n[Phone Lab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
       wdaRenew = null;
+      if (code === 0) link.forget(udid);
       checkWda();
     });
   };
@@ -478,6 +513,7 @@ const link = createPhoneLink({
   log: (line) => appendLog(LOG_FILES.link, `${logTime()} ${line}\n`),
   readFile: (file) => fs.readFileSync(file, 'utf8'),
   jsonFile: (name) => path.join(RUN, `${name}.json`),
+  writeFile: writeLogFile,
   env: toolEnv(),
   onLaunch: () => lives.renew('ios'),
 });
@@ -563,7 +599,7 @@ function disconnect(p) {
 function retry(p) {
   if (!wanted.is(p)) return connect(p);
   appiumServer.start();
-  if (p === 'ios') { link.stop(); return; } // the next ticks start it again
+  if (p === 'ios') { link.retry(); return; } // the next ticks start it again
   phoneLogs.android.stop();
   screen.end(p);
   run(ADB, ['reconnect', 'offline'], { timeout: 10000, env: toolEnv() }, () => checkAndroid());
@@ -575,7 +611,7 @@ function startLab(target) {
 
 function restartLab(target) {
   if (PLATFORMS.includes(target)) connect(target);
-  if (target === 'ios') link.stop(); // the next ticks start it again
+  if (target === 'ios') link.retry(); // the next ticks start it again
   appiumServer.restart();
 }
 
@@ -625,10 +661,12 @@ function fileCounts() {
 }
 
 // {png} or {error}. The phone is asked directly, a session is only the second way.
-async function picture(p) {
+// check() throws if nobody waits for the picture any more: nothing more is asked then.
+async function picture(p, check = () => {}) {
   let direct = false;
   if (wanted.is(p) && phoneState(p).state === 'ready') {
     direct = true;
+    check();
     if (p === 'ios') {
       const res = await requestJson({ port: PHONE_PORT, path: '/screenshot', timeout: 10000 });
       if (res && res.code === 200 && typeof res.value === 'string' && res.value) return { png: Buffer.from(res.value, 'base64') };
@@ -638,6 +676,7 @@ async function picture(p) {
       if (isPng(png)) return { png };
     }
   }
+  check();
   if (appiumServer.status === 'running') await sessions.sync();
   const session = sessions.current(p);
   if (!session) {
@@ -645,13 +684,14 @@ async function picture(p) {
     const needed = !direct && ['wifi', 'no-wda'].includes(phoneState(p).reason);
     return { error: needed ? 'no-session' : 'no-picture' };
   }
+  check();
   const res = await appium('GET', `/session/${encodeURIComponent(session.id)}/screenshot`, null, { timeout: 15000 });
   if (!res || res.code >= 400 || typeof res.value !== 'string' || !res.value) return { error: 'no-picture' };
   return { png: Buffer.from(res.value, 'base64') };
 }
 
-async function takeScreenshot(p) {
-  const { png, error } = await picture(p);
+async function takeScreenshot(p, check) {
+  const { png, error } = await picture(p, check);
   if (error) return { error, message: error === 'no-session' ? 'start a session first' : 'the phone gives no picture' };
   const target = downloads.unique(p, `${p === 'ios' ? 'iPhone' : 'Android'}.png`);
   fs.writeFileSync(target, png);
@@ -668,8 +708,9 @@ const saver = createSaver({
   feed,
   sources: (p) => ({
     'actions.log': logFiles(ACTIONS_LOG),
-    'phone-app.log': { from: logFiles(FULL_LOGS[p], FULL_KEEP), filter: appLines(p, used[p], met[p]) },
-    'phone-full.log': logFiles(FULL_LOGS[p], FULL_KEEP),
+    // The apps and the phone of now: both may change while the logs are written.
+    'phone-app.log': { from: logFiles(FULL_LOGS[p], FULL_KEEP), filter: appLines(p, new Set(used[p]), met[p]) },
+    'phone-full.log': { from: logFiles(FULL_LOGS[p], FULL_KEEP), filter: appLines(p, null, met[p]) },
     'appium.log': logFiles(LOG_FILES.appium),
     ...(p === 'ios' ? { 'link.log': [LOG_FILES.link] } : {}),
   }),
@@ -683,8 +724,62 @@ const saver = createSaver({
       ['Phone', clean(phone.name) || 'none'], ['Phone system', phone.os || 'unknown'], ['State', reason ? `${state} (${reason})` : state],
       ['App', app ? app.id : 'unknown']];
   },
-  screenshot: async (p) => (await picture(p)).png || null,
+  // Only of the connection that the save was asked for.
+  screenshot: async (p, check = () => {}) => {
+    const life = lives.current(p);
+    const same = () => {
+      check();
+      // Also when there was no phone at the start and one has come.
+      if (lives.current(p) !== life) throw new Error('the phone was disconnected or reconnected meanwhile');
+    };
+    const { png } = await picture(p, same);
+    same();
+    return png || null;
+  },
 });
+
+// The smaller pictures of the tools, made by sips.
+const scale = createScaler({ execFile: run, dir: RUN });
+
+// What a request may do is fixed when it arrives, before its body is read: the turn of control, whether the
+// user holds it, and the connection of each phone.
+const arrival = () => Object.fromEntries(PLATFORMS.map((p) => [p, { turn: control.turn(p), held: control.held(p), life: lives.current(p) }]));
+
+// The tools of an AI that connects with MCP. They go to Appium past the proxy, each call under the same rules.
+const { tools, instructions, settleStuck } = createTools({
+  state: phoneState,
+  phone: (p) => (p === 'ios' ? device : android),
+  front: (p) => front[p],
+  appium: () => ({ status: appiumServer.status, problem: appiumProblem }),
+  ensure: (p, options) => ensureSession(p, options),
+  current: (p) => sessions.current(p),
+  held: (p) => control.held(p),
+  turn: (p) => control.turn(p),
+  lives,
+  arrival,
+  quitting: () => quitting,
+  request: appium,
+  typed: remember,
+  hide: typed.hide,
+  hideWhole: (value) => typed.hide(value, { starts: false }),
+  hideLine: typed.hideLine,
+  feed,
+  appName: (p, id) => (p === 'ios' ? appNames.name(device.udid, id) : id),
+  logs: (p) => ({ files: logFiles(FULL_LOGS[p], FULL_KEEP), filter: appLines(p, new Set(used[p]), met[p]), apps: used[p].size,
+    reader: (p === 'ios' ? syslogMissing : android.state === 'no-adb') ? 'missing' : (phoneLogs[p].on ? 'on' : 'off') }),
+  screenshot: picture,
+  scale,
+  saveScreenshot: takeScreenshot,
+  saveLogs: async (p, check) => {
+    const dir = await saver.save(p, null, { check });
+    counted = null;
+    return dir;
+  },
+});
+const mcp = createMcp({ tools, instructions, arrive: arrival, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
+
+// A tool call that ended while a session still showed all windows leaves it so: it is put right here.
+const settle = () => Promise.resolve().then(() => settleStuck?.()).catch(() => {});
 
 function sendJson(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -770,7 +865,8 @@ function phoneView(p, page) {
   const phone = p === 'ios' ? device : android;
   const here = state !== 'none' && state !== 'released';
   const app = here && front[p] ? { id: front[p].id, name: front[p].name } : null;
-  return { name: phone.name ? clean(phone.name) : null, os: phone.os || null, state, reason, app,
+  // tag: the page compares it with the phone of an event.
+  return { name: phone.name ? clean(phone.name) : null, os: phone.os || null, state, reason, app, tag: met[p] ? phoneTag(met[p]) : null,
     session: sessions.current(p), control: control.view(p, page), logMode: logMode[p] };
 }
 
@@ -888,10 +984,16 @@ const phoneRoutes = {
   '/api/input': (req, res, p, url) => {
     const page = pageId(url);
     control.seen(page);
-    readJson(req).then((body) => input(p, page, body)).then((error) => (error ? fail(res, error, 'the phone did not take it') : ok(res)));
+    const arrived = input.arrive(p, page); // before the body: it may take long
+    readJson(req).then((body) => input(p, page, body, arrived).then((error) => {
+      // Anything but text ends what was typed by hand so far; Delete takes its last character.
+      if (!error && body.type === 'button' && body.name === 'delete') typed.erase(typedKey(p));
+      else if (!error && body.type !== 'text') typed.next(typedKey(p));
+      return error;
+    })).then((error) => (error ? fail(res, error, 'the phone did not take it') : ok(res)));
   },
   '/api/elements': (req, res, p) => {
-    ensureSession(p).then((sessionId) => ok(res, { sessionId }), (err) => fail(res, 'no-session', clean(err.message, 200)));
+    ensureSession(p).then((sessionId) => settle().then(() => ok(res, { sessionId })), (err) => fail(res, 'no-session', clean(err.message, 200)));
   },
   '/api/screenshot': (req, res, p) => answerSaved(res, () => takeScreenshot(p)),
   '/api/save-logs': (req, res, p, url) => answerSaved(res, async () => {
@@ -919,7 +1021,8 @@ const routes = {
   },
   '/api/note': (req, res) => {
     readJson(req).then((body) => {
-      const message = body && typeof body.text === 'string' ? clean(body.text, 200) : '';
+      // Hidden before it is cut: a cut text would not be found. A note names no phone.
+      const message = body && typeof body.text === 'string' ? clean(typed.hide(body.text), 200) : '';
       if (!message) return fail(res, 'failed', 'send {"text": "..."}');
       feed.add(feed.latest(), 'note', { message });
       ok(res);
@@ -946,6 +1049,14 @@ const server = http.createServer((req, res) => {
   if (!pageGuard(req)) return sendJson(res, 403, { error: 'forbidden' });
   let url;
   try { url = new URL(req.url, `http://localhost:${PORT}`); } catch { return sendJson(res, 400, { error: 'bad request' }); }
+  // Its clients cannot all set a header of ours: a JSON type, which a page of another origin cannot send
+  // without asking first, is asked for instead.
+  if (url.pathname === '/mcp') {
+    if (quitting) return sendJson(res, 503, { error: 'quitting' });
+    if (req.method === 'POST') return mcp.handler(req, res);
+    res.writeHead(405, { Allow: 'POST' });
+    return res.end();
+  }
   if (req.method === 'GET') return get(req, res, url);
   if (req.method !== 'POST') return sendJson(res, 404, { error: 'not found' });
   if (req.headers['x-phone-lab'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
@@ -985,6 +1096,7 @@ server.once('error', (err) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   children.cleanup();
+  scale.clean();
   console.log(`Phone Lab is running on http://localhost:${PORT}`);
   // Opening the app is enough: everything is wanted from the start.
   startLab();
@@ -998,7 +1110,7 @@ server.listen(PORT, '127.0.0.1', () => {
   setInterval(tick, 1000);
   setInterval(() => { if (!quitting) { checkIphone(); checkAndroid(); checkAndroidApp(); } }, 5000);
   setInterval(() => { if (!quitting) checkIosApp(); }, timing.front);
-  setInterval(() => { if (appiumServer.status === 'running') sessions.sync(); }, timing.sync);
+  setInterval(() => { if (appiumServer.status === 'running') sessions.sync().then(settle); }, timing.sync);
   setInterval(keepSessions, timing.keep);
   setInterval(() => { if (!quitting) checkWda(); }, timing.profiles);
   setInterval(pruneHistory, timing.prune);

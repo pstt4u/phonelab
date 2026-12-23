@@ -6,6 +6,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { createWatcher, isAction, nameOf, sessionPlatform, LIMIT } = require('../lib/actions');
 const { createFeed } = require('../lib/feed');
+const { createTyped } = require('../lib/typed');
 
 const EL = 'element-6066-11e4-a52e-4f735466cecf';
 
@@ -160,4 +161,141 @@ test('feed: repeats merge, errors merge, 500 are kept, everything new goes to ac
   const lines = fs.readFileSync(path.join(dir, 'actions.log'), 'utf8').trim().split('\n');
   assert.ok(lines.length > 600);
   assert.match(lines[0], /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} ios looked \{\}$/);
+});
+
+// A register, and a watcher that writes into it.
+function registering() {
+  const typed = createTyped();
+  const doubted = [];
+  const watch = createWatcher({
+    typed,
+    keyOf: (p) => `${p} PHONE`,
+    sessions: { platformOf: (id) => (id === 'S' ? 'ios' : null), belongs: () => true, learn: () => {}, doubt: (id) => doubted.push(id) },
+    emit: () => {},
+  });
+  return { typed, watch, doubted, hidden: (text) => typed.hide(text) };
+}
+
+test('a text is known when its body is here whole, before any answer', () => {
+  const { watch, hidden } = registering();
+  const seen = watch('POST', '/session/S/element/e1/value');
+  const body = Buffer.from(JSON.stringify({ text: 'hunter2 {x}' }));
+  const cut = body.indexOf('}') + 1;
+  seen.sent(body.subarray(0, cut));
+  assert.strictEqual(hidden('hunter2 {x}'), 'hunter2 {x}');
+  seen.sent(body.subarray(cut));
+  assert.strictEqual(hidden('[hunter2 {x}]'), '[…]');
+});
+
+test('a compressed body and one of more than 64 KB are read too; of an unknown session for every phone', () => {
+  const { watch, hidden } = registering();
+  for (const [word, pack] of [['gzipped1', zlib.gzipSync], ['deflated1', zlib.deflateSync], ['brotlied1', zlib.brotliCompressSync]]) {
+    watch('POST', '/session/S/keys').sent(pack(Buffer.from(JSON.stringify({ value: [...word] }))));
+    assert.strictEqual(hidden(`[${word}]`), '[…]', word);
+  }
+  watch('POST', '/session/S/keys').sent(Buffer.from(JSON.stringify({ padding: 'x'.repeat(200000), text: 'farbehind1' })));
+  assert.strictEqual(hidden('[farbehind1]'), '[…]');
+  watch('POST', '/session/nobody/keys').sent(Buffer.from(JSON.stringify({ text: 'strayword' })));
+  assert.strictEqual(hidden('[strayword]'), '[…]');
+});
+
+test('clipboard and shell commands type too', () => {
+  const { watch, hidden } = registering();
+  const base64 = (text) => Buffer.from(text).toString('base64');
+  const script = (name, args) => ['/execute/sync', { script: `mobile: ${name}`, args: [args] }];
+  const cases = {
+    'clip-android': script('setClipboard', { content: base64('clip-android') }),
+    'clip-iphone': script('setPasteboard', { content: 'clip-iphone' }),
+    'clip-old': ['/appium/device/set_clipboard', { content: base64('clip-old') }],
+    'shell words': script('shell', { command: 'input', args: ['text', 'shell%swords'] }),
+    'shell-line': script('shell', { command: 'input keyboard text "shell-line"' }),
+  };
+  for (const [word, [path, body]] of Object.entries(cases)) {
+    const data = Buffer.from(JSON.stringify(body));
+    assert.strictEqual(watch.types('POST', `/session/S${path}`, data), true, word);
+    watch('POST', `/session/S${path}`).sent(data);
+    assert.strictEqual(hidden(`[${word}]`), '[…]', word);
+  }
+  const no = (path, body) => watch.types('POST', `/session/S${path}`, Buffer.from(JSON.stringify(body)));
+  assert.deepStrictEqual([no('/actions', { actions: [{ type: 'pointer', actions: [] }] }), no(...script('shell', { command: 'ls' })),
+    no('/element/e1/click', {})], [false, false, false]);
+});
+
+test('an answer "invalid session id" makes the session doubted', () => {
+  const { watch, doubted } = registering();
+  const seen = watch('GET', '/session/S/source');
+  seen.head(404, {});
+  seen.got(Buffer.from(JSON.stringify({ value: { error: 'invalid session id' } })));
+  seen.end();
+  assert.deepStrictEqual(doubted, ['S']);
+});
+
+test('"mobile: keys" with {key} objects is typing: known before it is sent, a named key writes nothing', () => {
+  const { watch, hidden } = registering();
+  const body = Buffer.from(JSON.stringify({ script: 'mobile: keys', args: [{ keys: [...'obj', { key: 'e' }, { key: 'c', modifierFlags: 2 },
+    'XCUIKeyboardKeyReturn', { key: 'XCUIKeyboardKeyTab' }] }] }));
+  assert.strictEqual(watch.types('POST', '/session/S/execute/sync', body), true);
+  watch('POST', '/session/S/execute/sync').sent(body);
+  assert.strictEqual(hidden('[objec] [obje]'), '[…] [obje]');
+  watch('POST', '/session/S/execute/sync').sent(Buffer.from(JSON.stringify({ script: 'mobile: keys', args: [{ keys: [{ key: 'q' }, 'z', 'XCUIKeyboardKeyReturn'] }] })));
+  assert.strictEqual(hidden('[qz]'), '[…]');
+});
+
+const keyActions = (...values) => ['/actions', { actions: [{ type: 'key', id: 'k', actions: values.map((value) => ({ type: 'keyDown', value })) }] }];
+const send = (watch, [url, body]) => {
+  const seen = watch('POST', `/session/S${url}`);
+  seen.sent(Buffer.from(JSON.stringify(body)));
+  seen.head(200, {});
+  seen.got(Buffer.from(JSON.stringify({ value: null })));
+  seen.end();
+};
+
+test('special keys in /actions separate texts, a held Shift does not', () => {
+  const { watch, hidden } = registering();
+  send(watch, keyActions(...'login', '\ue004', ...'pa', '\ue008', 'S', '\ue008', 'sw'));
+  assert.strictEqual(hidden('[login] [paSsw]'), '[…] […]');
+});
+
+test('Backspace and Android key 67 take a character away, and do not end what is typed', () => {
+  const press = (keycode) => ['/appium/device/press_keycode', { keycode }];
+  const script = (name, args) => ['/execute/sync', { script: `mobile: ${name}`, args: [args] }];
+  const ways = {
+    keycode: press(67),
+    pressKey: script('pressKey', { keycode: 67 }),
+    keys: ['/keys', { value: ['\ue003'] }],
+    'mobile: keys': script('keys', { keys: ['XCUIKeyboardKeyDelete'] }),
+    actions: keyActions('\ue003'),
+  };
+  for (const [way, del] of Object.entries(ways)) {
+    const { watch, hidden } = registering();
+    for (const value of 'wordX') send(watch, ['/keys', { value: [value] }]);
+    send(watch, del);
+    for (const value of 'ab') send(watch, ['/keys', { value: [value] }]);
+    assert.strictEqual(hidden('[wordab]'), '[…]', way);
+  }
+});
+
+test('an event is of the phone that was there when its request arrived', () => {
+  let phone = 'A';
+  const got = [];
+  const watch = createWatcher({ sessions: { platformOf: () => 'ios', learn: () => {}, belongs: () => true },
+    phoneOf: () => phone, emit: (p, kind, text, id) => got.push([kind, id]) });
+  const rows = [
+    ['/session/S/back', {}, 200, { value: null }, 'back'],
+    ['/session/S/element/e1/click', {}, 500, { value: { error: 'unknown error', message: 'no' } }, 'failed'],
+    ['/session', { capabilities: { alwaysMatch: { platformName: 'iOS' } } }, 200, { value: { sessionId: 'N', capabilities: {} } }, 'session'],
+    ['/session', { capabilities: { alwaysMatch: { platformName: 'iOS' } } }, 500, { value: { message: 'no' } }, 'failed'],
+  ];
+  for (const [url, body, status, answer, kind] of rows) {
+    phone = 'A';
+    const one = watch('POST', url);
+    one.sent(Buffer.from(JSON.stringify(body)));
+    phone = 'B';
+    one.head(status, {});
+    one.got(Buffer.from(JSON.stringify(answer)));
+    got.length = 0;
+    one.end();
+    assert.strictEqual(got.at(-1)[0], kind, url);
+    assert.ok(got.every(([, id]) => id === 'A'), `${url} ${JSON.stringify(got)}`);
+  }
 });

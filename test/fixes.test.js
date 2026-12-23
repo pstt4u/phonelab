@@ -10,6 +10,7 @@ const { createLogWriter, logFiles } = require('../lib/log-writer');
 const { createAndroidCheck } = require('../lib/android');
 const { createAppNames } = require('../lib/app-names');
 const { createWatcher } = require('../lib/actions');
+const { createTyped } = require('../lib/typed');
 const { createFeed } = require('../lib/feed');
 const { createInput, commands } = require('../lib/input');
 const { createLives } = require('../lib/life');
@@ -42,13 +43,13 @@ test('what the user types is told to the watcher, so it stays out of names', asy
   lives.see('android', 'SERIAL');
   const input = createInput({
     lives,
-    control: { owns: () => true },
+    control: { owns: () => true, turn: () => 0 },
     sessions: { current: () => ({ id: 's1' }) },
     request: async () => ({ code: 200 }),
-    typed: (sid, text) => told.push([sid, text]),
+    typed: (p, text) => told.push([p, text]),
   });
   await input('android', 'a', { type: 'text', text: 'hunter2' });
-  assert.deepStrictEqual(told, [['s1', 'hunter2']]);
+  assert.deepStrictEqual(told, [['android', 'hunter2']]);
 });
 
 test('iPhone errors: only the app in front and crash reports that name it', () => {
@@ -217,7 +218,9 @@ function watcher() {
   const feed = createFeed({ file: path.join(os.devNull) });
   const got = [];
   const shown = [];
+  const typed = createTyped();
   const watch = createWatcher({
+    typed,
     sessions: { platformOf: () => 'android', learn: () => {} },
     emit: (p, kind, text) => { got.push([kind, text]); shown.push(feed.add(p, kind, text)); },
   });
@@ -231,7 +234,7 @@ function watcher() {
     seen.end();
     return got.slice(from);
   };
-  return { run, watch, shown };
+  return { run, watch, typed, shown };
 }
 
 test('failed is told for actions only', () => {
@@ -269,7 +272,7 @@ test('keys that write characters are typing with no code, the others have names'
 });
 
 test('a target found by a text that was typed is shown without the text', () => {
-  const { run, watch } = watcher();
+  const { run, typed } = watcher();
   const tap = (value) => {
     const id = `id${value.length}x`;
     run('POST', '/element', { using: 'xpath', value: `//*[@text="${value}"]` }, 200, { [EL]: id });
@@ -282,7 +285,7 @@ test('a target found by a text that was typed is shown without the text', () => 
   // Key by key, and by hand on the page.
   for (const keycode of [43, 44, 45]) run('POST', '/appium/device/press_keycode', { keycode }); // o p q
   assert.strictEqual(tap('opq'), '…');
-  watch.typed('S', 'byhand1');
+  typed.add('android', 'byhand1');
   assert.strictEqual(tap('byhand1'), '…');
 });
 

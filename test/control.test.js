@@ -156,7 +156,7 @@ test('input: only the page in control, only valid bodies, one after another', as
   const sent = [];
   const input = createInput({
     lives: connected(),
-    control: { owns: (p, page) => page === owner },
+    control: { owns: (p, page) => page === owner, turn: () => 0 },
     sessions: { current: () => ({ id: 's1' }) },
     request: async (method, url, body, options) => {
       sent.push({ method, url, body, options });
@@ -178,7 +178,7 @@ test('input: only the page in control, only valid bodies, one after another', as
   sent.length = 0;
   const tapped = createInput({
     lives: connected(),
-    control: { owns: (p, page) => page === owner },
+    control: { owns: (p, page) => page === owner, turn: () => 0 },
     sessions: { current: () => ({ id: 's1' }) },
     request: async (method, url) => {
       sent.push(url);
@@ -230,4 +230,92 @@ test('a stream that comes back gets the whole grace period again', async () => {
   assert.ok(f.control.held('ios'), 'the first timer is gone');
   await wait(40);
   assert.strictEqual(f.control.held('ios'), false);
+});
+
+test('the turn grows when the phone is taken, also from another page, not by giving back or by a take that fails', async () => {
+  const f = make();
+  const settle = async (page, how = 'resolve') => {
+    const taken = f.control.take('ios', page).catch(() => {});
+    await f.tick();
+    f.waiting.shift()?.[how](how === 'reject' ? new Error('no') : 's');
+    await taken;
+    return f.control.turn('ios');
+  };
+  assert.strictEqual(f.control.turn('ios'), 0);
+  assert.strictEqual(await settle('a', 'reject'), 0);
+  assert.strictEqual(await settle('a'), 1);
+  assert.strictEqual(await settle('a'), 1);
+  assert.strictEqual(await settle('b'), 2);
+  f.control.release('ios');
+  assert.strictEqual(f.control.turn('ios'), 2);
+  assert.strictEqual(await settle('b'), 3);
+  assert.strictEqual(f.control.turn('android'), 0);
+});
+
+test('input: what waited while the phone was given back, or while another page had it, is not sent', async () => {
+  for (const between of [['give', 'a'], ['take', 'b']]) {
+    const control = createControl({ ensure: () => Promise.resolve(), emit: () => {} });
+    const sent = [];
+    let go;
+    const input = createInput({ control, lives: connected(), sessions: { current: () => ({ id: 's1' }) },
+      request: (method, url) => { sent.push(url); return sent.length > 1 ? Promise.resolve({ code: 200 }) : new Promise((resolve) => { go = () => resolve({ code: 200 }); }); } });
+    await control.take('ios', 'a');
+    const first = input('ios', 'a', { type: 'button', name: 'enter' });
+    const second = input('ios', 'a', { type: 'button', name: 'delete' });
+    await new Promise(setImmediate);
+    if (between[0] === 'give') control.giveBack('ios', 'a');
+    else await control.take('ios', 'b');
+    await control.take('ios', 'a');
+    go();
+    assert.deepStrictEqual([await first, await second, sent.length], [null, 'no-control', 1], between[0]);
+  }
+});
+
+test('input: the typed text is told for the phone, before it is sent; a paste as a text of its own', async () => {
+  const control = createControl({ ensure: () => Promise.resolve(), emit: () => {} });
+  const order = [];
+  const input = createInput({ control, lives: connected(), sessions: { current: () => ({ id: 's1' }) },
+    typed: (p, text, { fragment }) => order.push(`${p} ${text}${fragment ? ' fragment' : ''}`), request: async () => { order.push('sent'); return { code: 200 }; } });
+  await control.take('ios', 'a');
+  await input('ios', 'a', { type: 'text', text: 'pw', paste: false });
+  await input('ios', 'a', { type: 'text', text: 'clip', paste: true });
+  assert.deepStrictEqual(order, ['ios pw fragment', 'sent', 'ios clip', 'sent']);
+});
+
+// The table of what may happen between the headers of /api/input and its body.
+test('R2: an input is judged by the turn, the page and the connection of when its request arrived', async () => {
+  const lives = createLives();
+  const control = createControl({ ensure: () => Promise.resolve(), emit: () => {} });
+  const sent = [];
+  const input = createInput({ control, lives, sessions: { current: () => ({ id: 's' }) },
+    request: async (method, url) => { sent.push(url); return { code: 200, value: {} }; } });
+  const key = { type: 'button', name: 'enter' };
+  const rows = [
+    ['nothing happens', () => {}, null],
+    ['the phone is given back', () => control.giveBack('ios', 'a'), 'no-control'],
+    ['given back and taken again', async () => { control.giveBack('ios', 'a'); await control.take('ios', 'a'); }, 'no-control'],
+    ['another page takes it and gives it back to this one', async () => { await control.take('ios', 'b'); await control.take('ios', 'a'); }, 'no-control'],
+    ['the phone starts over', async () => { lives.renew('ios'); await control.take('ios', 'a'); }, 'no-control'],
+    ['another life with control kept', () => lives.renew('ios'), 'no-control'],
+    ['the phone is gone', () => lives.see('ios', null), 'no-control'],
+  ];
+  for (const [name, happens, result] of rows) {
+    lives.see('ios', 'UDID');
+    await control.take('ios', 'a');
+    const token = input.arrive('ios', 'a');
+    await happens();
+    sent.length = 0;
+    assert.strictEqual(await input('ios', 'a', key, token), result, name);
+    assert.strictEqual(sent.length, result ? 0 : 1, name);
+    control.releaseAll();
+  }
+  // Without a token it is taken at the call.
+  await control.take('ios', 'a');
+  lives.see('ios', 'UDID');
+  assert.strictEqual(await input('ios', 'a', key), null);
+  // No phone at arrival.
+  lives.see('ios', null);
+  const token = input.arrive('ios', 'a');
+  lives.see('ios', 'UDID');
+  assert.strictEqual(await input('ios', 'a', key, token), 'no-control');
 });

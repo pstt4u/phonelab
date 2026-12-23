@@ -128,7 +128,7 @@ test('odd "created" of a session does not throw', async () => {
 
 function typist(lives, picture) {
   const f = { sent: [], size: { width: 400, height: 800 }, gate: null, owner: true };
-  f.input = createInput({ lives, picture, control: { owns: () => f.owner }, sessions: { current: () => ({ id: 's1' }) },
+  f.input = createInput({ lives, picture, control: { owns: () => f.owner, turn: () => 0 }, sessions: { current: () => ({ id: 's1' }) },
     request: async (method, url) => {
       f.sent.push(url.replace('/session/s1', ''));
       if (f.gate) await f.gate;
@@ -185,7 +185,7 @@ test('a tap after a turn lands by the new size', async () => {
   const bodies = [];
   let now = { key: 'tall', landscape: false };
   let size = { width: 400, height: 800 };
-  const input = createInput({ lives: connected(), picture: () => now, control: { owns: () => true }, sessions: { current: () => ({ id: 's' }) },
+  const input = createInput({ lives: connected(), picture: () => now, control: { owns: () => true, turn: () => 0 }, sessions: { current: () => ({ id: 's' }) },
     request: async (method, url, body) => { if (body) bodies.push(body); return { code: 200, value: size }; } });
   await input('ios', 'a', TAP);
   now = { key: 'wide', landscape: true };
@@ -286,17 +286,24 @@ test('the Android phone in use beats another of the same state', () => {
   assert.strictEqual(pickAndroid(list('A device'), 'B').serial, 'A');
 });
 
-test('the link tells each launch of WDA, and at the end kills the devicectl that still runs', () => {
+test('the link tells each launch of WDA, and at the end kills the devicectl that still runs', async () => {
   let launches = 0;
   const killed = [];
   const proxy = { kill: () => {}, on: () => {}, stderr: null, exitCode: null, signalCode: null };
   let probe;
-  const link = createPhoneLink({ spawn: () => proxy, execFile: (c, args) => ({ kill: (signal) => killed.push(`${args[2]} ${signal}`) }),
+  const link = createPhoneLink({ spawn: () => proxy, execFile: (c, args, options, done) => {
+    // The list that is read before a launch answers; the launch hangs.
+    if (args[2] === 'info') setImmediate(done, null, '', '');
+    return { kill: (signal) => killed.push(`${args[2]} ${signal}`) };
+  },
     probe: () => ({ then: (done) => { probe = done; } }), now: () => 0, log: () => {}, readFile: () => '', jsonFile: () => null, env: {},
     onLaunch: () => { launches += 1; } });
   const want = { udid: 'U', bundleId: 'b' };
   link.tick(want);
   for (let i = 0; i < 3; i += 1) { link.tick(want); probe('dead'); }
+  // Told when it is sent, which is after the list.
+  assert.strictEqual(launches, 0);
+  await new Promise((r) => setImmediate(() => setImmediate(r)));
   assert.strictEqual(launches, 1);
   link.kill();
   assert.deepStrictEqual(killed, ['process SIGKILL']);
@@ -452,11 +459,12 @@ test('summary: what is not of the day of saving has its date', async (t) => {
 });
 
 test('summary: after another phone took the place, the errors are only its own', async (t) => {
-  const { at, feed, errors } = clocked(t);
+  let phone = 'A';
+  const { at, feed, errors } = clocked(t, { phoneOf: () => phone });
   const old = feed.add('ios', 'appError', { app: 'Shop', message: 'OLD' });
   at.now += 24 * HOUR;
-  feed.forgetErrors('ios');
-  assert.match(await errors(), /Errors since 09:00;[\s\S]*None seen/);
+  phone = 'B';
+  assert.match(await errors(), /## Errors\n\nNone seen/);
   assert.strictEqual(feed.get(old.id), old, 'its row is still known');
   assert.notStrictEqual(feed.add('ios', 'appError', { app: 'Shop', message: 'OLD' }).id, old.id);
 });
@@ -485,6 +493,14 @@ test('redaction: the key codes that the phone server logs', () => {
   const out = createRedactor()(lines.map((l) => `12-22 10:00:00.000 ${l}`)).join('\n');
   assert.ok(!/\[\d|code -?\d|modifier \d/.test(out), out);
   assert.match(out, /Pressing keycodes \[…\]\./);
+});
+
+test('redaction: lines of an app are never cut, commands that type are, only in the log of Appium', () => {
+  const app = ["E/AndroidRuntime( 7): Cannot convert 'abc' to Date", 'E/AndroidRuntime( 7): at com.shop.Dates', 'D/Shop( 7): Pressing keycodes [4]'].map((l) => `12-22 10:00:00.000 ${l}`);
+  assert.deepStrictEqual(createRedactor()(app), app);
+  const command = "2026-12-22 10:00:00:000 - [ADB] Running '/sdk/adb -P 5037 -s X shell input text correct%shorse%sbattery'";
+  assert.strictEqual(createRedactor({ commands: true })([command])[0], "2026-12-22 10:00:00:000 - [ADB] Running '/sdk/adb -P 5037 -s X shell input text …");
+  assert.strictEqual(createRedactor()([command])[0], command);
 });
 
 test('phone-app.log: nothing that was read from an earlier phone', async (t) => {

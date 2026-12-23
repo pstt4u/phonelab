@@ -12,7 +12,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 function rig() {
   // hold: devicectl commands of Stop wait for done(). lateKill: a killed launch does not close at once.
   const r = { time: 0, proxies: [], launches: [], terminated: [], lists: 0, probes: [], logs: [], files: {}, processes: [],
-    hold: false, held: [], lateKill: false, terminateFails: false, timeouts: [] };
+    hold: false, held: [], lateKill: false, terminateFails: false, listFails: false, timeouts: [], removed: [], dir: [] };
   const spawn = (cmd, args) => {
     assert.strictEqual(cmd, 'iproxy');
     const child = new EventEmitter();
@@ -32,30 +32,47 @@ function rig() {
         ok(pid = 42) { this.done = true; r.files[file] = { result: { process: { processIdentifier: pid } } }; cb(null, '', ''); },
         fail(stderr) { this.done = true; cb(new Error('Command failed'), '', stderr); },
         kill() { this.killed = true; if (!r.lateKill) setImmediate(() => { if (!this.done) this.fail('killed'); }); } };
+      launch.fail = function fail(stderr) { this.done = true; cb(Object.assign(new Error('Command failed'), { killed: !!this.killed }), '', stderr); };
       r.launches.push(launch);
+      r.onSend?.(udid);
       return launch;
     }
     let failed = null;
     r.timeouts.push(opts.timeout);
     if (args[3] === 'terminate') {
       r.terminated.push([udid, Number(args[args.indexOf('--pid') + 1])]);
+      r.onTerminate?.(udid, r.terminated.at(-1)[1]);
       if (r.terminateFails) failed = new Error('Command failed');
-    } else { r.lists += 1; r.files[file] = { result: { runningProcesses: r.processes } }; }
-    if (r.hold) r.held.push(() => cb(failed, '', ''));
+    } else {
+      // The list that every launch reads first is not counted.
+      if (String(file).includes('wda-before')) r.before = [...r.processes];
+      else r.lists += 1;
+      r.files[file] = { result: { runningProcesses: r.processesOf ? r.processesOf(udid) : r.processes } };
+      if (r.listFails) failed = new Error('Command failed');
+    }
+    if (r.holdBefore && String(file).includes('wda-before')) r.heldBefore = () => cb(failed, '', '');
+    else if (r.hold && !String(file).includes('wda-before')) r.held.push(() => cb(failed, '', ''));
     else setImmediate(cb, failed, '', '');
     return { kill() {} };
   };
-  r.link = createPhoneLink({
+  r.make = () => createPhoneLink({
     spawn, execFile,
+    writeFile: (file, text) => { r.files[file] = JSON.parse(text); },
     probe: () => new Promise((resolve) => r.probes.push(resolve)),
     now: () => r.time,
     log: (line) => r.logs.push(line),
     readFile: (file) => JSON.stringify(r.files[file]),
     jsonFile: (name) => `/fake/${name}.json`,
     env: {},
+    onLaunch: () => { r.renewed = (r.renewed || 0) + 1; },
+    removeFile: (file) => { r.removed.push(file); delete r.files[file]; },
+    listDir: () => r.dir,
   });
-  r.tick = async (want = PHONE) => { r.link.tick(want); await flush(); };
-  r.answer = async (result) => { r.probes.shift()(result); await flush(); };
+  r.link = r.make();
+  r.record = () => (r.files['/fake/wda-launched.json'] || {}).launched;
+  // Twice: a launch reads the list of processes before it is sent.
+  r.tick = async (want = PHONE) => { r.link.tick(want); await flush(); await flush(); };
+  r.answer = async (result) => { r.probes.shift()(result); await flush(); await flush(); };
   // One tick and the answer to the probe it sends.
   r.step = async (result, want = PHONE) => { await r.tick(want); assert.strictEqual(r.probes.length, 1, 'a probe is expected'); await r.answer(result); };
   r.state = () => r.link.status().state;
@@ -263,15 +280,22 @@ test('stop: terminates the launched pid, kills iproxy', async () => {
   assert.strictEqual(r.state(), 'off');
 });
 
-test('stop: a reused WDA is found in the process list', async () => {
+const RUNNER = 'file:///x/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner';
+const OTHER_APP = { processIdentifier: 5, executable: 'file:///x/Other.app/Other' };
+const runner = (pid) => ({ processIdentifier: pid, executable: RUNNER });
+// A link that launched its WDA and reached it.
+async function launched(r, pid) {
+  await r.toLaunching();
+  r.launches[0].ok(pid);
+  await r.step('ok');
+}
+
+test('stop: a WDA that realtap did not launch is left alone', async () => {
   const r = rig();
-  r.processes = [
-    { processIdentifier: 5, executable: 'file:///x/Other.app/Other' },
-    { processIdentifier: 9, executable: 'file:///x/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner' },
-  ];
+  r.processes = [OTHER_APP, runner(9)];
   await r.toReady();
   await r.link.stop();
-  assert.deepStrictEqual(r.terminated, [['UDID-A', 9]]);
+  assert.deepStrictEqual([r.terminated, r.lists], [[], 0]);
 });
 
 test('stop during a launch: kills it, waits until it closed, then ends WDA', async () => {
@@ -285,17 +309,19 @@ test('stop during a launch: kills it, waits until it closed, then ends WDA', asy
   assert.strictEqual(r.launches[0].killed, true);
   assert.strictEqual(done, false);
   assert.strictEqual(r.lists, 0);
+  r.processes = [...r.processes, runner(77)];
   r.launches[0].fail('killed');
   await stopped;
-  assert.deepStrictEqual(r.terminated, [['UDID-A', 9]]);
+  assert.deepStrictEqual(r.terminated, [['UDID-A', 77]], '9 was there before the launch');
 });
 
 test('stop: every devicectl command gets 8 s', async () => {
   const r = rig();
-  r.processes = [{ processIdentifier: 9, executable: 'file:///x/WebDriverAgentRunner-Runner.app/WebDriverAgentRunner-Runner' }];
-  await r.toReady();
+  r.processes = [runner(9)];
+  await launched(r, 9);
+  r.terminateFails = true;
   await r.link.stop();
-  assert.deepStrictEqual(r.timeouts, [8000, 8000]);
+  assert.deepStrictEqual(r.timeouts, [8000, 8000, 8000, 8000]);
 });
 
 test('stop: when terminate by pid fails, the process list is used', async () => {
@@ -310,7 +336,7 @@ test('stop: when terminate by pid fails, the process list is used', async () => 
 
 test('stop: one operation, everybody waits for it, nothing is started meanwhile', async () => {
   const r = rig();
-  await r.toReady();
+  await launched(r, 9);
   r.hold = true;
   const done = [];
   r.link.stop().then(() => done.push('first'));
@@ -319,7 +345,7 @@ test('stop: one operation, everybody waits for it, nothing is started meanwhile'
   for (let i = 0; i < 5; i += 1) await r.tick();
   assert.strictEqual(r.proxies.length, 1);
   assert.strictEqual(r.probes.length, 0);
-  assert.strictEqual(r.lists, 1);
+  assert.strictEqual(r.terminated.length, 1);
   assert.deepStrictEqual(done, []);
   r.held.shift()();
   await flush();
@@ -328,12 +354,354 @@ test('stop: one operation, everybody waits for it, nothing is started meanwhile'
   assert.strictEqual(r.proxies.length, 2);
 });
 
-test('stop: a WDA that only timed out is ended too', async () => {
+test('stop: a WDA that only timed out is not ours either', async () => {
   const r = rig();
+  r.processes = [runner(9)];
   await r.tick();
   await r.step('timeout');
   await r.link.stop();
-  assert.strictEqual(r.lists, 1);
+  assert.deepStrictEqual([r.terminated, r.lists], [[], 0]);
+});
+
+test('stop: by pid fails, only the same pid of the list is ended', async () => {
+  const r = rig();
+  await launched(r, 77);
+  r.terminateFails = true;
+  r.processes = [OTHER_APP, runner(9)];
+  await r.link.stop();
+  assert.deepStrictEqual(r.terminated, [['UDID-A', 77]], 'another WDA is not ours');
+  assert.deepStrictEqual(r.record(), {}, 'ours is gone');
+});
+
+test('the record: a new server ends what a killed one left, after looking it up', async () => {
+  const r = rig();
+  await launched(r, 77);
+  assert.deepStrictEqual(r.record(), { 'UDID-A': 77 });
+  r.processes = [OTHER_APP, runner(77)];
+  await r.make().stop();
+  assert.deepStrictEqual([r.lists, r.terminated], [1, [['UDID-A', 77]]]);
+  assert.deepStrictEqual(r.record(), {});
+});
+
+test('the record: a pid that is no WDA of the list any more is not ended', async () => {
+  const r = rig();
+  await launched(r, 77);
+  r.processes = [{ ...OTHER_APP, processIdentifier: 77 }, runner(9)];
+  await r.make().stop();
+  assert.deepStrictEqual([r.lists, r.terminated], [1, []]);
+  assert.deepStrictEqual(r.record(), {});
+});
+
+test('the record: the entry of an unplugged phone stays until it is there again', async () => {
+  const r = rig();
+  await launched(r, 77);
+  r.terminateFails = true;
+  r.listFails = true;
+  await r.link.stop();
+  assert.deepStrictEqual(r.record(), { 'UDID-A': 77 });
+  r.terminateFails = false;
+  r.listFails = false;
+  r.terminated.length = 0;
+  await r.link.stop();
+  assert.deepStrictEqual(r.terminated, [['UDID-A', 77]]);
+  assert.deepStrictEqual(r.record(), {});
+});
+
+test('a launch that ended with an error and was not killed by us is not ours, whatever it says', async () => {
+  for (const said of ['the application is not installed', 'some error nobody knows', 'killed']) {
+    const r = rig();
+    r.processes = [runner(9)];
+    await r.toLaunching();
+    assert.deepStrictEqual(r.record(), {}, 'no pid, no record');
+    r.launches[0].fail(said);
+    // Somebody else starts one at that moment.
+    r.processes = [runner(9), runner(31)];
+    await flush();
+    assert.deepStrictEqual(r.record(), {}, said);
+    await r.link.stop();
+    assert.deepStrictEqual([r.terminated, r.lists], [[], 0], said);
+  }
+});
+
+test('a launch that was cut off by Stop is ours: found by the list', async () => {
+  const r = rig();
+  await r.toLaunching();
+  r.processes = [runner(9)];
+  await r.link.stop();
+  assert.deepStrictEqual(r.terminated, [['UDID-A', 9]]);
+});
+
+// The launch runs into the 90 s limit; "after" is what runs on the phone then.
+async function overLimit(before, after) {
+  const r = rig();
+  r.processes = before;
+  await r.toLaunching();
+  r.processes = after;
+  r.time += 90000;
+  await r.tick();
+  await flush();
+  assert.strictEqual(r.state(), 'failed');
+  assert.strictEqual(r.lists, 1, 'read once');
+  return r;
+}
+
+test('after the 90 s limit a WDA that was not there before is ours by its pid', async () => {
+  const r = await overLimit([runner(9)], [runner(9), runner(31)]);
+  assert.deepStrictEqual(r.record(), { 'UDID-A': 31 });
+  r.processes = [runner(9), runner(31)];
+  await r.link.stop();
+  assert.deepStrictEqual(r.terminated, [['UDID-A', 31]]);
+});
+
+test('after the 90 s limit with no new WDA the entry is dropped', async () => {
+  for (const after of [[runner(9)], [OTHER_APP], [runner(31), runner(32)]]) {
+    const r = await overLimit([runner(9)], after);
+    assert.deepStrictEqual(r.record(), {});
+    await r.link.stop();
+    assert.deepStrictEqual(r.terminated, []);
+  }
+});
+
+test('Stop while the list before a launch is read: nothing is launched', async () => {
+  const r = rig();
+  r.holdBefore = true;
+  await r.tick();
+  await r.dead();
+  assert.deepStrictEqual([r.state(), r.launches.length, r.record()], ['launching', 0, undefined]);
+  let done = false;
+  const stopped = r.link.stop().then(() => { done = true; });
+  await flush();
+  assert.strictEqual(done, false, 'waits for the command');
+  r.heldBefore();
+  await stopped;
+  assert.deepStrictEqual([r.launches.length, r.terminated], [0, []]);
+});
+
+// Turns of the event loop until the condition holds.
+async function until(done, what) {
+  for (let i = 0; i < 100 && !done(); i += 1) await flush();
+  assert.ok(done(), what);
+}
+
+// The launch is decided on, the list before it is not read yet. r.heldBefore() lets it arrive.
+async function beforeList(r, first = async () => { await r.tick(); await r.dead(); }) {
+  r.holdBefore = true;
+  await first();
+  assert.deepStrictEqual([r.state(), r.launches.length], ['launching', 0]);
+}
+
+async function listArrives(r) {
+  r.holdBefore = false;
+  r.heldBefore();
+  await flush();
+  await flush();
+}
+
+test('the list before a launch: a probe that says ok, or busy, in the meantime means nothing is sent', async () => {
+  for (const [answer, state] of [['ok', 'ready'], ['timeout', 'off']]) {
+    const r = rig();
+    await beforeList(r);
+    await r.step(answer);
+    assert.strictEqual(r.state(), state, answer);
+    await listArrives(r);
+    assert.deepStrictEqual([r.launches.length, r.record(), r.renewed, r.state()], [0, {}, undefined, state], answer);
+    // Dead later: one launch.
+    await r.dead();
+    assert.strictEqual(r.launches.length, 1, answer);
+  }
+});
+
+test('the list before a launch: a probe that says dead changes nothing, the launch is sent once', async () => {
+  const r = rig();
+  await beforeList(r);
+  await r.dead(4);
+  await listArrives(r);
+  assert.deepStrictEqual([r.launches.length, r.renewed], [1, 1]);
+});
+
+test('the list before a launch: Retry on a busy WDA still launches, on one that answers ok it does not', async () => {
+  for (const [answer, count] of [['timeout', 1], ['ok', 0]]) {
+    const r = rig();
+    await r.toReady();
+    r.link.retry();
+    await beforeList(r, async () => { await r.tick(); await r.step('timeout'); });
+    await r.step(answer);
+    await listArrives(r);
+    assert.strictEqual(r.launches.length, count, answer);
+  }
+});
+
+test('the list before a launch: nothing is sent after the 90 s limit, another phone, unplugged or Retry', async () => {
+  const events = {
+    limit: async (r) => { r.time += 90000; await r.tick(); },
+    other: (r) => r.tick(OTHER),
+    unplugged: (r) => r.tick(null),
+    retry: async (r) => r.link.retry(),
+    kill: async (r) => r.link.kill(),
+  };
+  for (const [name, event] of Object.entries(events)) {
+    const r = rig();
+    await beforeList(r);
+    await event(r);
+    await listArrives(r);
+    assert.deepStrictEqual([r.launches.length, r.record()], [0, {}], name);
+  }
+});
+
+test('a launch ended by the limit of execFile, ready meanwhile: no entry without a pid', async () => {
+  for (const [fresh, record] of [[[], {}], [[runner(31)], { 'UDID-A': 31 }]]) {
+    const r = rig();
+    r.processes = [runner(9)];
+    await r.toLaunching();
+    await r.step('ok');
+    r.processes = [runner(9), ...fresh];
+    r.launches[0].killed = true; // by execFile itself
+    r.launches[0].fail('');
+    await until(() => r.lists === 1, 'the list is read');
+    await flush();
+    assert.deepStrictEqual([r.record(), r.state()], [record, 'ready']);
+    await r.link.stop();
+    assert.deepStrictEqual(r.terminated, fresh.map((p) => ['UDID-A', p.processIdentifier]));
+  }
+});
+
+test('a launch cut off by another phone, unplugged or Retry leaves no entry without a pid', async () => {
+  for (const event of [(r) => r.tick(OTHER), (r) => r.tick(null), async (r) => r.link.retry()]) {
+    const r = rig();
+    r.processes = [runner(9)];
+    await r.toLaunching();
+    await event(r);
+    await until(() => r.lists === 1, 'the list is read');
+    await flush();
+    assert.deepStrictEqual(r.record(), {});
+    await r.link.stop();
+    assert.deepStrictEqual(r.terminated, []);
+  }
+});
+
+test('the end of the server during a launch: no list is read, the pid of the one before stays on record', async () => {
+  for (const older of [null, 77]) {
+    const r = rig();
+    if (older) {
+      await launched(r, older);
+      await r.dead();
+    } else await r.toLaunching();
+    r.link.kill();
+    await flush();
+    await flush();
+    assert.deepStrictEqual([r.record(), r.lists], [older ? { 'UDID-A': 77 } : {}, 0]);
+  }
+});
+
+test('a renewal while Stop reads the list: nothing is ended and nothing comes back', async () => {
+  for (const fails of [false, true]) {
+    const r = rig();
+    await launched(r, 77);
+    r.terminateFails = true;
+    r.processes = [runner(77)];
+    r.hold = true;
+    r.listFails = fails;
+    const stopped = r.link.stop();
+    await until(() => r.held.length === 1, 'terminate');
+    r.held.shift()();
+    await until(() => r.held.length === 1, 'the list');
+    r.link.forget('UDID-A');
+    r.held.shift()();
+    await stopped;
+    assert.deepStrictEqual([r.terminated.length, r.record()], [1, {}]);
+  }
+});
+
+test('a renewal while Stop ends the WDA of the list, which fails: the entry does not come back', async () => {
+  const r = rig();
+  await launched(r, 77);
+  r.terminateFails = true;
+  r.processes = [runner(77)];
+  r.hold = true;
+  const stopped = r.link.stop();
+  for (const what of ['terminate', 'the list']) {
+    await until(() => r.held.length === 1, what);
+    r.held.shift()();
+  }
+  await until(() => r.held.length === 1, 'terminate again');
+  r.link.forget('UDID-A');
+  r.held.shift()();
+  await stopped;
+  assert.deepStrictEqual(r.record(), {});
+});
+
+test('the lists of processes are removed once read, also when the command failed or the server ends', async () => {
+  const lists = (r) => r.removed.filter((f) => !f.includes('wda-launch.')).map((f) => f.slice('/fake/'.length));
+  for (const fails of [false, true]) {
+    const r = rig();
+    r.listFails = fails;
+    await r.toLaunching();
+    r.time = 90000;
+    await r.tick();
+    await until(() => r.removed.length === (fails ? 2 : 3), 'removed');
+    assert.deepStrictEqual(lists(r), fails ? ['wda-before-UDID-A.json'] : ['wda-before-UDID-A.json', 'wda-after-UDID-A.json']);
+    r.removed.length = 0;
+    await r.link.stop();
+  }
+  const r = rig();
+  await launched(r, 77);
+  r.terminateFails = true;
+  r.removed.length = 0;
+  await r.link.stop();
+  assert.deepStrictEqual(lists(r), ['wda-processes-UDID-A.json']);
+  const k = rig();
+  await beforeList(k);
+  k.link.kill();
+  assert.deepStrictEqual(lists(k), ['wda-before-UDID-A.json']);
+});
+
+test('the lists an older run left are removed at the first tick, other files are not', async () => {
+  const r = rig();
+  r.dir = ['wda-before-X.json', 'wda-after-X.json', 'wda-processes-X.json', 'wda-launched.json', 'wda-launch.json', 'devices.json', 'children.json'];
+  assert.deepStrictEqual(r.removed, [], 'a second server gets no tick');
+  await r.tick(null);
+  await r.tick(null);
+  assert.deepStrictEqual(r.removed, ['/fake/wda-before-X.json', '/fake/wda-after-X.json', '/fake/wda-processes-X.json']);
+});
+
+test('a renewal drops the entry', async () => {
+  const r = rig();
+  await launched(r, 77);
+  r.link.forget('UDID-A');
+  await r.link.stop();
+  assert.deepStrictEqual([r.terminated, r.record()], [[], {}]);
+});
+
+test('retry: a healthy WDA is left alone', async () => {
+  const r = rig();
+  await r.toReady();
+  r.link.retry();
+  await r.tick();
+  assert.strictEqual(r.proxies.length, 2, 'a new iproxy');
+  await r.step('ok');
+  assert.deepStrictEqual([r.state(), r.launches.length, r.terminated.length], ['ready', 0, 0]);
+});
+
+test('retry: a WDA that is busy or gone is launched again at once', async () => {
+  for (const answer of ['timeout', 'dead']) {
+    const r = rig();
+    await r.toReady();
+    r.link.retry();
+    await r.tick();
+    await r.step(answer);
+    assert.deepStrictEqual([r.state(), r.launches.length], ['launching', 1], answer);
+  }
+});
+
+test('retry: an iproxy that does not listen yet says nothing about the WDA', async () => {
+  const r = rig();
+  await r.toReady();
+  r.link.retry();
+  await r.tick();
+  await r.step('refused');
+  assert.strictEqual(r.launches.length, 0);
+  await r.step('timeout');
+  assert.strictEqual(r.launches.length, 1);
 });
 
 test('a probe answer from a dead iproxy is ignored', async () => {
@@ -544,6 +912,7 @@ test('random sequences keep the guarantees', async () => {
         r.probes.shift()(event);
       }
       await flush();
+      await flush();
       if (r.proxies.length > proxies) resets = 0;
       if (r.probes.length > probes - (answered ? 1 : 0)) owners.push(r.proxies[r.proxies.length - 1]);
 
@@ -573,6 +942,232 @@ test('random sequences keep the guarantees', async () => {
   }
   for (const e of ['tick', 'time', 'want', 'ok', 'dead', 'timeout', 'refused', 'stop', 'restart', 'command-done', 'tick-during-stop',
     'launch-ok', 'launch-fail', 'exit', 'port-busy', 'was-ready', 'relaunched', 'broken']) {
+    assert.ok(seen.has(e), `never happened: ${e}`);
+  }
+});
+
+test('a launch that failed gives the older entry back: its pid is looked up before it is ended', async () => {
+  const r = rig();
+  await r.toLaunching();
+  r.launches[0].ok(77);
+  await flush();
+  await r.step('ok');
+  // The phone was started over, and is locked. 77 is something else now.
+  await r.dead();
+  assert.strictEqual(r.launches.length, 2);
+  r.launches[1].fail('Unable to launch because the device was not, or could not be, unlocked. Locked');
+  await flush();
+  assert.strictEqual(r.reason(), 'locked');
+  await r.link.stop();
+  assert.deepStrictEqual([r.lists, r.terminated], [1, []]);
+});
+
+// The table of R3. A launch ends in one of these ways; "told" is the pid that it names.
+const ENDS = {
+  'by itself, well': async (r, told) => { r.launches.at(-1).ok(told); },
+  'by itself, with an error': async (r) => { r.launches.at(-1).fail('boom'); },
+  'the 90 s limit': async (r) => { r.time += 90000; await r.tick(); },
+  Stop: async (r) => { r.link.stop(); },
+  'another phone': async (r) => { await r.tick(OTHER); },
+  unplugged: async (r) => { await r.tick(null); },
+  Retry: async (r) => { r.link.retry(); },
+};
+const ROWS = [
+  // told, before, after (null: unreadable), ended by Stop
+  { told: 77, before: [], after: [], ended: [77] },
+  { told: 77, before: null, after: [9], ended: [77] },
+  { before: [9], after: [9, 77], ended: [77] },
+  { before: [9], after: [9], ended: [] },
+  { before: [], after: [9], ended: [9] },
+  { before: null, after: [9], ended: [] },
+  { before: [9], after: [77, 78], ended: [] },
+  { before: [9], after: null, ended: [] },
+];
+
+test('R3: whose WDA it is, for every row of the table and every end of a launch', async () => {
+  for (const [name, finish] of Object.entries(ENDS)) {
+    for (const row of ROWS) {
+      // A launch that tells a pid does it by ending well.
+      if (row.told && name !== 'by itself, well') continue;
+      const what = `${name}: ${JSON.stringify(row)}`;
+      const r = rig();
+      const show = (pids) => { r.listFails = pids === null; r.processes = (pids || []).map(runner); };
+      show(row.before);
+      r.holdBefore = true;
+      await r.tick();
+      await r.dead();
+      r.holdBefore = false;
+      r.heldBefore();
+      await flush();
+      await flush();
+      assert.strictEqual(r.launches.length, 1, what);
+      show(row.after);
+      await finish(r, row.told || null);
+      for (let i = 0; i < 5; i += 1) await flush();
+      // What the phone has when Stop looks.
+      show(row.told ? [row.told] : row.after);
+      await r.link.stop();
+      // A launch that failed by itself started nothing: what is new is of somebody else.
+      assert.deepStrictEqual(r.terminated.map(([, pid]) => pid), name === 'by itself, with an error' ? [] : row.ended, what);
+    }
+  }
+});
+
+test('R3: during a launch the pid of the one before is on record, and it is looked up before it is ended', async () => {
+  const r = rig();
+  await launched(r, 77);
+  await r.dead();
+  assert.deepStrictEqual([r.launches.length, r.record()], [2, { 'UDID-A': 77 }]);
+  r.processes = [{ ...OTHER_APP, processIdentifier: 77 }];
+  r.launches[1].fail('boom');
+  await flush();
+  assert.deepStrictEqual(r.record(), { 'UDID-A': 77 }, 'the older entry stays');
+  await r.link.stop();
+  assert.deepStrictEqual([r.lists, r.terminated], [1, []], '77 is another program now');
+});
+
+test('R3: after the phone went away a pid is looked up first, also one that came after a Stop', async () => {
+  for (const [name, away] of [['unplugged', (r) => r.tick(null)], ['another phone', (r) => r.tick(OTHER)]]) {
+    const r = rig();
+    await launched(r, 77);
+    r.processes = [{ ...OTHER_APP, processIdentifier: 77 }];
+    await away(r);
+    await r.link.stop();
+    assert.deepStrictEqual([r.lists, r.terminated], [1, []], name);
+  }
+  // The phone goes away while the Stop that could not end it runs.
+  const r = rig();
+  await launched(r, 77);
+  r.terminateFails = true;
+  r.listFails = true;
+  r.hold = true;
+  const stopped = r.link.stop();
+  await until(() => r.held.length === 1, 'terminate');
+  await r.tick(null);
+  r.held.shift()();
+  await until(() => r.held.length === 1, 'the list');
+  r.held.shift()();
+  await stopped;
+  Object.assign(r, { hold: false, terminateFails: false, listFails: false, terminated: [] });
+  r.processes = [{ ...OTHER_APP, processIdentifier: 77 }];
+  await r.link.stop();
+  assert.deepStrictEqual(r.terminated, []);
+});
+
+test('R3: a launch that was cut off because the phone went away: its pid is looked up before it is ended', async () => {
+  for (const [name, away] of [['unplugged', (r) => r.tick(null)], ['another phone', (r) => r.tick(OTHER)]]) {
+    const r = rig();
+    await r.toLaunching();
+    r.processes = [runner(31)];
+    await away(r);
+    await until(() => r.record()['UDID-A'] === 31, 'found by the list');
+    r.processes = [{ ...OTHER_APP, processIdentifier: 31 }];
+    await r.link.stop();
+    assert.deepStrictEqual([r.lists, r.terminated], [2, []], name);
+  }
+});
+
+test('R3: a record without a pid of an older version is dropped', async () => {
+  const r = rig();
+  r.files['/fake/wda-launched.json'] = { launched: { 'UDID-A': null, 'UDID-B': 5 } };
+  r.processes = [runner(9), runner(5)];
+  await r.make().stop();
+  assert.deepStrictEqual([r.terminated, r.record()], [[['UDID-B', 5]], {}]);
+  assert.strictEqual(r.lists, 1, 'the phone of the dropped entry is not asked');
+});
+
+test('R3: a renewal during a launch: what it tells afterwards is not kept', async () => {
+  for (const told of [31, null]) {
+    const r = rig();
+    await r.toLaunching();
+    r.link.forget('UDID-A');
+    r.processes = [runner(31)];
+    r.launches[0].ok(told);
+    for (let i = 0; i < 5; i += 1) await flush();
+    await r.link.stop();
+    assert.deepStrictEqual([r.terminated, r.record()], [[], {}], String(told));
+  }
+});
+
+test('R3: random order: what was there before a launch, or is of somebody else, is never ended', async () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 600; seed += 1) {
+    const rnd = mulberry32(seed);
+    const pick = (list) => list[Math.floor(rnd() * list.length)];
+    const r = rig();
+    r.hold = true;
+    // What runs on each phone: pid -> {ours, app}.
+    const phones = { 'UDID-A': new Map(), 'UDID-B': new Map() };
+    const trail = [];
+    let pid = 100;
+    const bad = [];
+    const freed = []; // pids of ours that are free again
+    r.processesOf = (udid) => [...phones[udid]].map(([id, one]) => (one.app ? { ...OTHER_APP, processIdentifier: id } : runner(id)));
+    r.onSend = (udid) => {
+      // --terminate-existing: ours ends, and another program may get its pid.
+      for (const [id, one] of phones[udid]) {
+        if (!one.ours) continue;
+        phones[udid].delete(id);
+        if (rnd() < 0.5) { phones[udid].set(id, { app: true }); seen.add('pid-reused'); }
+      }
+    };
+    r.onTerminate = (udid, id) => {
+      const one = phones[udid].get(id);
+      if (one && !one.ours) bad.push(id);
+      if (one && one.ours) seen.add('ended-ours');
+      if (!r.terminateFails) phones[udid].delete(id);
+    };
+    const start = (udid) => { phones[udid].set(pid += 1, { ours: true }); return pid; };
+    let want = PHONE;
+    for (let i = 0; i < 250; i += 1) {
+      const events = ['tick', 'tick', 'tick', 'tick', 'time'];
+      const open = r.launches.filter((l) => !l.done);
+      if (rnd() < 0.08) events.push('want');
+      if (rnd() < 0.08) events.push('stop', 'retry');
+      if (rnd() < 0.1) events.push('lists-fail', 'lists-work', 'terminate-fails', 'terminate-works', 'lists-work', 'terminate-works');
+      if (r.probes.length) events.push('ok', 'timeout', 'dead', 'dead', 'dead');
+      if (open.length) events.push('told', 'silent-started', 'silent-nothing', 'fail-nothing');
+      if (r.held.length) events.push('command-done', 'command-done', 'command-done');
+      // Nobody else starts one while a launch may still be looked for (that is the limit of the rule).
+      if (!open.length && !r.held.length && r.state() !== 'launching') events.push('foreign');
+      const event = pick(events);
+      trail.push(event);
+      seen.add(event);
+      const lists = r.lists;
+      if (event === 'time') r.time += pick([1000, 10000, 90000]);
+      else if (event === 'want') {
+        want = pick([PHONE, OTHER, null]);
+        // Unplugged and plugged in again: the pids start over. Not while a command is on its way: that one would
+        // fail, and this rig answers it with what was there when it was sent.
+        if (!want && !r.held.length) {
+          for (const udid of Object.keys(phones)) {
+            for (const id of phones[udid].keys()) phones[udid].set(id, { app: true });
+          }
+          seen.add('restarted');
+        }
+        r.link.tick(want);
+      } else if (event === 'stop') r.link.stop();
+      else if (event === 'retry') r.link.retry();
+      else if (event === 'lists-fail') r.listFails = true;
+      else if (event === 'lists-work') r.listFails = false;
+      else if (event === 'terminate-fails') r.terminateFails = true;
+      else if (event === 'terminate-works') r.terminateFails = false;
+      else if (event === 'foreign') phones[pick(Object.keys(phones))].set(pid += 1, {});
+      else if (event === 'command-done') r.held.shift()();
+      else if (event === 'tick') r.link.tick(want);
+      else if (event === 'told') { const l = pick(open); l.ok(start(l.udid)); }
+      else if (event === 'silent-started') { const l = pick(open); start(l.udid); l.fail('killed'); }
+      else if (event === 'silent-nothing') pick(open).ok(null);
+      else if (event === 'fail-nothing') pick(open).fail('Locked');
+      else r.probes.shift()(event);
+      await flush();
+      await flush();
+      if (r.lists > lists) seen.add(r.listFails ? 'unreadable' : 'read');
+      assert.deepStrictEqual(bad, [], `seed ${seed}: ended ${bad} after ${trail.slice(-15).join(' ')}`);
+    }
+  }
+  for (const e of ['time', 'want', 'stop', 'retry', 'lists-fail', 'terminate-fails', 'foreign', 'command-done', 'told',
+    'silent-started', 'silent-nothing', 'fail-nothing', 'pid-reused', 'restarted', 'ended-ours', 'unreadable', 'read']) {
     assert.ok(seen.has(e), `never happened: ${e}`);
   }
 });
