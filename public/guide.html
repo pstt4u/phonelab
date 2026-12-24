@@ -162,8 +162,8 @@ section:target .note{background:var(--card)}
 <section id="install">
 <h3 data-l="en">3. Install</h3>
 <h3 data-l="ru" lang="ru">3. Установить</h3>
-<ol data-l="en"><li>Open the <b>phonelab</b> folder in Finder and double-click <b>install.command</b>. If macOS refuses, right-click it, then <b>Open</b>.</li><li>It checks Node.js and installs what is missing: Appium, its drivers, Appium Inspector and the iPhone tools (with Homebrew).</li><li>It asks for the <b>WebDriverAgent bundle ID</b> (the ID of the iPhone helper app). The first time just press <b>Enter</b>, do <a href="#wda">step 4</a>, run install.command again and type the ID.</li><li>At the end <b>PhoneLab</b> appears in the Applications folder in your home folder. That is the app that opens PhoneLab.</li></ol>
-<ol data-l="ru" lang="ru"><li>Открой папку <b>phonelab</b> в Finder и дважды щёлкни файл <b>install.command</b>. Если macOS не разрешает его открыть, щёлкни файл правой кнопкой и выбери <b>Открыть</b>.</li><li>Установщик проверит Node.js и установит всё, чего не хватает: Appium и его драйверы, Appium Inspector и инструменты для iPhone (через Homebrew).</li><li>Установщик попросит <b>bundle ID WebDriverAgent</b>. Это идентификатор вспомогательного приложения для iPhone. При первом запуске его ещё нет, поэтому нажми <b>Enter</b> и выполни <a href="#wda">шаг 4</a>. Затем запусти install.command снова и введи идентификатор.</li><li>Когда установка закончится, в папке «Программы» внутри твоей домашней папки появится приложение <b>PhoneLab</b>. Оно запускает PhoneLab.</li></ol>
+<ol data-l="en"><li>Open the <b>phonelab</b> folder in Finder and double-click <b>install.command</b>. If macOS refuses, right-click it, then <b>Open</b>.</li><li>It checks Node.js and installs what is missing: Appium, its drivers, Appium Inspector and the iPhone tools (with Homebrew).</li><li>At the end <b>PhoneLab</b> appears in the Applications folder in your home folder. That is the app that opens PhoneLab.</li></ol>
+<ol data-l="ru" lang="ru"><li>Открой папку <b>phonelab</b> в Finder и дважды щёлкни файл <b>install.command</b>. Если macOS не разрешает его открыть, щёлкни файл правой кнопкой и выбери <b>Открыть</b>.</li><li>Установщик проверит Node.js и установит всё, чего не хватает: Appium и его драйверы, Appium Inspector и инструменты для iPhone (через Homebrew).</li><li>Когда установка закончится, в папке «Программы» внутри твоей домашней папки появится приложение <b>PhoneLab</b>. Оно запускает PhoneLab.</li></ol>
 <p data-l="en">Appium install fails with <b>EACCES</b>: run this and start install.command again.</p>
 <p data-l="ru" lang="ru">Если установка Appium завершилась ошибкой <b>EACCES</b>, выполни эту команду и запусти install.command снова.</p>
 <div class="cmd"><pre tabindex="0">sudo chown -R $(whoami) ~/.npm</pre><button type="button" class="copy"></button></div>
@@ -171,11 +171,10 @@ section:target .note{background:var(--card)}
 <section id="wda">
 <h3 data-l="en">4. The iPhone helper app (WebDriverAgent)</h3>
 <h3 data-l="ru" lang="ru">4. Вспомогательное приложение для iPhone (WebDriverAgent)</h3>
-<p data-l="en">It is signed with your Apple ID once. While it works, the phone shows “Automation Running”. Open its project (the installer does this for you):</p>
-<p data-l="ru" lang="ru">Через это приложение PhoneLab управляет iPhone. Его нужно один раз подписать своим Apple ID в Xcode. Пока приложение работает, на экране iPhone видна надпись «Automation Running». Установщик открывает проект сам. Открыть его вручную можно командой:</p>
-<div class="cmd"><pre tabindex="0">appium driver run xcuitest open-wda</pre><button type="button" class="copy"></button></div>
-<ol data-l="en"><li>In Xcode click the blue <b>WebDriverAgent</b> project, pick the target <b>WebDriverAgentRunner</b>, open <b>Signing &amp; Capabilities</b>.</li><li>Tick <b>Automatically manage signing</b> and choose your Apple ID as <b>Team</b>.</li><li>Change <b>Bundle Identifier</b> to your own, e.g. <code>com.yourname.WebDriverAgentRunner</code>, and write it down.</li><li>If <b>WebDriverAgentLib</b> shows a signing error, choose the same Team there.</li><li>At the top pick your iPhone as the device and <b>WebDriverAgentRunner</b> as the scheme.</li><li><b>Product → Test</b> (Cmd + U). If the Mac asks for your password for the signing key, enter it and click <b>Always Allow</b>.</li><li>The phone says “Untrusted Developer”: <a href="#untrusted">trust it</a> and run Product → Test again.</li><li>When the phone shows “Automation Running”, click <b>Stop</b> in Xcode. The app stays on the phone.</li></ol>
-<ol data-l="ru" lang="ru"><li>В Xcode выбери слева синий значок проекта <b>WebDriverAgent</b>, затем цель <b>WebDriverAgentRunner</b> и вкладку <b>Signing &amp; Capabilities</b>.</li><li>Включи <b>Automatically manage signing</b> и выбери свой Apple ID в поле <b>Team</b>.</li><li>Замени <b>Bundle Identifier</b> на свой, например <code>com.yourname.WebDriverAgentRunner</code>, и запиши его: он понадобится установщику.</li><li>Если у цели <b>WebDriverAgentLib</b> показана ошибка подписи, выбери для неё тот же Team.</li><li>Вверху окна выбери схему <b>WebDriverAgentRunner</b> и свой iPhone.</li><li>Запусти <b>Product → Test</b> (Cmd + U). Если Mac попросит пароль для доступа к ключу подписи, введи его и нажми <b>Always Allow</b>.</li><li>На iPhone появится сообщение «Ненадёжный разработчик». <a href="#untrusted">Разреши запуск приложения</a> и снова выбери Product → Test.</li><li>Когда на iPhone появится надпись «Automation Running», нажми <b>Stop</b> в Xcode. Приложение останется на телефоне.</li></ol>
+<p data-l="en">PhoneLab controls the iPhone through this small app. It has to be signed with your Apple ID, and PhoneLab does it for you. While the app works, the phone shows “Automation Running”.</p>
+<p data-l="ru" lang="ru">Через это небольшое приложение PhoneLab управляет iPhone. Его нужно подписать твоим Apple ID, и PhoneLab делает это сам. Пока приложение работает, на экране iPhone видна надпись «Automation Running».</p>
+<ol data-l="en"><li>Open <b>PhoneLab</b> and pick the iPhone on the left. The page shows the step that you are at and goes on by itself when it is done.</li><li>In <b>Xcode → Settings → Apple Accounts</b> add your Apple ID, if it is not there.</li><li>Press <b>Sign and install</b>. It takes 1–3 minutes. If the Mac asks for your password for the signing key, enter it and click <b>Always Allow</b>.</li><li>If the iPhone says “Untrusted Developer”, <a href="#untrusted">trust it</a>. Then its screen appears on the page.</li></ol>
+<ol data-l="ru" lang="ru"><li>Открой <b>PhoneLab</b> и выбери iPhone слева. Страница покажет, какой шаг сейчас нужно сделать. Когда он выполнен, она сама перейдёт к следующему.</li><li>Если твоего Apple ID ещё нет в Xcode, добавь его в разделе <b>Xcode → Settings → Apple Accounts</b>.</li><li>Нажми <b>Подписать и установить</b>. Это займёт 1–3 минуты. Если Mac попросит пароль для доступа к ключу подписи, введи его и нажми <b>Всегда разрешать</b>.</li><li>Если на iPhone появится сообщение «Ненадёжный разработчик», <a href="#untrusted">разреши запуск приложения</a>. После этого на странице появится экран телефона.</li></ol>
 </section>
 <section id="android">
 <h3 data-l="en">Android</h3>
@@ -206,11 +205,11 @@ section:target .note{background:var(--card)}
 <h3 data-l="ru" lang="ru">Подключить ИИ</h3>
 <h4 data-l="en">Connect an AI with MCP</h4>
 <h4 data-l="ru" lang="ru">Подключить ИИ через MCP</h4>
-<p data-l="en">The easiest way: the AI gets ready tools (look at the screen, tap, type, swipe, read logs, save evidence). For Claude Code, run this once:</p>
-<p data-l="ru" lang="ru">Это самый простой способ. ИИ получает готовые команды: посмотреть на экран, нажать, ввести текст, пролистать, прочитать логи, сохранить скриншот и логи. Чтобы подключить Claude Code, один раз выполни команду:</p>
+<p data-l="en">The easiest way: the AI gets ready tools (look at the screen, tap, type, swipe, read logs, save evidence). On the page press <b>Set up</b> beside <b>AI</b>, then <b>Connect</b> beside your app. If it was open, quit it with Cmd + Q and open it again; in Claude Code and Codex start a new session. To do the same by hand for Claude Code, run this once:</p>
+<p data-l="ru" lang="ru">Это самый простой способ. ИИ получает готовые команды: посмотреть на экран, нажать, ввести текст, пролистать, прочитать логи, сохранить скриншот и логи. На странице в строке <b>ИИ</b> нажми <b>Настроить</b>, а затем <b>Подключить</b> рядом со своим приложением. Если оно было открыто, закрой его через Cmd + Q и открой снова, а в Claude Code и Codex начни новую сессию. Чтобы подключить Claude Code вручную, один раз выполни команду:</p>
 <div class="cmd"><pre tabindex="0">claude mcp add --transport http --scope user phonelab http://localhost:4800/mcp</pre><button type="button" class="copy"></button></div>
-<p data-l="en">Other apps that take a server address (Cursor, Codex and so on) need the URL <code>http://localhost:4800/mcp</code>. In JSON settings:</p>
-<p data-l="ru" lang="ru">В других программах, например Cursor или Codex, укажи адрес MCP-сервера <code>http://localhost:4800/mcp</code>. Если настройки хранятся в формате JSON, добавь в них:</p>
+<p data-l="en">Other apps that take a server address, such as Cursor, need the URL <code>http://localhost:4800/mcp</code>. In JSON settings:</p>
+<p data-l="ru" lang="ru">В других программах, например в Cursor, укажи адрес MCP-сервера <code>http://localhost:4800/mcp</code>. Если настройки хранятся в формате JSON, добавь в них:</p>
 <div class="cmd"><pre tabindex="0">{
   "mcpServers": {
     "phonelab": {
@@ -219,8 +218,32 @@ section:target .note{background:var(--card)}
     }
   }
 }</pre><button type="button" class="copy"></button></div>
-<p data-l="en">PhoneLab must be running. While you have the control, the AI can look but not touch.</p>
-<p data-l="ru" lang="ru">Во время работы ИИ PhoneLab должен быть запущен. Пока телефоном управляешь ты, ИИ видит экран, но не может ничего нажать или ввести.</p>
+<p data-l="en">For Codex, in the file <code>~/.codex/config.toml</code>:</p>
+<p data-l="ru" lang="ru">Для Codex добавь в файл <code>~/.codex/config.toml</code>:</p>
+<div class="cmd"><pre tabindex="0">[mcp_servers.phonelab]
+url = "http://localhost:4800/mcp"</pre><button type="button" class="copy"></button></div>
+<p data-l="en">For VS Code, in its <code>mcp.json</code> (command “MCP: Open User Configuration”):</p>
+<p data-l="ru" lang="ru">Для VS Code добавь в файл <code>mcp.json</code> (его открывает команда «MCP: Open User Configuration»):</p>
+<div class="cmd"><pre tabindex="0">{
+  "servers": {
+    "phonelab": {
+      "type": "http",
+      "url": "http://localhost:4800/mcp"
+    }
+  }
+}</pre><button type="button" class="copy"></button></div>
+<p data-l="en">Claude Desktop starts a small program instead (Settings → Developer → Edit Config). Put in the path that <code>which node</code> prints in Terminal, and the path of your PhoneLab folder:</p>
+<p data-l="ru" lang="ru">Claude Desktop вместо адреса запускает небольшую программу (Settings → Developer → Edit Config). Подставь путь, который покажет в Терминале команда <code>which node</code>, и путь к своей папке PhoneLab:</p>
+<div class="cmd"><pre tabindex="0">{
+  "mcpServers": {
+    "phonelab": {
+      "command": "/path/to/node",
+      "args": ["/path/to/phonelab/lib/stdio-bridge.mjs", "http://localhost:4800/mcp"]
+    }
+  }
+}</pre><button type="button" class="copy"></button></div>
+<p data-l="en">PhoneLab must be running. Start it before the AI app: if the AI does not see the tools, quit the app and open it again. While you have the control, the AI can look but not touch.</p>
+<p data-l="ru" lang="ru">Во время работы ИИ PhoneLab должен быть запущен. Запускай его раньше, чем приложение с ИИ. Если ИИ не видит инструментов, закрой приложение и открой снова. Пока телефоном управляешь ты, ИИ видит экран, но не может ничего нажать или ввести.</p>
 <ul data-l="en"><li>When the AI taps an element by its name, it must give the whole name. With a part of a name PhoneLab taps nothing and returns the list of candidates. The AI can also tap a point of the screen.</li><li>The AI sees what ordinary fields hold (the first 60 characters) and every text on the screen. Of a password field it sees only the length. PhoneLab does not write down what was typed: in the feed, in its notes and errors, and in the logs that the AI reads, a typed text is shown as …. The app under test may write it into the log of the phone itself. Those lines stay in the log files as the app wrote them, and in the answers to the AI a text is replaced only where it is found whole: that is not a promise. A screenshot shows the screen as it is.</li><li>If the phone did not answer an action, the AI is told that it may have been done and to look before it repeats it.</li></ul>
 <ul data-l="ru" lang="ru"><li>Когда ИИ нажимает на элемент по названию, он должен указать его полностью. Если указана лишь часть, PhoneLab ничего не нажимает и возвращает список подходящих элементов. Ещё ИИ может нажать на любую точку экрана.</li><li>ИИ видит все тексты на экране и первые 60 символов в обычных полях. У поля с паролем ему видна только длина.</li><li>PhoneLab не записывает введённый текст. В списке действий, в сообщениях PhoneLab и в логах, которые читает ИИ, вместо него стоит «…».</li><li>Тестируемое приложение может само записать введённый текст в лог телефона. В файлах лога такие строки сохраняются без изменений. В ответах ИИ PhoneLab скрывает введённый текст, если находит его целиком, но полностью это не гарантируется.</li><li>На скриншоте экран виден как есть, со всеми данными.</li><li>Если телефон не ответил на команду, ИИ получает предупреждение: действие могло выполниться, поэтому перед повтором нужно проверить экран.</li></ul>
 <h4 data-l="en">Appium, without MCP</h4>
@@ -290,8 +313,8 @@ section:target .note{background:var(--card)}
 <section id="expired">
 <h3 data-l="en">The iPhone stopped connecting: the signature expired</h3>
 <h3 data-l="ru" lang="ru">iPhone перестал подключаться: закончилась подпись</h3>
-<ul data-l="en"><li>PhoneLab puts a small helper app on the iPhone; it does the taps. With a free Apple ID its signature lasts <b>7 days</b>.</li><li>Keep the iPhone on the cable and unlocked and press <b>Renew</b>. It takes from a few seconds to 3 minutes. The button is always there: on the left, under <b>State</b>, next to <b>iPhone signature</b>. The lamp turns yellow when 2 days or less are left, and red when the signature has expired.</li><li>If PhoneLab says that the date did not move, Apple gave no new signature yet: renew again after the old one runs out.</li><li>Renewing does not work: unlock the iPhone, check the cable and the internet and press <b>Renew</b> again. If that does not help, press <b>Open in Xcode</b> in the message and repeat <a href="#wda">step 4</a>.</li></ul>
-<ul data-l="ru" lang="ru"><li>Чтобы управлять iPhone, PhoneLab устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает <b>7 дней</b>, после этого подпись нужно продлить.</li><li>Подключи iPhone кабелем, разблокируй его и нажми <b>Продлить</b> слева, в разделе <b>Состояние</b>. Продление занимает от нескольких секунд до 3 минут.</li><li>Индикатор подписи становится жёлтым, когда осталось 2 дня или меньше, и красным, когда срок истёк.</li><li>Если продлить не получилось, проверь кабель и интернет, разблокируй iPhone и попробуй ещё раз. Если это не помогло, нажми в сообщении <b>Открыть в Xcode</b> и повтори <a href="#wda">шаг 4</a>.</li><li>Если PhoneLab сообщает, что дата не изменилась, Apple пока не выдала новую подпись. Продли её ещё раз, когда закончится старая.</li></ul>
+<ul data-l="en"><li>PhoneLab puts a small helper app on the iPhone; it does the taps. With a free Apple ID its signature lasts <b>7 days</b>.</li><li>Keep the iPhone on the cable and unlocked and press <b>Renew</b>. It takes from a few seconds to 3 minutes. The button is always there: on the left, under <b>State</b>, next to <b>iPhone signature</b>. The lamp turns yellow when 2 days or less are left, and red when the signature has expired.</li><li>If PhoneLab says that the date did not move, Apple gave no new signature yet: renew again after the old one runs out.</li><li>Renewing does not work: unlock the iPhone, check the cable and the internet and press <b>Renew</b> again. If that does not help, check in <b>Xcode → Settings → Apple Accounts</b> that your Apple ID is signed in, then press <b>Renew</b> again.</li></ul>
+<ul data-l="ru" lang="ru"><li>Чтобы управлять iPhone, PhoneLab устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает <b>7 дней</b>, после этого подпись нужно продлить.</li><li>Подключи iPhone кабелем, разблокируй его и нажми <b>Продлить</b> слева, в разделе <b>Состояние</b>. Продление занимает от нескольких секунд до 3 минут.</li><li>Индикатор подписи становится жёлтым, когда осталось 2 дня или меньше, и красным, когда срок истёк.</li><li>Если продлить не получилось, проверь кабель и интернет, разблокируй iPhone и попробуй ещё раз. Если это не помогло, проверь в разделе <b>Xcode → Settings → Apple Accounts</b>, что вход в Apple ID выполнен, и снова нажми <b>Продлить</b>.</li><li>Если PhoneLab сообщает, что дата не изменилась, Apple пока не выдала новую подпись. Продли её ещё раз, когда закончится старая.</li></ul>
 </section>
 <section id="untrusted">
 <h3 data-l="en">“Untrusted Developer” on the iPhone</h3>

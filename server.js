@@ -27,6 +27,8 @@ const { createPhoneLogs, createAppErrors, panelWants, appLines, FULL_KEEP, HEADS
 const { createLogWriter, logFiles, lineSplitter, appendLog, writeLogFile, childOutput, closeOutput } = require('./lib/log-writer');
 const { iosState, androidState, iosPresent, androidPresent, createWanted } = require('./lib/phones');
 const { createDownloads, createSaver } = require('./lib/downloads');
+const { aiApps } = require('./lib/ai-apps');
+const { iphoneSetup, seenIphone, xcodeTeams, newBundle, signFailure } = require('./lib/setup');
 const { createMcp } = require('./lib/mcp');
 const { createTools, createScaler } = require('./lib/mcp-tools');
 
@@ -42,7 +44,7 @@ const PORT = config.port || 4800;
 const APPIUM_PORT = config.appiumPort || 4723;
 const PHONE_PORT = config.wdaPort || WDA_PORT; // the Mac side of the phone link
 const MJPEG_PORT = config.mjpegPort || 9110;
-const timing = { front: 3000, sync: 2000, keep: 20000, silent: 75000, closed: 8000, hold: 6000, profiles: 60 * 60 * 1000,
+const timing = { front: 3000, sync: 2000, keep: 20000, silent: 75000, closed: 8000, hold: 6000, setup: 4000, profiles: 60 * 60 * 1000,
   prune: 24 * 60 * 60 * 1000, ...config.timing };
 const children = createChildren(path.join(RUN, 'children.json'));
 const LOG_FILES = {
@@ -135,12 +137,23 @@ function pruneHistory() {
   } catch {}
 }
 
+// Homebrew may have chosen the Command Line Tools, which have no iPhone tools, though Xcode is there. Then Xcode is
+// named to what we start, and only to that. Looked up each time: Xcode may be installed while we run.
+function developerDir() {
+  const xcode = path.join(config.xcodeApp || '/Applications/Xcode.app', 'Contents/Developer');
+  let chosen = '';
+  try { chosen = fs.readlinkSync(config.xcodeLink || '/var/db/xcode_select_link'); } catch {}
+  return !process.env.DEVELOPER_DIR && chosen.includes('CommandLineTools') && fs.existsSync(xcode) ? xcode : null;
+}
+
 function toolEnv() {
   const extra = [path.dirname(config.nodeBin)];
   if (config.androidHome) extra.push(path.join(config.androidHome, 'platform-tools'));
   const env = { ...process.env, PATH: `${extra.join(':')}:${process.env.PATH || '/usr/bin:/bin'}:/opt/homebrew/bin:/usr/local/bin` };
   if (config.androidHome) { env.ANDROID_HOME = config.androidHome; env.ANDROID_SDK_ROOT = config.androidHome; }
   if (config.javaHome) env.JAVA_HOME = config.javaHome;
+  const xcode = developerDir();
+  if (xcode) env.DEVELOPER_DIR = xcode;
   return env;
 }
 
@@ -311,6 +324,7 @@ const checkIphone = createIphoneCheck({
     run('xcrun', ['devicectl', 'list', 'devices', '--json-output', out, '-q'], { timeout: 20000, env: toolEnv() }, (err) => {
       let devices = null;
       if (!err) { try { devices = JSON.parse(fs.readFileSync(out, 'utf8')).result.devices; } catch {} }
+      if (devices) setup.devices = devices;
       done(devices);
     });
   },
@@ -475,6 +489,7 @@ async function checkWda() {
     if (quitting) return;
     const p = await readProfile(file);
     if (!p || !p.appId || !p.expires) continue;
+    if (config.wdaTeam && p.team !== config.wdaTeam) continue; // a profile for all apps of another team is not ours
     const id = p.appId.slice(p.appId.indexOf('.') + 1);
     const matches = id === `${bundle}.xctrunner` || id === bundle || (id.endsWith('*') && bundle.startsWith(id.slice(0, -1)));
     if (!matches) continue;
@@ -495,13 +510,15 @@ function autoRenew() {
   autoRenewed = renewWda() === 'started';
 }
 
-function renewWda() {
+// first: { team, bundle, done(code) }, the first signing. Without it: the app that is there is signed again.
+function renewWda(first) {
   if (wdaRenew || wdaReading) return 'busy';
+  if (!first && !config.wdaBundleId) return 'no-wda';
   if (!device.udid || !device.connected || overWifi()) return 'no-iphone';
   freshLog('wda', '[PhoneLab] Renewing WebDriverAgent. Keep the iPhone unlocked and on the cable.\n');
   const out = childOutput(LOG_FILES.wda);
-  const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || '', config.wdaBundleId || ''],
-    { env: toolEnv(), stdio: ['ignore', out, out], detached: true }), true);
+  const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, first ? first.team : config.wdaTeam || wda.team || '', first ? first.bundle : config.wdaBundleId || ''],
+    { env: { ...toolEnv(), NODE_BIN: config.nodeBin, WDA_FIRST: first ? '1' : '' }, stdio: ['ignore', out, out], detached: true }), true);
   closeOutput(out);
   wdaRenew = proc;
   const { udid } = device;
@@ -512,28 +529,31 @@ function renewWda() {
       if (wdaRenew !== proc) return;
       appendLog(LOG_FILES.wda, code === 0
         ? '\n[PhoneLab] Done. WebDriverAgent is renewed.\n'
-        : `\n[PhoneLab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
+        : `\n[PhoneLab] ${first ? 'Signing' : 'Renewal'} failed (exit code ${code}). Read the lines above. Often the Apple ID in Xcode has to sign in again: Xcode, Settings, Apple Accounts.\n`);
+      if (first) { try { first.done(code); } catch { setup.failed = 'other'; } }
       wdaRenew = null;
       if (code === 0) link.forget(udid);
       wdaReading = true;
       checkWda().catch(() => {}).then(() => {
         wdaReading = false;
-        wdaLast = { at: Date.now(), result: code !== 0 ? 'failed' : (before && wda.expires === before ? 'same' : 'renewed') };
+        // The first signing is told of by its step.
+        if (!first) wdaLast = { at: Date.now(), result: code !== 0 ? 'failed' : (before && wda.expires === before ? 'same' : 'renewed') };
       });
     });
   };
   proc.on('exit', ended);
   proc.on('error', () => {
     if (proc.pid !== undefined) return;
+    if (first) setup.failed = 'other';
     wdaRenew = null;
-    wdaLast = { at: Date.now(), result: 'failed' };
+    if (!first) wdaLast = { at: Date.now(), result: 'failed' };
   });
   return 'started';
 }
 
 const link = createPhoneLink({
-  spawn: (...args) => children.add(spawn(...args)),
-  execFile,
+  spawn: (file, args, options) => children.add(spawn(file, args, { ...options, env: toolEnv() })),
+  execFile: (file, args, options, done) => execFile(file, args, { ...options, env: toolEnv() }, done),
   probe: () => probeStatus(PHONE_PORT),
   port: PHONE_PORT,
   mjpegPort: MJPEG_PORT,
@@ -545,6 +565,83 @@ const link = createPhoneLink({
   env: toolEnv(),
   onLaunch: () => lives.renew('ios'),
 });
+
+/* ---------- the first setup of the iPhone ---------- */
+
+// Kept beside what the installer wrote. A value of null takes the key out.
+function saveConfig(changes) {
+  const file = path.join(DIR, 'config.json');
+  const all = { ...JSON.parse(fs.readFileSync(file, 'utf8')), ...changes };
+  for (const k of Object.keys(all)) if (all[k] === null && k in changes) delete all[k];
+  fs.writeFileSync(`${file}.new`, JSON.stringify(all, null, 2), { mode: 0o600 });
+  fs.renameSync(`${file}.new`, file);
+  for (const k of Object.keys(changes)) config[k] = changes[k];
+}
+
+const setup = { tools: null, teams: null, devices: null, failed: null, looking: false };
+// Until a helper app is signed, and then until it has started for the first time.
+const inSetup = () => !config.wdaBundleId || !!config.wdaSetup;
+const setupPhone = () => seenIphone(setup.devices, device.udid);
+
+function setupView() {
+  if (!inSetup()) return null;
+  const { steps, now, done } = iphoneSetup({ tools: setup.tools, phone: setupPhone(), teams: setup.teams,
+    signing: { running: !!wdaRenew || wdaReading, failed: setup.failed }, bundle: config.wdaBundleId || null, link: linkStatus() });
+  return { steps, now, done, teams: setup.teams || [] };
+}
+
+const answers = (command, args) => new Promise((resolve) => {
+  run(command, args, { timeout: 15000, env: toolEnv() }, (err, out, errOut) => resolve({ ok: !err, code: err && err.code, out: String(out || ''), err: String(errOut || '') }));
+});
+
+// Looks only while the setup is not finished, and only at what is still missing.
+async function lookSetup() {
+  if (quitting || !inSetup() || setup.looking) return;
+  setup.looking = true;
+  try {
+    const t = setup.tools || {};
+    if (t.xcode !== 'ok') {
+      const x = await answers('xcodebuild', ['-version']);
+      const before = t.xcode;
+      t.xcode = x.ok ? 'ok' : /license/i.test(x.err + x.out) ? 'license' : 'none';
+      // The Appium of now was started without it.
+      if (x.ok && before && developerDir() && appiumServer.status === 'running' && !PLATFORMS.some((p) => sessions.inUse(p))) appiumServer.restart();
+    }
+    if (!t.project) t.project = !!(await answers('find', [path.join(os.homedir(), '.appium'), '-maxdepth', '8', '-name', 'WebDriverAgent.xcodeproj', '-type', 'd'])).out.trim();
+    // -h ends with 0 or a small number; 126 and up, or a signal, is a program that is missing or cannot start.
+    const starts = async (name) => { const r = await answers(name, ['-h']); return r.ok || (typeof r.code === 'number' && r.code < 126); };
+    if (!t.iproxy) t.iproxy = await starts('iproxy');
+    if (!t.syslog) t.syslog = await starts('idevicesyslog');
+    setup.tools = t;
+    // Other accounts may be added or removed in Xcode at any time.
+    const read = (key) => answers('/bin/sh', ['-c', 'defaults export com.apple.dt.Xcode - | plutil -extract "$0" json -o - -', key]);
+    let teams = await read('IDEProvisioningTeamByIdentifier');
+    if (!teams.ok) teams = await read('IDEProvisioningTeams'); // older Xcode
+    setup.teams = teams.ok ? xcodeTeams(teams.out) : [];
+    const view = setupView();
+    if (view && view.done && config.wdaSetup) saveConfig({ wdaSetup: null });
+  } catch {} finally { setup.looking = false; }
+}
+setInterval(lookSetup, timing.setup).unref();
+lookSetup();
+
+// The first signing: with an id of our own, which stays the same when it is tried again. One for each team: Apple
+// gives an id to one team only.
+function signFirst(team) {
+  if (wdaRenew || wdaReading) return 'busy';
+  if (!inSetup()) return 'not-now';
+  const known = setup.teams || [];
+  const chosen = team ? known.find((x) => x.id === team) : known.length === 1 && known[0];
+  if (!chosen) return 'choose-team';
+  const bundle = (config.wdaIds || {})[chosen.id] || newBundle();
+  saveConfig({ wdaIds: { ...config.wdaIds, [chosen.id]: bundle } });
+  want('ios');
+  setup.failed = null;
+  return renewWda({ team: chosen.id, bundle, done: (code) => {
+    if (code === 0) saveConfig({ wdaBundleId: bundle, wdaTeam: chosen.id, wdaSetup: true });
+    else { let log = ''; try { log = fs.readFileSync(LOG_FILES.wda, 'utf8'); } catch {} setup.failed = signFailure(log); }
+  } });
+}
 
 function overWifi() {
   return device.transport === 'localNetwork';
@@ -685,6 +782,20 @@ async function appiumReady() {
 }
 
 const downloads = createDownloads({ root: path.join(os.homedir(), 'Downloads') });
+const ai = aiApps({
+  home: os.homedir(),
+  appDirs: config.appDirs || ['/Applications', path.join(os.homedir(), 'Applications')],
+  binDirs: [...new Set([path.join(os.homedir(), '.local/bin'), path.join(os.homedir(), '.claude/local'), ...(toolEnv().PATH || '').split(':').filter(path.isAbsolute), '/opt/homebrew/bin', '/usr/local/bin'])],
+  url: `http://localhost:${PORT}/mcp`,
+  nodeBin: config.nodeBin,
+  bridge: path.join(DIR, 'lib/stdio-bridge.mjs'),
+  // In the home folder: Claude Code has settings for each folder too.
+  run: (file, args) => new Promise((resolve, reject) => {
+    // One that does not end when it is told to must not hold up the others.
+    const late = setTimeout(() => reject(new Error('timeout')), 25000);
+    execFile(file, args, { cwd: os.homedir(), env: toolEnv(), timeout: 20000 }, (err) => { clearTimeout(late); if (err) reject(err); else resolve(); });
+  }),
+});
 let counted = null;
 function fileCounts() {
   if (!counted || Date.now() - counted.at > 3000) counted = { at: Date.now(), value: downloads.counts() };
@@ -924,6 +1035,7 @@ function status(req, res, page) {
     iphoneLog: syslogMissing ? 'missing' : (phoneLogs.ios.on ? 'on' : 'off'),
     logMode,
     saveMode,
+    setup: setupView(),
     // Same host name as this page, or the browser counts the Inspector frame as another site.
     inspectorUrl: `http://${req.headers.host.split(':')[0]}:${APPIUM_PORT}/inspector`,
     capabilities: capabilities(),
@@ -974,6 +1086,7 @@ function get(req, res, url) {
   if (name === '/api/ping') return ok(res);
   const page = pageId(url);
   if (name === '/api/status') return status(req, res, page);
+  if (name === '/api/ai-apps') return sendJson(res, 200, { apps: ai.states() });
   if (name === '/api/screen') {
     const p = url.searchParams.get('p');
     control.seen(page);
@@ -1051,7 +1164,24 @@ const phoneRoutes = {
   '/api/log-mode': (req, res, p, url) => { setLogMode(p, url.searchParams.get('mode')); ok(res, { logMode }); },
 };
 
+const changeAi = (what) => (req, res, url) => {
+  ai[what](url.searchParams.get('app')).then((state) => ok(res, { state }), (err) => fail(res, err.reason || 'failed', clean(err.message, 200)));
+};
+
 const routes = {
+  '/api/setup/sign': (req, res, url) => {
+    let result;
+    try { result = signFirst(url.searchParams.get('team')); } catch { return fail(res, 'failed', 'config.json cannot be written'); }
+    if (result === 'started') ok(res); else fail(res, result, 'the signing did not start');
+  },
+  '/api/setup/pair': (req, res) => {
+    const seen = setupPhone();
+    if (!inSetup() || !seen || !seen.udid) return fail(res, 'no-iphone', 'no iPhone');
+    run('xcrun', ['devicectl', 'manage', 'pair', '--device', seen.udid], { timeout: 60000, env: toolEnv() }, () => {});
+    ok(res);
+  },
+  '/api/ai-apps/connect': changeAi('connect'),
+  '/api/ai-apps/disconnect': changeAi('disconnect'),
   '/api/save-mode': (req, res, url) => {
     const mode = url.searchParams.get('mode');
     if (mode !== 'errors' && mode !== 'full') return fail(res, 'failed', 'mode must be errors or full');
@@ -1083,7 +1213,9 @@ const routes = {
     sendJson(res, 200, { error: result, result, message: result === 'busy' ? 'already running' : 'no iPhone on the cable' });
   },
   '/api/wda/open': (req, res) => {
-    const child = spawn(config.nodeBin, [config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'], { env: toolEnv(), stdio: 'ignore', detached: true });
+    // The project matters only to those who signed it by hand.
+    const [file, ...args] = config.wdaTeam ? ['/usr/bin/open', '-a', 'Xcode'] : [config.nodeBin, config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'];
+    const child = spawn(file, args, { env: toolEnv(), stdio: 'ignore', detached: true });
     child.on('error', () => {});
     child.unref();
     ok(res);

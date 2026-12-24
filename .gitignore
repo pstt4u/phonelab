@@ -1,5 +1,6 @@
 config.env
 config.json
+config.json.new
 run/
 logs/
 .DS_Store

@@ -82,16 +82,33 @@ echo "Project: $PROJECT"
 echo "iPhone: $UDID"
 [ -n "$TEAM" ] && echo "Team: $TEAM"
 
+# The project signs with the id it holds. If that is not ours, a copy gets ours: the one under ~/.appium stays as it is.
+if [ -n "$BUNDLE" ] && [ -f "$PROJECT/project.pbxproj" ] && ! grep -Fq -- "$BUNDLE" "$PROJECT/project.pbxproj"; then
+  COPY="$DIR/run/wda-project"
+  rm -rf "$COPY"
+  mkdir -p "$DIR/run" && cp -R "$(dirname "$PROJECT")" "$COPY" || exit 1
+  PROJECT="$COPY/WebDriverAgent.xcodeproj"
+  "${NODE_BIN:-node}" "$DIR/lib/wda-project.js" "$PROJECT/project.pbxproj" "$BUNDLE" || { echo "Could not set the id of the helper app."; exit 1; }
+  echo "Project copy with the id $BUNDLE"
+fi
+
 BUILD="$DIR/run/wda-build"
 TEAM_ARGS=()
 [ -n "$TEAM" ] && TEAM_ARGS=(DEVELOPMENT_TEAM="$TEAM")
+
+# The first time the iPhone may be new to the team. WDA_FIRST comes from the page server.
+FIRST_ARGS=()
+[ -n "$WDA_FIRST" ] && FIRST_ARGS=(-allowProvisioningDeviceRegistration)
+
+# The log is shown on the page: no mail of an Apple ID in it.
+no_mail() { LC_ALL=C sed -l -E 's/[^[:space:]"(:]+@[^[:space:]"):]+/…/g'; }
 
 build() {
   echo ""
   echo "Building (1–3 minutes)…"
   xcodebuild -project "$PROJECT" -scheme WebDriverAgentRunner -destination "id=$UDID" \
-    -derivedDataPath "$BUILD" -allowProvisioningUpdates "${TEAM_ARGS[@]}" build-for-testing \
-    | grep -E "error:|warning: .*sign|Signing Identity:|Provisioning Profile:|errSec|Command .* failed|\*\* "
+    -derivedDataPath "$BUILD" -allowProvisioningUpdates "${FIRST_ARGS[@]}" "${TEAM_ARGS[@]}" build-for-testing 2> >(no_mail >&2) \
+    | grep -E "error:|warning: .*sign|Signing Identity:|Provisioning Profile:|errSec|Command .* failed|\*\* " | no_mail
   return "${PIPESTATUS[0]}"
 }
 

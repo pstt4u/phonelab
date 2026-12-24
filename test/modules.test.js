@@ -354,7 +354,7 @@ test('the page: the lamps of the sidebar and the words next to them', () => {
   assert.deepStrictEqual(f.appiumState({ ready: false, running: false, problem: null }), ['', 'a_off']);
   for (const [ago, ...expected] of [[0, 'ok', 'i_busy'], [59, 'ok', 'i_busy'], [60, '', 'i_idle'], [null, '', 'i_idle']]) assert.deepStrictEqual(f.aiState({ ago }), expected, String(ago));
   assert.deepStrictEqual(f.aiState(undefined), ['', 'i_idle']);
-  assert.match(page, /\$\('row-sign'\)\.hidden = platform !== 'ios';/);
+  assert.match(page, /\$\('row-sign'\)\.hidden = platform !== 'ios' \|\|/);
   // How a renewal ended: said once, only if it ended while the page was open, in the strip if that is there.
   const run = new Function('status', 'steps', `const said = [], nodes = {}; let platform = 'ios', wdaSeen;
     const $ = (id) => nodes[id] = nodes[id] || { classList: { toggle() {} } };

@@ -1,10 +1,25 @@
 {
+  "name": "phonelab",
   "private": true,
   "version": "0.2.0",
+  "description": "MCP server and live control room for real iPhone and Android phones: your AI tests the app, you watch and take over any time",
+  "license": "MIT",
+  "repository": "github:pstt4u/phonelab",
   "engines": {
     "node": ">=22.21.0 <23 || >=24.9.0"
   },
   "scripts": {
     "test": "node --test"
-  }
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "claude-code",
+    "ios",
+    "android",
+    "mobile-testing",
+    "appium",
+    "real-device",
+    "ai-testing"
+  ]
 }

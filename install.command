@@ -16,6 +16,11 @@ if ! command -v node >/dev/null 2>&1; then
   echo "Node.js is not installed. Install the LTS version from https://nodejs.org and run this installer again."
   read -k 1 "?Press any key to close..."; exit 1
 fi
+# The same versions as "engines" in package.json.
+if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit((a === 22 && b >= 21) || (a === 24 && b >= 9) || a > 24 ? 0 : 1)'; then
+  echo "Node.js $(node -v) does not fit: PhoneLab needs 22.21 or newer of version 22, or 24.9 and newer. Install the LTS version from https://nodejs.org and run this installer again."
+  read -k 1 "?Press any key to close..."; exit 1
+fi
 echo "Node.js $(node -v) found."
 
 if ! command -v appium >/dev/null 2>&1; then
@@ -78,29 +83,6 @@ fi
 NODE_BIN="$(command -v node)"
 APPIUM_JS="$("$NODE_BIN" -e 'console.log(require("fs").realpathSync(process.argv[1]))' "$(command -v appium)")"
 
-WDA=""
-if [ -f config.json ]; then
-  WDA="$("$NODE_BIN" -e 'try{console.log(require("./config.json").wdaBundleId||"")}catch(e){}')"
-fi
-echo ""
-if [ -n "$WDA" ]; then
-  echo "WebDriverAgent bundle ID: $WDA (press Enter to keep it)"
-fi
-read "INPUT?WebDriverAgent bundle ID from Xcode (e.g. com.yourname.WebDriverAgentRunner): "
-[ -n "$INPUT" ] && WDA="$INPUT"
-if [ -z "$WDA" ]; then
-  echo ""
-  echo "No bundle ID yet. Opening the WebDriverAgent project in Xcode..."
-  echo "Sign it as described in the PhoneLab guide (step 4), then run install.command again."
-  appium driver run xcuitest open-wda >/dev/null 2>&1 &
-  if [ -z "$ADB_BIN" ]; then
-    echo "PhoneLab is not installed yet."
-    read -k 1 "?Press any key to close..."; exit 0
-  fi
-  echo ""
-  echo "adb is here, so the setup goes on. Until then PhoneLab works with Android only."
-fi
-
 cat > config.env <<CFG
 NODE_BIN="$NODE_BIN"
 APPIUM_JS="$APPIUM_JS"
@@ -111,9 +93,12 @@ CFG
 "$NODE_BIN" -e '
 const fs=require("fs");
 const a=process.argv;
-fs.writeFileSync("config.json", JSON.stringify({port:Number(a[1]), nodeBin:a[2], appiumJs:a[3], wdaBundleId:a[4],
-  adbBin:a[5]||null, androidHome:a[6]||null, javaHome:a[7]||null}, null, 2));
-' "$PORT" "$NODE_BIN" "$APPIUM_JS" "$WDA" "$ADB_BIN" "$ANDROID_HOME_DIR" "$JAVA_HOME_DIR"
+// What the setup of the iPhone wrote stays.
+let old={}; try{old=JSON.parse(fs.readFileSync("config.json","utf8"))}catch(e){}
+const kept={}; for(const k of ["wdaBundleId","wdaTeam","wdaIds","wdaSetup"]) if(old[k]) kept[k]=old[k];
+fs.writeFileSync("config.json", JSON.stringify({port:Number(a[1]), nodeBin:a[2], appiumJs:a[3], wdaBundleId:"", ...kept,
+  adbBin:a[4]||null, androidHome:a[5]||null, javaHome:a[6]||null}, null, 2));
+' "$PORT" "$NODE_BIN" "$APPIUM_JS" "$ADB_BIN" "$ANDROID_HOME_DIR" "$JAVA_HOME_DIR"
 
 # A running PhoneLab has read the old settings and code.
 lab_answers() { curl -sf --noproxy '*' -m 2 "http://127.0.0.1:$PORT/api/ping" 2>/dev/null | grep -q '"ok":true'; }
@@ -147,6 +132,6 @@ fi
 echo ""
 echo "Done. 'PhoneLab' is in $HOME/Applications."
 [[ -d "/Applications/Phone Lab.app" ]] && echo "The old app 'Phone Lab' is still in /Applications: move it to the Trash, and use the new one."
-echo "Open it from there (or drag it to the Dock). It opens Chrome."
+echo "Open it from there (or drag it to the Dock). It opens Chrome, and the page leads you through the rest."
 open -R "$APP"
 read -k 1 "?Press any key to close..."

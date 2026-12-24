@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 
 const BUNDLE = 'com.x.WebDriverAgentRunner';
 const profile = (id, note, managed = true) => `<?xml version="1.0" encoding="UTF-8"?>
@@ -16,6 +16,8 @@ const FAKES = {
   // Like Xcode: takes a valid profile that is there, otherwise asks Apple for a new one.
   xcodebuild: `echo "    export PRODUCT_BUNDLE_IDENTIFIER=x"
 echo build >> "$FAKE/events"
+echo "$*" >> "$FAKE/args"
+[ -f "$FAKE/mail" ] && { echo '    Signing Identity:     "Apple Development: me.x+y@mail.example (ABC)"'; echo 'error: Unable to log in with account "me@mail.example"' >&2; }
 ls "$P" > "$FAKE/seen"
 if [ -f "$FAKE/hang" ]; then : > "$FAKE/hanging"; sleep 30; fi
 if [ -f "$FAKE/late" ]; then rm "$FAKE/late"; cp "$FAKE/new" "$P/new.mobileprovision"; echo "error: once"; exit 65; fi
@@ -50,9 +52,9 @@ function setup(t, files = {}) {
     ...files,
   };
   for (const [name, body] of Object.entries(old)) if (body) fs.writeFileSync(path.join(profiles, name), body);
-  const start = (args = ['UDID', 'TEAM1', BUNDLE]) => {
+  const start = (args = ['UDID', 'TEAM1', BUNDLE], env = {}) => {
     const proc = spawn('/bin/bash', [path.join(dir, 'app/wda-renew.sh'), ...args], { detached: true,
-      env: { HOME: path.join(dir, 'home'), PATH: `${path.join(dir, 'bin')}:/usr/bin:/bin`, FAKE: dir, P: profiles } });
+      env: { HOME: path.join(dir, 'home'), PATH: `${path.join(dir, 'bin')}:/usr/bin:/bin`, FAKE: dir, P: profiles, ...env } });
     let output = '';
     for (const s of [proc.stdout, proc.stderr]) s.on('data', (d) => { output += d; });
     proc.done = new Promise((resolve) => proc.on('close', (code) => resolve({ code, output })));
@@ -199,4 +201,41 @@ test('no bundle ID, or no profile yet: nothing is set aside', async (t) => {
   const fresh = setup(t, { 'runner.mobileprovision': null, 'lib.mobileprovision': null });
   assert.strictEqual((await fresh.start().done).code, 0);
   assert.ok(fresh.now()['new.mobileprovision']);
+});
+
+test('a project with another id: a copy gets ours, only for the iPhone; the project itself stays', async (t) => {
+  const s = setup(t);
+  const settings = (id) => ({ isa: 'XCBuildConfiguration', buildSettings: { PRODUCT_BUNDLE_IDENTIFIER: id } });
+  const target = (name, list) => ({ isa: 'PBXNativeTarget', name, buildConfigurationList: list });
+  const project = JSON.stringify({ objects: { A: target('WebDriverAgentRunner', 'LA'), B: target('WebDriverAgentRunner_tvOS', 'LB'),
+    LA: { buildConfigurations: ['A1', 'A2'] }, LB: { buildConfigurations: ['B1'] },
+    A1: settings('com.facebook.WebDriverAgentRunner'), A2: settings('com.facebook.WebDriverAgentRunner'), B1: settings('com.facebook.WebDriverAgentRunner') } });
+  const file = path.join(s.dir, 'home/.appium/WebDriverAgent.xcodeproj/project.pbxproj');
+  fs.writeFileSync(file, project);
+  fs.mkdirSync(path.join(s.dir, 'app/lib'));
+  fs.copyFileSync(path.join(__dirname, '../lib/wda-project.js'), path.join(s.dir, 'app/lib/wda-project.js'));
+  fs.symlinkSync(process.execPath, path.join(s.dir, 'bin/node'));
+  const { code, output } = await s.start().done;
+  assert.strictEqual(code, 0, output);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), project);
+  const copy = path.join(s.dir, 'app/run/wda-project/WebDriverAgent.xcodeproj/project.pbxproj');
+  const { objects } = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', copy], { encoding: 'utf8' }));
+  assert.deepStrictEqual(['A1', 'A2', 'B1'].map((k) => objects[k].buildSettings.PRODUCT_BUNDLE_IDENTIFIER), [BUNDLE, BUNDLE, 'com.facebook.WebDriverAgentRunner']);
+  assert.ok(s.lines('args')[0].includes('app/run/wda-project/WebDriverAgent.xcodeproj'));
+  // One that holds our id already is used as it is.
+  fs.writeFileSync(file, project.replace('com.facebook.WebDriverAgentRunner', BUNDLE));
+  assert.strictEqual((await s.start().done).code, 0);
+  assert.ok(s.lines('args')[1].includes('home/.appium/WebDriverAgent.xcodeproj'));
+});
+
+test('only the first signing registers the iPhone, and no mail gets into the log', async (t) => {
+  const s = setup(t);
+  s.set('mail');
+  const { output } = await s.start().done;
+  assert.match(output, /Signing Identity/);
+  assert.match(output, /Unable to log in/);
+  assert.ok(!output.includes('@'), output);
+  assert.ok(!s.lines('args')[0].includes('-allowProvisioningDeviceRegistration'));
+  await s.start(undefined, { WDA_FIRST: '1' }).done;
+  assert.ok(s.lines('args')[1].includes('-allowProvisioningDeviceRegistration'));
 });

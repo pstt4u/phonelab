@@ -177,6 +177,17 @@ code,pre{font-family:ui-monospace,Menlo,monospace;font-size:max(12px,.88rem)}
 dialog{border:1px solid var(--line);border-radius:1rem;background:var(--card);color:var(--text);padding:1.5rem;width:min(26rem,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}dialog .btns{display:flex;gap:.6rem;justify-content:flex-end}
+.setup{position:absolute;inset:0;z-index:2;overflow:auto;display:flex;justify-content:center;gap:3rem;padding:2.2rem 2rem;background:var(--card)}.setup[hidden]{display:none}
+.setup .left{flex:0 1 34rem;min-width:0}.setup h2{font-size:1.6rem;margin-bottom:.3rem}.setup .sub{color:var(--dim);margin-bottom:1.2rem}
+.setup ol{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;gap:.4rem}.setup li{display:flex;gap:.9rem;padding:.8rem 1rem;border-radius:1rem}.setup li>div{flex:1;min-width:0}.setup li b{font-weight:600}
+.setup li.now{background:color-mix(in srgb,var(--accent) 16%,var(--card))}.setup li.next{color:var(--dim)}.setup li p{margin:.35rem 0 0;line-height:1.45;font-weight:400}.setup li button{margin:.8rem .5rem 0 0}
+.setup .num{flex:none;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:.9rem;border:1px solid var(--line)}.setup li.now .num{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}.setup li.done .num{background:var(--ok);color:var(--card);border-color:var(--ok)}
+.setup .pic{flex:0 0 17rem;padding-top:4rem}.mock{border:.5rem solid var(--text);border-radius:2.2rem;min-height:26rem;padding:2.4rem .8rem;display:flex;flex-direction:column;gap:.5rem;background:var(--card)}
+.mock>b{font-size:1.05rem;padding:0 .4rem .5rem}.mock>span{padding:.7rem .8rem;border-radius:.7rem;border:1px solid var(--line);font-size:.92rem}.mock>.here{outline:3px solid var(--accent);outline-offset:2px;font-weight:600}
+.dots{display:inline-flex;gap:.35rem;margin-top:.7rem}.dots i{width:.5rem;height:.5rem;border-radius:50%;background:var(--accent);animation:dots 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes dots{50%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}}@media (max-width:1200px){.setup .pic{display:none}}
+#aidlg{width:min(33rem,92vw)}#aidlg ul{list-style:none;margin:0 0 1rem;padding:0}#aidlg li{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;min-height:3.6rem;border-top:1px solid var(--line)}
+#aidlg li>span:not(.lamp){flex:1;min-width:0}#aidlg li b,#aidlg li small{display:block}#aidlg li b{font-weight:600}#aidlg li.absent{opacity:.6}#aidlg li button{flex:none;min-width:9.8rem}#ai-say{min-height:2.8em}
 [data-theme=dark] dialog button:not(.main){background:var(--segon)}
 .cover{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;gap:.6rem}
 .cover img{width:4.5rem}.cover h1{font-size:1.6rem}.cover p{color:var(--dim)}
@@ -203,7 +214,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   <button class="pick folder" id="folder"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 15.4V5a1 1 0 0 1 1-1h4l1.7 2h7.1a1 1 0 0 1 1 1v8.4a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z"/></svg><span><b id="folder-name"></b><small id="folder-count"></small></span></button>
   <div class="cap next"><h2 data-t="health"></h2><button class="q" data-about="state" data-al="aboutState" aria-haspopup="dialog">?</button></div>
   <div class="st"><span class="lamp" id="lamp-appium" aria-hidden="true"></span><div><span><b>Appium</b><small id="st-appium"></small></span><button class="sm" id="appium-restart" data-t="restart" hidden></button></div></div>
-  <div class="st"><span class="lamp" id="lamp-ai" aria-hidden="true"></span><div><span><b data-t="aiMcp"></b><small id="st-ai"></small></span></div></div>
+  <div class="st"><span class="lamp" id="lamp-ai" aria-hidden="true"></span><div><span><b data-t="aiMcp"></b><small id="st-ai"></small></span><button class="sm" id="ai-open" data-t="aiSetup" aria-haspopup="dialog"></button></div></div>
   <div class="st" id="row-sign"><span class="lamp" id="lamp-sign" aria-hidden="true"></span><div><span><b data-t="signature"></b><small id="st-sign"></small></span><button class="sm" id="sign-renew" data-t="renew"></button></div></div>
   </div>
   <div class="foot">
@@ -229,6 +240,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   <div class="work">
     <section class="helppane" id="helppane" data-al="help"><div id="helpbox" hidden><header><h2 data-t="help"></h2><button id="helpshut" data-al="close">✕</button></header><nav id="helptoc" data-al="contents"></nav><iframe id="helpframe" data-ti="help"></iframe></div></section>
     <div class="stage" id="stage">
+      <section class="setup" id="setup" data-al="suTitle" hidden></section>
       <div class="strips" id="strips">
   <div class="strip" id="strip-control" hidden><span id="control-text"></span><button class="sm main" id="btn-takeback" data-t="takeControl"></button><button class="sm" id="btn-home" data-t="home"></button><button class="sm" id="btn-back" data-t="back"></button></div>
   <div class="strip warn" id="strip-wda" hidden><span id="wda-text"></span><button class="sm main" id="wda-renew" data-t="renew"></button><button class="sm" id="wda-open" data-t="openXcode" hidden></button><a class="btn sm" id="wda-help" href="/guide#expired" data-t="getHelp"></a></div>
@@ -264,6 +276,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 <div class="card about" id="about-state" popover role="dialog" data-al="aboutState"></div>
 <div class="card tip" id="tip" popover="manual" role="tooltip"></div>
 <div class="toast" id="toast" hidden></div>
+<dialog id="aidlg" aria-labelledby="ai-h"><h2 id="ai-h" data-t="aiTitle"></h2><p data-t="aiText"></p><ul id="ai-list"></ul><p id="ai-say" role="status"></p><div class="btns"><button id="ai-shut" data-t="done"></button></div></dialog>
 <dialog id="quitdlg" aria-labelledby="quit-h"><h2 id="quit-h" data-t="quitTitle"></h2><p data-t="quitText"></p><div class="btns"><button id="quit-no" data-t="cancel"></button><button id="quit-yes" class="main" data-t="quit"></button></div></dialog>
 <div class="cover" id="cover" hidden role="alertdialog" aria-labelledby="cover-h"><img src="/icon.png" alt=""><h1 id="cover-h" tabindex="-1"></h1><p id="cover-p"></p></div>
 <div class="sr" id="live" role="status" aria-live="polite"></div>
@@ -275,7 +288,7 @@ en: {
   devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Turn off', h_quit:'Turns off PhoneLab and disconnects all phones from it. The phones themselves stay on.', h_off:'Disconnect {name} from PhoneLab. The phone itself stays on.', h_on:'Connect {name}', auto:'Like the Mac', light:'Light', dark:'Dark',
   theme:'Theme', language:'Lang', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
   takeControl:'Take control', taking:'Taking control…', giveBack:'Give back', home:'Home', back:'Back', inControl:'You are in control. The AI is waiting.',
-  otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
+  otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open Xcode',
   feed:'What happened', testing:'AI is testing', notConnected:'Not connected', feedEmpty:'What the AI does on the phone will show up here.',
   showLogs:'Show logs', hideLogs:'Hide logs', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
   iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'Signature renewal log', appiumLog:'Appium log',
@@ -301,7 +314,7 @@ en: {
   wdaToday:'The helper app on your iPhone stops working in less than a day.', wdaExpired:'The helper app on your iPhone has expired.',
   wdaRenewing:'Renewing the helper app. It can take up to 3 minutes. Keep the iPhone unlocked and on the cable.', wdaNoIphone:'Connect the iPhone with a cable first.', wdaBusy:'Renewal is already running.',
   wdaSame:'The date did not move. Apple may keep it until it runs out: renew again after that.',
-  wdaFailed:'Renewing did not work. Unlock the iPhone, check the cable and the internet and try again. If it does not help, sign the project in Xcode.',
+  wdaFailed:'Renewing did not work. Unlock the iPhone, check the cable and the internet and try again. If it does not help, sign in to your Apple ID again: Xcode → Settings → Apple Accounts.',
   errApp:'Error in the app', bugReport:'Save for a bug report',
   e_connected:'Connected to {name}', e_session:'Started working with {app}', e_session0:'Started working', e_opened:'Opened {app}', e_closed:'Closed {app}', e_tapped:'Tapped “{target}”', e_tappedXY:'Tapped the screen',
   e_typed:{one:'Typed {n} character',other:'Typed {n} characters'}, e_into:' into “{target}”', e_swiped:'Swiped {dir}', d_up:'up', d_down:'down', d_left:'left', d_right:'right', e_swiped0:'Swiped',
@@ -317,6 +330,13 @@ en: {
   contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn PhoneLab off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
   m_errorsText:'Saves what was recorded from 2 minutes before to 1 minute after each error in the list of actions. If there were no errors, it saves the last 3 minutes. Such a log is easy to send to a developer.',
   m_fullText:'Saves everything the phone has recorded recently. The phone log alone can take up to 250 MB.',
+  suTitle:'Connecting the iPhone', suLeft:{one:'This is needed only once. {n} step left.',other:'This is needed only once. {n} steps left.'}, suSign:'Sign and install', suAgain:'Try again', suPair:'Ask again on the iPhone', suCheck:'Check again', setupBusy:'It is running already.',
+  su_tools:'Programs on this Mac', su_cable:'iPhone on the cable', su_devmode:'Developer Mode', su_sign:'Helper app', su_trust:'Trust on the iPhone',
+  aiSetup:'Set up', aiTitle:'Connect an AI', aiText:'PhoneLab adds itself to the settings of the app. Your other servers stay, and a copy of the settings is kept beside them.', done:'Done',
+  ai_on:'connected', ai_off:'not connected', ai_other:'set up in another way', ai_unreadable:'its settings could not be read: connect it by hand, see Help', ai_absent:'not found on this Mac',
+  aiConnect:'Connect', aiDisconnect:'Disconnect', aiFix:'Reconnect', aiBusy:'working…',
+  aiSaidOn:'{name} is connected. If it is open now, quit it with Cmd + Q and open it again.', aiSaidOnCode:'{name} is connected. Start a new session to use the phone.', aiSaidOff:'{name} is disconnected.',
+  aiFailed:'It did not work with {name}. The list shows how it is now. Try again, or do it by hand, see Help.', aiChanged:'{name} has just changed its settings itself. Try again.',
   health:'State', signature:'iPhone signature', aiMcp:'AI', restart:'Restart',
   g_days:{one:'{n} day left',other:'{n} days left'}, g_today:'less than a day left', g_over:'expired', g_renewing:'renewing…', g_unknown:'no data',
   a_ok:'running', a_wait:'starting…', a_bad:'not running', a_silent:'not answering', a_off:'off',
@@ -327,7 +347,7 @@ ru: {
   devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выключить', h_quit:'PhoneLab выключится полностью и отключится от всех телефонов. Сами телефоны останутся включёнными.', h_off:'Отключить {name} от PhoneLab. Сам телефон останется включённым.', h_on:'Подключить {name}', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
   theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохранение…',
   takeControl:'Взять управление', taking:'Подключение…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Сейчас телефоном управляешь ты. ИИ ждёт.',
-  otherControl:'Телефоном управляют из другого окна браузера. ИИ ждёт.', tookControl:'Управление телефоном перешло к другому окну браузера.', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
+  otherControl:'Телефоном управляют из другого окна браузера. ИИ ждёт.', tookControl:'Управление телефоном перешло к другому окну браузера.', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть Xcode',
   feed:'Что происходило', testing:'ИИ тестирует', notConnected:'Не подключён', feedEmpty:'Здесь будут видны все действия ИИ на телефоне.',
   showLogs:'Показать логи', hideLogs:'Скрыть логи', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
   iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления подписи', appiumLog:'Лог Appium',
@@ -353,7 +373,7 @@ ru: {
   wdaToday:'Подпись iPhone закончится меньше чем через день.', wdaExpired:'Подпись iPhone закончилась. Чтобы снова управлять телефоном, её нужно продлить.',
   wdaRenewing:'Подпись iPhone продлевается. Это может занять до 3 минут. Не отключай кабель и не блокируй iPhone.', wdaNoIphone:'Чтобы продлить подпись, подключи iPhone кабелем.', wdaBusy:'Подпись уже продлевается.',
   wdaSame:'Срок подписи не изменился: Apple пока не выдала новую. Продли её ещё раз, когда закончится старая.',
-  wdaFailed:'Не удалось продлить подпись. Разблокируй iPhone, проверь кабель и интернет и попробуй ещё раз. Если это не поможет, подпиши приложение в Xcode.',
+  wdaFailed:'Не удалось продлить подпись. Разблокируй iPhone, проверь кабель и интернет и попробуй ещё раз. Если это не поможет, войди в Apple ID заново: Xcode → Settings → Apple Accounts.',
   errApp:'Ошибка в приложении', bugReport:'Сохранить для баг-репорта',
   e_connected:'Подключён {name}', e_session:'Начал работу с {app}', e_session0:'Начал работу', e_opened:'Открыл {app}', e_closed:'Закрыл {app}', e_tapped:'Нажал «{target}»', e_tappedXY:'Нажал на экран',
   e_typed:{one:'Ввёл {n} символ',few:'Ввёл {n} символа',many:'Ввёл {n} символов',other:'Ввёл {n} символа'}, e_into:' в «{target}»', e_swiped:'Свайпнул {dir}', d_up:'вверх', d_down:'вниз', d_left:'влево', d_right:'вправо', e_swiped0:'Свайпнул',
@@ -369,6 +389,13 @@ ru: {
   contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь PhoneLab.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
   m_errorsText:'Сохраняются записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё. Если ошибок не было, сохраняются последние 3 минуты. Такой лог удобно отправить разработчику.',
   m_fullText:'Сохраняются все записи телефона за последнее время. Один только лог телефона может занять до 250 МБ.',
+  suTitle:'Подключаем iPhone', suLeft:{one:'Это нужно один раз. Остался {n} шаг.',few:'Это нужно один раз. Осталось {n} шага.',many:'Это нужно один раз. Осталось {n} шагов.',other:'Это нужно один раз. Осталось {n} шага.'}, suSign:'Подписать и установить', suAgain:'Попробовать ещё раз', suPair:'Спросить на iPhone ещё раз', suCheck:'Проверить ещё раз', setupBusy:'Это уже выполняется.',
+  su_tools:'Программы на Mac', su_cable:'iPhone на кабеле', su_devmode:'Режим разработчика', su_sign:'Вспомогательное приложение', su_trust:'Доверие на iPhone',
+  aiSetup:'Настроить', aiTitle:'Подключить ИИ', aiText:'PhoneLab добавит себя в настройки приложения. Остальные твои серверы останутся, а рядом с настройками появится их копия.', done:'Готово',
+  ai_on:'подключено', ai_off:'не подключено', ai_other:'настроено иначе', ai_unreadable:'настройки прочитать не удалось: подключи вручную, как описано в помощи', ai_absent:'на этом Mac не найдено',
+  aiConnect:'Подключить', aiDisconnect:'Отключить', aiFix:'Переподключить', aiBusy:'подожди…',
+  aiSaidOn:'{name}: подключено. Если приложение сейчас открыто, закрой его через Cmd + Q и открой снова.', aiSaidOnCode:'{name}: подключено. Чтобы работать с телефоном, начни новую сессию.', aiSaidOff:'{name}: отключено.',
+  aiFailed:'{name}: не получилось. В списке видно, как сейчас. Попробуй ещё раз или сделай это вручную, как описано в помощи.', aiChanged:'{name} только что само изменило свои настройки. Попробуй ещё раз.',
   health:'Состояние', signature:'Подпись iPhone', aiMcp:'ИИ', restart:'Перезапустить',
   g_days:{one:'ещё {n} день',few:'ещё {n} дня',many:'ещё {n} дней',other:'ещё {n} дня'}, g_today:'меньше дня', g_over:'истекла', g_renewing:'продлевается…', g_unknown:'нет данных',
   a_ok:'работает', a_wait:'запускается…', a_bad:'не работает', a_silent:'не отвечает', a_off:'выключен',
@@ -391,7 +418,7 @@ const WHY = {
   connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключение…','Это займёт несколько секунд. Телефон должен быть разблокирован.'],
   released_ios:['Disconnected','PhoneLab let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот iPhone. Чтобы продолжить работу, нажми «Подключить».'],
   released_android:['Disconnected','PhoneLab let your phone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот телефон. Чтобы продолжить работу, нажми «Подключить».'],
-  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open PhoneLab again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи идентификатор вспомогательного приложения и снова открой PhoneLab. Подробная инструкция есть в справке.'],
+  'no-wda':['The iPhone setup is not finished','Follow the steps on this page.','not-connecting','Настройка iPhone не закончена','Выполни шаги на этой странице.'],
   locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. PhoneLab will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. PhoneLab подключится автоматически.'],
   'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него PhoneLab не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
   untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone не доверяет вспомогательному приложению','Чтобы разрешить его запуск, открой на iPhone «Настройки» → «Основные» → «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
@@ -752,7 +779,7 @@ function renderState() {
   put('sign', signState(w, phone('ios').reason));
   put('appium', appiumState(a));
   put('ai', aiState(status && status.ai && status.ai[platform]));
-  $('row-sign').hidden = platform !== 'ios'; // an Android phone needs none
+  $('row-sign').hidden = platform !== 'ios' || !!(status && status.setup && !w.expires); // an Android phone needs none
   $('st-appium').title = a.problem || '';
   $('sign-renew').disabled = !status || !!w.renewing;
   $('appium-restart').hidden = a.ready || !a.problem;
@@ -841,8 +868,83 @@ function showWhy(key, nodes) {
   if (whyKey !== key) { const had = $('why').contains(document.activeElement); $('why').replaceChildren(...nodes()); whyKey = key; if (had) { const b = $('why').querySelector('button,a'); if (b) b.focus(); } }
 }
 
+/* ---------- the first setup of the iPhone ---------- */
+// For each reason: what to do, English and Russian, the button, and the picture: [title, rows, the row to press].
+const ACT = {
+  'tools checking':['Looking at what is installed…','Проверяю, что уже установлено…'],
+  'tools no-xcode':['Install **Xcode** from the App Store and open it once. It is free, and big.','Установи **Xcode** из App Store и открой его один раз. Он бесплатный, но большой.', null, ['App Store',['Xcode','Get'],1]],
+  'tools xcode-license':['Open **Xcode** and agree to its license.','Открой **Xcode** и прими условия лицензии.', null, ['Xcode',['License Agreement','Agree'],1]],
+  'tools install':['Something is missing. Run **install.command** in the PhoneLab folder again.','Чего-то не хватает. Ещё раз запусти **install.command** в папке PhoneLab.', null, ['phonelab',['README.md','install.command'],1]],
+  'cable no-phone':['Plug the iPhone into this Mac and unlock it.','Подключи iPhone к этому Mac кабелем и разблокируй его.', null, ['iPhone',['Trust This Computer?','Trust'],1]],
+  'cable not-paired':['Unlock the iPhone, tap **Trust** and enter its passcode.','Разблокируй iPhone, нажми **Доверять** и введи код-пароль.', 'pair', ['iPhone',['Trust This Computer?','Trust'],1]],
+  'cable wifi':['The iPhone is seen over Wi-Fi only. Plug in the cable.','iPhone виден только по Wi-Fi. Подключи его кабелем.', null, ['iPhone',['Trust This Computer?','Trust'],1]],
+  'devmode devmode':['On the iPhone open **Settings → Privacy & Security → Developer Mode** and turn it on. The phone restarts and asks once more.','Открой на iPhone **Настройки → Конфиденциальность и безопасность → Режим разработчика** и включи его. Телефон перезагрузится и попросит подтвердить ещё раз.', null, ['Privacy & Security',['Safety Check','Lockdown Mode','Developer Mode'],2]],
+  'sign checking':['Looking for your Apple ID in Xcode…','Ищу твой Apple ID в Xcode…'],
+  'sign no-account':['Open **Xcode → Settings → Apple Accounts** and add your Apple ID. A free one is enough.','Открой **Xcode → Settings → Apple Accounts** и добавь свой Apple ID. Подойдёт бесплатный.', null, ['Xcode Settings',['General','Apple Accounts','Add Apple Account…'],2]],
+  'sign choose-team':['PhoneLab signs a small helper app and puts it on the iPhone. Choose the team to sign with: the iPhone is registered with it. Keep the iPhone unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение и установит его на iPhone. Выбери команду для подписи: iPhone будет в ней зарегистрирован. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
+  'sign sign-ready':['PhoneLab signs a small helper app with your Apple ID and puts it on the iPhone. The iPhone is registered with your Apple ID. Keep it unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение твоим Apple ID и установит его на iPhone. Этот iPhone будет зарегистрирован для твоего Apple ID. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
+  'sign signing':['Signing and installing, 1–3 minutes. If the Mac asks for its password, enter it and press **Always Allow**.','Подписываю и устанавливаю, это займёт 1–3 минуты. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.'],
+  'sign sign-locked':['The iPhone was locked. Unlock it and try again.','iPhone был заблокирован. Разблокируй его и попробуй ещё раз.', 'again'],
+  'sign sign-account':['Xcode cannot use your Apple ID. Open **Xcode → Settings → Apple Accounts**, sign in again, then try again.','Xcode не может использовать твой Apple ID. Открой **Xcode → Settings → Apple Accounts**, войди заново и попробуй ещё раз.', 'again', ['Xcode Settings',['General','Apple Accounts','Add Apple Account…'],1]],
+  'sign sign-keychain':['The Mac did not let Xcode use the signing key. Try again, enter the password of the Mac and press **Always Allow**.','Mac не дал Xcode использовать ключ подписи. Попробуй ещё раз, введи пароль от Mac и нажми **Всегда разрешать**.', 'again'],
+  'sign sign-limit':['Apple does not give this Apple ID more apps now. With a free one the limit is counted over 7 days, and 3 such apps fit on an iPhone. Delete one that you do not need, or try later.','Apple пока не даёт этому Apple ID новых приложений. У бесплатного лимит считается за 7 дней, а на iPhone помещаются 3 таких приложения. Удали ненужное или попробуй позже.', 'again'],
+  'sign sign-certs':['Your Apple ID has reached its number of certificates. Open **Xcode → Settings → Apple Accounts → Manage Certificates**, delete one that you do not need, then try again. Apps signed with it have to be signed again.','У твоего Apple ID уже предельное число сертификатов. Открой **Xcode → Settings → Apple Accounts → Manage Certificates**, удали ненужный и попробуй ещё раз. Приложения, подписанные им, придётся подписать заново.', 'again'],
+  'sign sign-device':['Apple did not register this iPhone with the team. If it is the team of a company, ask its admin to add the iPhone, or use your own Apple ID.','Apple не зарегистрировала этот iPhone в команде. Если это команда компании, попроси администратора добавить iPhone или используй свой Apple ID.', 'again'],
+  'sign sign-platform':['Xcode has no support for the iOS of this iPhone yet. Open **Xcode → Settings → Components**, download it, then try again.','В Xcode ещё нет поддержки версии iOS этого iPhone. Открой **Xcode → Settings → Components**, загрузи её и попробуй ещё раз.', 'again', ['Xcode Settings',['General','Components','iOS'],2]],
+  'sign sign-license':['Open **Xcode**, agree to its license, then try again.','Открой **Xcode**, прими условия лицензии и попробуй ещё раз.', 'again'],
+  'sign sign-devmode':['Developer Mode is off on the iPhone. Turn it on in **Settings → Privacy & Security**, then try again.','На iPhone выключен режим разработчика. Включи его в разделе **Настройки → Конфиденциальность и безопасность** и попробуй ещё раз.', 'again', ['Privacy & Security',['Safety Check','Lockdown Mode','Developer Mode'],2]],
+  'sign sign-offline':['There was no connection to Apple. Check the internet and try again.','Не удалось связаться с Apple. Проверь интернет и попробуй ещё раз.', 'again'],
+  'sign sign-other':['It did not work. The signature log at the bottom of the page says why. Check the cable, unlock the iPhone and try again.','Не получилось. Причина записана в логе продления подписи внизу страницы. Проверь кабель, разблокируй iPhone и попробуй ещё раз.', 'again'],
+  'trust starting':['Starting the helper app on the iPhone…','Запускаю вспомогательное приложение на iPhone…'],
+  'trust untrusted':['On the iPhone open **Settings → General → VPN & Device Management**, choose your Apple ID and tap **Trust**.','Открой на iPhone **Настройки → Основные → VPN и управление устройством**, выбери свой Apple ID и нажми **Доверять**.', 'check', ['VPN & Device Management',['Developer App','Your Apple ID','Trust'],2]],
+  'trust locked':['Unlock the iPhone and enter the passcode if it asks.','Разблокируй iPhone и введи код-пароль, если он попросит.', 'check'],
+  'trust link':['The helper app did not start. Unlock the iPhone, check the cable and try again.','Вспомогательное приложение не запустилось. Разблокируй iPhone, проверь кабель и попробуй ещё раз.', 'check'],
+};
+// The words on the drawn phone, as an iPhone in Russian has them. Xcode is in English only.
+const MOCK = { 'Trust This Computer?':'Доверять этому компьютеру?', 'Trust':'Доверять', 'Privacy & Security':'Конфиденциальность и безопасность', 'Safety Check':'Проверка безопасности', 'Lockdown Mode':'Режим блокировки', 'Developer Mode':'Режим разработчика', 'VPN & Device Management':'VPN и управление устройством', 'Developer App':'ПО разработчика', 'Your Apple ID':'Твой Apple ID' };
+const mock = (x) => (lang === 'ru' && MOCK[x]) || x;
+let setupKey = null;
+const bolds = (s) => s.split('**').map((x, i) => (i % 2 ? el('b', { textContent: x }) : x));
+async function setupDo(what, team) {
+  const r = await api(what === 'check' ? '/api/retry?p=ios' : what === 'pair' ? '/api/setup/pair' : '/api/setup/sign' + (team ? '?team=' + encodeURIComponent(team) : ''));
+  if (r.error) toast(errorText(r.error, r.error === 'busy' ? 'setupBusy' : undefined));
+  setupKey = null;
+  poll();
+}
+function drawSetup(s) {
+  const key = JSON.stringify([s, lang]);
+  if (key === setupKey) return;
+  setupKey = key;
+  const box = $('setup'), had = box.contains(document.activeElement);
+  const at = s.now ? s.steps.findIndex((x) => x.id === s.now.id) : s.steps.length;
+  const [en, ru, what, pic] = (s.now && (ACT[`${s.now.id} ${s.now.reason}`] || (WHY[s.now.reason] && [WHY[s.now.reason][1], WHY[s.now.reason][4], 'check']))) || ['', ''];
+  const list = el('ol', {}, ...s.steps.map((x, i) => {
+    const li = el('li', { className: x.state }, el('span', { className: 'num', textContent: x.state === 'done' ? '✓' : i + 1 }));
+    const body = el('div', {}, el('b', { textContent: t('su_' + x.id) }));
+    if (x.state === 'done') li.setAttribute('aria-label', `${t('su_' + x.id)}: ${t('done')}`);
+    if (x.state === 'now') {
+      li.setAttribute('aria-current', 'step');
+      body.append(el('p', {}, ...bolds(lang === 'ru' ? ru : en)));
+      if (s.teams.length > 1 && (what === 'sign' || what === 'again')) for (const x of s.teams) body.append(el('button', { className: 'main', textContent: x.name, onclick: () => setupDo('sign', x.id) }));
+      else if (what) body.append(el('button', { className: 'main', textContent: t({ sign: 'suSign', again: 'suAgain', pair: 'suPair', check: 'suCheck' }[what]), onclick: () => setupDo(what === 'again' ? 'sign' : what) }));
+      if (s.now.who === 'mac') body.append(el('span', { className: 'dots', ariaHidden: 'true' }, el('i'), el('i'), el('i')));
+    }
+    li.append(body);
+    return li;
+  }));
+  const left = s.steps.length - at;
+  const side = el('div', { className: 'pic', ariaHidden: 'true' });
+  if (pic) side.append(el('div', { className: 'mock' }, el('b', { textContent: mock(pic[0]) }), ...pic[1].map((x, i) => el('span', { className: i === pic[2] ? 'here' : '', textContent: mock(x) }))));
+  const help = el('a', { className: 'btn', href: '/guide#wda', textContent: t('getHelp') });
+  box.replaceChildren(el('div', { className: 'left' }, el('h2', { textContent: t('suTitle') }), el('p', { className: 'sub', textContent: t('suLeft', { n: left }) }), list, help), side);
+  if (had) (box.querySelector('li.now button') || help).focus();
+}
+
 function renderStage() {
   const d = phone();
+  const first = platform === 'ios' && status && status.setup && !status.setup.done && d.state !== 'released' ? status.setup : null;
+  $('setup').hidden = !first;
+  if (first) drawSetup(first); else setupKey = null;
   const ready = d.state === 'ready';
   const busy = ready && d.reason === 'busy';
   const onElements = tab === 'elements' && ready;
@@ -1599,6 +1701,35 @@ function cover() {
 function uncover() { $('cover').hidden = true; document.querySelectorAll('aside,main,.toast').forEach((n) => { n.inert = false; }); }
 function closeStreams() { stopStream(); closeFeed(); }
 function openStreams() { syncFeed(); render(); }
+/* ---------- AI apps ---------- */
+let aiApps = [], aiBusy = null, aiSaid = null; // aiSaid: [key, name]
+function drawAi() {
+  $('ai-list').replaceChildren(...[...aiApps].sort((a, b) => (a.state === 'absent') - (b.state === 'absent')).map((a) => {
+    const what = { on: 'disconnect', off: 'connect', other: 'connect' }[a.state];
+    const b = what && el('button', { className: what === 'connect' ? 'sm main' : 'sm', disabled: !!aiBusy, textContent: t(aiBusy === a.id ? 'aiBusy' : { on: 'aiDisconnect', off: 'aiConnect', other: 'aiFix' }[a.state]), onclick: () => changeAi(a, what) });
+    if (b) { b.dataset.ai = a.id; b.setAttribute('aria-label', `${b.textContent}: ${a.name}`); }
+    return el('li', { className: a.state }, el('span', { className: a.state === 'on' ? 'lamp ok' : 'lamp' }), el('span', {}, el('b', { textContent: a.name }), el('small', { textContent: t('ai_' + a.state) })), b);
+  }));
+  $('ai-say').textContent = aiSaid ? t(aiSaid[0], { name: aiSaid[1] }) : '';
+}
+async function loadAi() {
+  const r = await fetch('/api/ai-apps').then((x) => x.json()).catch(() => ({}));
+  if (Array.isArray(r.apps)) aiApps = r.apps; else aiSaid = ['noAnswer', ''];
+  drawAi();
+}
+async function changeAi(a, what) {
+  aiBusy = a.id; aiSaid = null; drawAi();
+  const r = await api(`/api/ai-apps/${what}?app=${a.id}`);
+  aiBusy = null;
+  aiSaid = [r.error === 'offline' ? 'noAnswer' : r.error === 'changed' ? 'aiChanged' : r.error ? 'aiFailed'
+    : what === 'disconnect' ? 'aiSaidOff' : a.id === 'claude-code' || a.id === 'codex' ? 'aiSaidOnCode' : 'aiSaidOn', a.name];
+  await loadAi();
+  const again = document.querySelector(`[data-ai="${a.id}"]`);
+  if ($('aidlg').open) (again || $('ai-shut')).focus();
+}
+$('ai-open').onclick = () => { aiSaid = null; drawAi(); $('aidlg').showModal(); loadAi(); };
+$('ai-shut').onclick = () => $('aidlg').close();
+
 $('quit').onclick = () => { $('quitdlg').showModal(); $('quit-no').focus(); };
 $('quit-no').onclick = () => $('quitdlg').close();
 $('quit-yes').onclick = async () => {

@@ -19,6 +19,7 @@ const has = (f) => fs.existsSync(dir + '/' + f);
 const num = (f, d) => (has(f) ? Number(fs.readFileSync(dir + '/' + f, 'utf8')) : d);
 const note = (line) => fs.appendFileSync(dir + '/events', line + '\\n');
 const name = require('path').basename(process.argv[1]);
+if (args[0] === '-h') process.exit(0);
 note(['start', name, process.pid, ...args].join(' '));
 // Prints what a test appends to the file, in the pieces it appends.
 function tail(file) {
@@ -222,7 +223,7 @@ async function lab(t, { devices = [phone('UDID-A', 'wired')], config = {}, error
   fs.writeFileSync(path.join(app, 'config.json'), JSON.stringify({ port, appiumPort, wdaPort, mjpegPort, nodeBin: path.join(dir, 'bin/node'),
     appiumJs: path.join(dir, 'appium.js'), adbBin: path.join(dir, 'bin/adb'), wdaBundleId: 'com.x.WebDriverAgentRunner',
     securityBin: path.join(dir, 'bin/security'), ...config,
-    timing: { front: 200, sync: 200, keep: 300, closed: 300, ...config.timing } }));
+    timing: { front: 200, sync: 200, keep: 300, closed: 300, setup: 200, ...config.timing } }));
   const r = { dir, port, appiumPort, wdaPort, mjpegPort, servers: [] };
 
   r.set = (name, value = '') => fs.writeFileSync(path.join(dir, name), String(value));
@@ -1985,6 +1986,102 @@ async function mcpLab(t, options) {
 const commanded = (r) => r.events().filter((l) => /^appium (POST|DELETE) /.test(l));
 
 test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () => {
+  test('the first setup of the iPhone: from nothing to a phone that works, on the page server', async (t) => {
+    const r = await lab(t, { config: { wdaBundleId: '' }, devices: [] });
+    const own = JSON.parse(fs.readFileSync(path.join(r.dir, 'app/config.json'), 'utf8'));
+    fs.writeFileSync(path.join(r.dir, 'app/config.json'), JSON.stringify({ ...own, xcodeApp: path.join(r.dir, 'Xcode.app'), xcodeLink: path.join(r.dir, 'xcode-link') }));
+    fs.symlinkSync('/Library/Developer/CommandLineTools', path.join(r.dir, 'xcode-link'));
+    const bin = (name, body) => fs.writeFileSync(path.join(r.dir, 'bin', name), body, { mode: 0o755 });
+    const file = () => JSON.parse(fs.readFileSync(path.join(r.dir, 'app/config.json'), 'utf8'));
+    const step = (want) => r.until((s) => s.setup && s.setup.now && `${s.setup.now.id} ${s.setup.now.reason}` === want, want);
+    const sign = async (q = '') => JSON.parse((await r.request(r.port, `/api/setup/sign${q}`, { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).text);
+    bin('xcodebuild', '#!/bin/sh\necho "You have not agreed to the Xcode license agreements" >&2\nexit 69\n');
+    bin('defaults', '#!/bin/sh\ncat "$FAKE_DIR/teams" 2>/dev/null || exit 1\n');
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), 'echo "sign $2 $3" >> "$FAKE_DIR/events"\n[ -f "$FAKE_DIR/sign-fails" ] && { echo "error: No Accounts: Add a new account"; exit 2; }\nexit 0\n');
+    const proc = await r.open();
+    await r.post('start?for=ios');
+    await step('tools xcode-license');
+    // Xcode is there, but the Command Line Tools are chosen.
+    bin('xcodebuild', '#!/bin/sh\n[ "$DEVELOPER_DIR" = "$FAKE_DIR/Xcode.app/Contents/Developer" ] && echo Xcode 27 || exit 1\n');
+    await step('tools no-xcode');
+    fs.mkdirSync(path.join(r.dir, 'Xcode.app/Contents/Developer'), { recursive: true });
+    await step('tools install');
+    fs.mkdirSync(path.join(r.dir, 'home/.appium/x/WebDriverAgent.xcodeproj'), { recursive: true });
+    await step('cable no-phone');
+    // From here on every xcrun, also that of the phone link, works only with Xcode.
+    const xcrun = fs.readFileSync(path.join(r.dir, 'bin/xcrun'), 'utf8');
+    bin('xcrun', xcrun.replace('const fs =', 'if (!process.env.DEVELOPER_DIR) process.exit(72);\nconst fs ='));
+    r.set('devices.json', JSON.stringify([phone('UDID-A', 'wired')]));
+    await step('sign no-account');
+    assert.strictEqual((await sign()).error, 'choose-team');
+    const team = (id) => `<dict><key>teamID</key><string>${id}</string><key>teamName</key><string>T ${id}</string></dict>`;
+    const teams = (key, ...ids) => r.set('teams', `<?xml version="1.0"?><plist version="1.0"><dict><key>${key}</key><dict><key>me@mail.example</key><array>${ids.map(team).join('')}</array></dict></dict></plist>`);
+    teams('IDEProvisioningTeams', 'AAAAAAAAAA');
+    await step('sign sign-ready');
+    teams('IDEProvisioningTeamByIdentifier', 'AAAAAAAAAA', 'BBBBBBBBBB');
+    await step('sign choose-team');
+    assert.strictEqual(JSON.parse((await r.request(r.port, '/api/wda/renew', { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).text).error, 'no-wda');
+    assert.ok(!(await r.request(r.port, '/api/status')).text.includes('mail.example'));
+    assert.strictEqual((await sign('?team=CCCCCCCCCC')).error, 'choose-team');
+    r.set('sign-fails');
+    // A team that does not work can be left for another one, and each keeps its id.
+    assert.strictEqual((await sign('?team=AAAAAAAAAA')).ok, true);
+    await step('sign sign-account');
+    assert.strictEqual((await sign('?team=BBBBBBBBBB')).ok, true);
+    await r.until((s) => s.setup.now.reason === 'sign-account' && file().wdaIds.BBBBBBBBBB, 'the second failure');
+    const planned = file().wdaIds.BBBBBBBBBB;
+    assert.notStrictEqual(planned, file().wdaIds.AAAAAAAAAA);
+    assert.match(planned, /^com\.phonelab\./);
+    assert.strictEqual(file().wdaBundleId, '');
+    fs.rmSync(path.join(r.dir, 'sign-fails'));
+    await sign('?team=BBBBBBBBBB');
+    // Signed and started: the setup ends by itself, and is not there after a restart.
+    await r.until((s) => s.setup === null && s.link.state === 'ready', 'the end of the setup');
+    assert.deepStrictEqual(r.events().filter((l) => l.startsWith('sign B')), [`sign BBBBBBBBBB ${planned}`, `sign BBBBBBBBBB ${planned}`]);
+    assert.strictEqual(file().wdaBundleId, planned);
+    assert.ok(!('wdaSetup' in file()) && file().wdaTeam === 'BBBBBBBBBB');
+    assert.strictEqual(file().port, r.port);
+    assert.strictEqual((await sign()).error, 'not-now');
+    // Renewing keeps to the team that was chosen, though another one has a longer profile for all apps.
+    const profiles = path.join(r.dir, 'home/Library/Developer/Xcode/UserData/Provisioning Profiles');
+    fs.mkdirSync(profiles, { recursive: true });
+    fs.writeFileSync(path.join(profiles, 'a.mobileprovision'), `<key>application-identifier</key><string>AAAAAAAAAA.*</string><key>ExpirationDate</key><date>2099-01-01T00:00:00Z</date><key>TeamIdentifier</key><array><string>AAAAAAAAAA</string></array>`);
+    await r.post('wda/renew');
+    await until(() => r.events().filter((l) => l.startsWith('sign B')).length === 3, 'a renewal with the same team');
+    await r.until((s) => !s.wda.renewing, 'the end of the renewal');
+    assert.strictEqual((await r.status()).wda.team, null);
+    await r.quit(proc);
+  });
+  test('AI apps: the page connects and disconnects one, and nobody else can', async (t) => {
+    const apps = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-apps-'));
+    t.after(() => fs.rmSync(apps, { recursive: true, force: true }));
+    fs.mkdirSync(path.join(apps, 'Cursor.app'));
+    fs.mkdirSync(path.join(apps, 'Claude.app'));
+    const r = await lab(t, { config: { appDirs: [apps] } });
+    const proc = await r.open();
+    const state = async (id) => JSON.parse((await r.request(r.port, '/api/ai-apps')).text).apps.find((a) => a.id === id).state;
+    const post = (url, headers = { 'X-Phone-Lab': '1' }) => r.request(r.port, `/api/ai-apps/${url}`, { method: 'POST', headers });
+    const file = path.join(r.dir, 'home/.cursor/mcp.json');
+    for (const headers of [{}, { 'X-Phone-Lab': '1', Origin: 'http://evil.example' }]) assert.strictEqual((await post('connect?app=cursor', headers)).code, 403);
+    assert.strictEqual(fs.existsSync(file), false);
+    assert.strictEqual(await state('cursor'), 'off');
+    assert.strictEqual(JSON.parse((await post('connect?app=cursor')).text).state, 'on');
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).mcpServers.phonelab, { url: `http://localhost:${r.port}/mcp` });
+    assert.strictEqual(JSON.parse((await post('disconnect?app=cursor')).text).state, 'off');
+    assert.strictEqual(JSON.parse((await post('connect?app=codex')).text).error, 'absent');
+    // The bridge that Claude Desktop is told to start works as it is written there.
+    await post('connect?app=claude-desktop');
+    const { command, args } = JSON.parse(fs.readFileSync(path.join(r.dir, 'home/Library/Application Support/Claude/claude_desktop_config.json'), 'utf8')).mcpServers.phonelab;
+    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'inherit'] });
+    t.after(() => child.kill());
+    let text = '';
+    child.stdout.on('data', (d) => { text += d; });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'x', version: '1' } } })}\n${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`);
+    const answers = await until(() => { const l = text.split('\n').filter(Boolean); return l.length === 2 && l.map((x) => JSON.parse(x)); }, 'two answers of the bridge');
+    assert.strictEqual(answers.find((a) => a.id === 2).result.tools.length, 11);
+    child.stdin.end();
+    await r.quit(proc);
+  });
   test('G4: another origin, another host or a request without a JSON type cannot call a tool', async (t) => {
     const r = await mcpLab(t);
     const tap = { name: 'tap', arguments: { x: 10, y: 10 } };
