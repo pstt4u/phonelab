@@ -43,7 +43,7 @@ else if (args[1] === 'list') answer({ devices: JSON.parse(fs.readFileSync(dir + 
 else if (args[3] === 'launch' && has('launch-fails')) process.exit(1);
 else if (args[3] === 'launch') { note('launch'); setTimeout(() => { fs.writeFileSync(dir + '/wda-alive', ''); answer({ process: { processIdentifier: 4242 } }); note('launched'); }, num('launch-ms', 100)); }
 else if (args[3] === 'terminate') setTimeout(() => { fs.rmSync(dir + '/wda-alive', { force: true }); note('terminated'); }, num('terminate-ms', 100));
-else if (args[3] === 'apps') { note('apps'); answer({ apps: has('apps.json') ? JSON.parse(fs.readFileSync(dir + '/apps.json', 'utf8')) : [] }); }
+else if (args[3] === 'apps') { note('apps'); answer({ apps: has('apps.json') ? JSON.parse(fs.readFileSync(dir + '/apps.json', 'utf8')) : [{ bundleIdentifier: 'com.x.WebDriverAgentRunner.xctrunner', name: 'WebDriverAgentRunner-Runner' }] }); }
 else if (args[2] === 'info') { note('processes'); answer({ runningProcesses: has('wda-alive') ? wda : [] }); }
 `,
   'bin/iproxy': `
@@ -1273,6 +1273,77 @@ test.describe('fixes after the review and the real phone', { concurrency: 4, tim
     await r.quit(server);
   });
 
+  test('renewal by itself never installs the helper on an iPhone that does not have it', async (t) => {
+    const helper = JSON.stringify([{ bundleIdentifier: 'com.x.WebDriverAgentRunner.xctrunner', name: 'WebDriverAgentRunner-Runner' }]);
+    const other = JSON.stringify([{ bundleIdentifier: 'com.x.WebDriverAgentRunner', name: 'x' }, null]);
+    const r = await lab(t, { config: { timing: { profiles: 300, helper: 200 } } });
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), 'echo "renew $1" >> "$FAKE_DIR/events"\n');
+    const renewed = () => r.events().filter((l) => l.startsWith('renew '));
+    const asked = async (what) => { const n = r.count('apps'); await until(() => r.count('apps') >= n + 3, what); };
+    r.set('apps.json', other);
+    profile(r, 0.5);
+    const server = await r.open();
+    await asked('the helper was removed');
+    assert.deepStrictEqual(renewed(), []);
+    r.set('apps.json', 'no list');
+    await asked('the list cannot be read');
+    assert.deepStrictEqual(renewed(), []);
+    r.set('apps.json', other);
+    r.set('devices.json', JSON.stringify([phone('UDID-B', 'wired')]));
+    await r.until((s) => s.device.udid === 'UDID-B', 'another iPhone');
+    await r.post('start?for=ios');
+    await asked('it has no helper');
+    assert.deepStrictEqual(renewed(), []);
+    // The button installs it, and that is not the one time by itself.
+    await r.post('wda/renew');
+    await until(() => renewed().length === 1, 'the button');
+    r.set('apps.json', helper);
+    await until(() => renewed().length === 2, 'by itself, now that it is there');
+    await sleep(1500);
+    assert.deepStrictEqual(renewed(), ['renew UDID-B', 'renew UDID-B']);
+    await r.quit(server);
+  });
+
+  test('renewal by itself: the iPhone is swapped while its apps are listed', async (t) => {
+    const r = await lab(t, { config: { timing: { profiles: 300, helper: 60000 } } });
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), 'install-wda\n');
+    const file = path.join(r.dir, 'bin/xcrun');
+    const list = "else if (args[3] === 'apps') {";
+    const text = fs.readFileSync(file, 'utf8');
+    assert.ok(text.includes(list));
+    fs.writeFileSync(file, text.replace(list, `${list} if (args.some((x) => x.includes('/installed-'))) note('listing'); while (!has('go')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);`));
+    profile(r, 0.5);
+    const server = await r.open();
+    await until(() => r.count('listing'), 'the list of the first one');
+    r.set('devices.json', JSON.stringify([phone('UDID-B', 'wired')]));
+    await r.until((s) => s.device.udid === 'UDID-B', 'another iPhone');
+    await r.post('start?for=ios');
+    r.set('go');
+    await until(() => r.count('apps'), 'the list is there');
+    await sleep(1500);
+    assert.strictEqual(r.count('installed'), 0);
+    await r.quit(server);
+  });
+
+  test('renewal by itself: a session begins while the apps are listed', async (t) => {
+    const r = await lab(t, { config: { timing: { profiles: 300, helper: 60000 } } });
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), 'install-wda\n');
+    const file = path.join(r.dir, 'bin/xcrun');
+    const list = "else if (args[3] === 'apps') {";
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(list, `${list} if (args.some((x) => x.includes('/installed-'))) note('listing'); while (!has('go')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);`));
+    profile(r, 5);
+    const server = await r.open();
+    await r.ready();
+    profile(r, 0.5);
+    await until(() => r.count('listing'), 'the list');
+    await r.request(r.appiumPort, '/session', { method: 'POST', body: JSON.stringify({ capabilities: { alwaysMatch: { platformName: 'iOS' } } }) });
+    r.set('go');
+    await until(() => r.count('apps') && !r.running('xcrun').length, 'the list is there');
+    await sleep(1500);
+    assert.strictEqual(r.count('installed'), 0);
+    await r.quit(server);
+  });
+
   test('a profile that runs out is not renewed under a session, only after it', async (t) => {
     const r = await lab(t, { config: { timing: { profiles: 500 } } });
     profile(r, 5);
@@ -2081,6 +2152,31 @@ test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () 
     assert.strictEqual(answers.find((a) => a.id === 2).result.tools.length, 11);
     child.stdin.end();
     await r.quit(proc);
+  });
+  test('AI apps: Quit ends the claude command with all it started, and the next one does not start', async (t) => {
+    const entry = (url) => JSON.stringify({ mcpServers: { phonelab: { type: 'http', url } } });
+    // before: the settings; hangs: at which command Quit comes.
+    for (const [what, hangs, before, stubborn] of [['connect', 'add', null, false], ['connect', 'remove', entry('http://localhost:1/mcp'), true], ['disconnect', 'remove', 'ours', false]]) {
+      const r = await lab(t);
+      const settings = path.join(r.dir, 'home/.claude.json');
+      if (before) fs.writeFileSync(settings, before === 'ours' ? entry(`http://localhost:${r.port}/mcp`) : before);
+      // It ends well when it is told to, as a command that was just done would.
+      fs.writeFileSync(path.join(r.dir, 'bin/claude'), `${HEAD}
+note('claude ' + args[1]);
+process.on('SIGTERM', () => { if (!${stubborn}) process.exit(0); });
+if (args[1] === '${hangs}') { require('child_process').spawn(dir + '/bin/helper', [], { stdio: 'ignore' }); setInterval(() => {}, 1000); }
+`, { mode: 0o755 });
+      fs.writeFileSync(path.join(r.dir, 'bin/helper'), `${HEAD}setInterval(() => {}, 1000);\n`, { mode: 0o755 });
+      const server = await r.open();
+      const pressed = r.request(r.port, `/api/ai-apps/${what}?app=claude-code`, { method: 'POST', headers: { 'X-Phone-Lab': '1' } }).catch(() => null);
+      // A second change waits for the first.
+      await until(() => r.count(`claude ${hangs}`) && r.running('helper').length, `${what}: ${hangs}`);
+      const waits = r.request(r.port, '/api/ai-apps/connect?app=claude-code', { method: 'POST', headers: { 'X-Phone-Lab': '1' } }).catch(() => null);
+      await sleep(200);
+      await r.quit(server);
+      await Promise.all([pressed, waits]);
+      assert.deepStrictEqual(r.events().filter((l) => l.startsWith('claude ')), [`claude ${hangs}`], what);
+    }
   });
   test('G4: another origin, another host or a request without a JSON type cannot call a tool', async (t) => {
     const r = await mcpLab(t);

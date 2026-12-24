@@ -769,6 +769,25 @@ function unseenOf(query, unseen) {
     .filter((e) => e.type && asked.includes(`'${e.type}'`) && (e.label || nameless.includes(`'${e.type}'`)))];
 }
 
+// The full tree of an iPhone tells of each element whether it is seen. As many are not as unseen says, by type,
+// label, place and name, the first in the tree first. What the xml itself tells stays.
+function seenIn(xml, unseen) {
+  const left = [...unseen];
+  return xml.replace(/<XCUIElementType(\w+)((?:\s+[\w-]+="[^"]*")*\s*)(\/?)>/g, (all, raw, attrs, end) => {
+    if (/\svisible="/.test(attrs)) return all;
+    const of = (name) => (attrs.match(new RegExp(`\\s${name}="([^"]*)"`)) || [])[1];
+    const at = left.findIndex(([type, label, x, y, w, h, name = label]) => type === raw && (label || '') === (of('label') || '') && (name || '') === (of('name') || '')
+      && [x, y, w, h].join() === ['x', 'y', 'width', 'height'].map((k) => Number(of(k))).join());
+    if (at >= 0) left.splice(at, 1);
+    return `<XCUIElementType${raw}${attrs} visible="${at < 0}"${end}>`;
+  });
+}
+
+// Is it a read of the tree, the cheap one or the full one?
+const isTree = (c) => c.script === 'mobile: source' || c.url.endsWith('/source');
+
+const isCheap = (c) => c.script === 'mobile: source' && c.body.args[0].excludedAttributes === 'visible';
+
 // An iPhone: what its cheap tree holds, and what of it cannot be seen.
 function fakeIphone(xml, unseen = []) {
   const phone = fakePhone();
@@ -776,12 +795,12 @@ function fakeIphone(xml, unseen = []) {
   phone.unseen = unseen;
   phone.hooks.push((c) => {
     if (c.url.endsWith('/window/rect')) return ok({ width: 390, height: 844 });
-    if (c.url.endsWith('/source') || c.script === 'mobile: source') return ok(phone.ios);
+    if (isTree(c)) return ok(isCheap(c) ? phone.ios.replace(/ visible="\w+"/g, '') : seenIn(phone.ios, phone.unseen));
     if (c.url.endsWith('/elements')) return ok(unseenOf(c.body.value, phone.unseen));
     if (c.script === 'mobile: activeAppInfo') return ok({ bundleId: 'com.ios.shop', name: 'Shop' });
     return undefined;
   });
-  phone.reads = () => phone.calls.map((c) => (c.script === 'mobile: source' ? 'cheap' : c.url.endsWith('/elements') ? 'unseen'
+  phone.reads = () => phone.calls.map((c) => (isCheap(c) ? 'cheap' : c.script === 'mobile: source' ? 'full' : c.url.endsWith('/elements') ? 'unseen'
     : c.url.endsWith('/source') ? 'source' : c.url.endsWith('/window/rect') ? 'rect' : c.url.endsWith('/actions') ? 'act' : '')).filter(Boolean).join(' ');
   return phone;
 }
@@ -802,7 +821,7 @@ test('1: an iPhone is read by its cheap tree and a question for the invisible', 
 
   phone.calls.length = 0;
   await call('tap', { text: 'Pay' });
-  assert.strictEqual(phone.reads(), 'cheap unseen act cheap cheap unseen', 'one full read before, none of its own for the comparison');
+  assert.strictEqual(phone.reads(), 'full act cheap cheap unseen', 'before a touch the tree that tells itself what is seen, none of its own for the comparison');
 });
 
 test('1: a control that is invisible and has only an identifier, or nothing, is not there', async (t) => {
@@ -891,10 +910,30 @@ test('1: the scroll bar of an iPhone, in any language, is not listed and not wai
   assert.strictEqual(phone.reads(), 'cheap act cheap cheap unseen', 'two reads that are alike end the waiting');
 });
 
-test('1: an Android screen tells its size, which is not asked for', async (t) => {
-  const { call, phone } = setup(t);
-  await call('tap', { text: 'Log in' });
-  assert.deepStrictEqual(phone.calls.filter((c) => c.url.endsWith('/window/rect')), []);
+// Measured on a Galaxy S25+: after the size of the text was changed the tree says 2204 of 2340, also once it is changed
+// back, though its nodes reach down to 2340 and the window says so.
+test('Android: what lies below a height that the tree tells wrong is on the screen', async (t) => {
+  const tall = (height, ...nodes) => page(...nodes).replace(/<hierarchy[^>]*>/, `<hierarchy width="1080" height="${height}" rotation="0">`);
+  const tab = node('View', '[0,2202][216,2330]', { text: 'Apply', clickable: 'true' });
+  const phone = fakePhone(tall(2204, button('Pay', 100), tab));
+  const { call } = setup(t, { phone });
+  const seen = (await call('screen')).text;
+  assert.match(seen, /screen 1080x2340/);
+  assert.match(seen, /"Apply" @108,2266/);
+  assert.match((await call('tap', { text: 'Apply' })).text, /^tapped at 108,2266/);
+  assert.ok(!(await call('tap', { x: 100, y: 2300 })).isError);
+  // The window does not answer, or the phone is turning: the tree counts, as before.
+  for (const answer of [{ code: 500, value: { error: 'unknown error' } }, { code: 200, value: { width: 2340, height: 1080 } }]) {
+    const other = fakePhone(tall(2204, button('Pay', 100)));
+    const x = setup(t, { phone: other });
+    let reads = 0;
+    other.hooks.push((c) => { if (c.url.endsWith('/source')) reads += 1; return reads && c.url.endsWith('/window/rect') ? answer : undefined; });
+    assert.match((await x.call('screen')).text, /screen 1080x2204/);
+  }
+  // A window of half the screen takes nothing away.
+  const split = fakePhone(tall(2340, button('Pay', 100), tab));
+  split.hooks.push((c) => (c.url.endsWith('/window/rect') ? { code: 200, value: { width: 1080, height: 1150 } } : undefined));
+  assert.match((await setup(t, { phone: split }).call('screen')).text, /"Apply" @108,2266/);
 });
 
 test('2: the keyboard of an iPhone is closed by a button of it, else the answer says so at once', async (t) => {
@@ -1026,14 +1065,16 @@ test('1: a session of ours that just answered is not asked for its size again, a
   await call('screen');
   phone.calls.length = 0;
   await call('tap', { text: 'Log in' });
-  assert.deepStrictEqual(phone.calls.filter((c) => c.url.endsWith('/window/rect') || c.url === '/appium/sessions'), []);
+  // The question for the session comes before the first tree.
+  const probes = () => phone.calls.slice(0, phone.calls.findIndex((c) => c.url.endsWith('/source'))).filter((c) => c.url.endsWith('/window/rect') || c.url === '/appium/sessions').length;
+  assert.strictEqual(probes(), 0);
   let dead = true;
   phone.hooks.push((c) => (dead && c.url.endsWith('/source') ? { code: 404, value: { error: 'invalid session id' } } : undefined));
   assert.match((await call('screen')).text, /session of the phone ended/);
   dead = false;
   phone.calls.length = 0;
   assert.ok(!(await call('screen')).isError);
-  assert.strictEqual(phone.calls.filter((c) => c.url.endsWith('/window/rect')).length, 1);
+  assert.strictEqual(probes(), 2, 'the list of sessions and its size');
 });
 
 // What the third review asked for.
@@ -1416,7 +1457,8 @@ test('F11: what had no test of its own', async (t) => {
   old.lab.skew = 31000;
   old.phone.calls.length = 0;
   await old.call('screen');
-  assert.strictEqual(old.phone.calls.filter((c) => c.url.endsWith('/window/rect')).length, 1);
+  const first = old.phone.calls.findIndex((c) => c.url.endsWith('/source'));
+  assert.strictEqual(old.phone.calls.slice(0, first).filter((c) => c.url.endsWith('/window/rect')).length, 1);
 
   old.lab.quitting = true;
   old.phone.calls.length = 0;
@@ -1705,7 +1747,7 @@ test('K3: a phone that reads slower than the limit gets a second look', async (t
   let x = null;
   let reads = 0;
   phone.hooks.unshift((c) => {
-    if (c.script !== 'mobile: source' || !phone.actions().length) return;
+    if (!isTree(c) || !phone.actions().length) return;
     x.lab.skew += 3500;
     // The field has moved: the first tree is still of before.
     if ((reads += 1) === 2) phone.ios = iosPage(SEARCH(60));
@@ -3768,15 +3810,15 @@ test('tap with wait on an iPhone: an invisible twin does not hold it up, and the
   assert.match((await x.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,120/);
   assert.ok(x.lab.skew < 5000, `${x.lab.skew}`);
 
-  // The question for the invisible fails once: the tree is read anew, and there it is at another place.
+  // The read fails once: the tree is read anew, and there it is at another place.
   const phone = fakeIphone(iosPage(close(100)));
   const other = setup(t, { phone, platform: 'ios' });
   let failed = false;
   phone.hooks.unshift((c) => {
-    if (failed || !c.url.endsWith('/elements')) return undefined;
+    if (failed || !isTree(c)) return undefined;
     failed = true;
     phone.ios = iosPage(close(400));
-    return ok([]);
+    return { code: 404, value: { error: 'stale element reference', message: 'gone' } };
   });
   assert.match((await other.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,420/);
 });
@@ -3856,7 +3898,7 @@ test('tap with wait on an iPhone: what stood still has to be what can be tapped'
   const phone = fakeIphone(both(), [['Button', 'Close', 20, 600, 100, 40]]);
   const x = setup(t, { phone, platform: 'ios' });
   phone.hooks.unshift((c) => {
-    if (c.script === 'mobile: source' && !phone.actions().length) { y = Math.min(400, y + 30); phone.ios = both(); }
+    if (isTree(c) && !phone.actions().length) { y = Math.min(400, y + 30); phone.ios = both(); }
     return undefined;
   });
   assert.match((await x.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,420/);
@@ -3874,7 +3916,7 @@ test('tap with wait on an iPhone: what only the full read shows is tapped, whate
   const phone = fakeIphone(page2());
   const x = setup(t, { phone, platform: 'ios' });
   phone.hooks.unshift((c) => {
-    if (c.script === 'mobile: source') { y += 7; phone.ios = page2(); phone.unseen = [['Button', 'Close', 20, y, 100, 40]]; }
+    if (isTree(c)) { y += 7; phone.ios = page2(); phone.unseen = [['Button', 'Close', 20, y, 100, 40]]; }
     return undefined;
   });
   assert.match((await x.call('tap', { text: 'Close', wait: 5 })).text, /tapped at 70,120/);
@@ -3954,39 +3996,179 @@ test('an iPhone that opens: a thing without a name is no sign that the app is th
   assert.match((await x.call('app', { action: 'open', id: 'com.ios.shop' })).text, /Button "Start"/);
 });
 
-test('an iPhone is asked once for the invisible of a screen that stood still, and the answer serves one action', async (t) => {
-  const pay = (y) => iosPage(xc('Button', 'Pay', 20, y, 100, 40), xc('Button', 'Old', 20, 300, 100, 40));
-  const phone = fakeIphone(pay(100), [['Button', 'Old', 20, 300, 100, 40]]);
+test('an action on an iPhone never relies on what was visible before, though the tree is the very same', async (t) => {
+  const field = xc('TextField', 'Mail', 20, 300, 300, 40);
+  const phone = fakeIphone(iosPage(xc('Button', 'Pay', 20, 100, 100, 40), xc('Button', 'Pay', 20, 200, 100, 40), field));
   const x = setup(t, { phone, platform: 'ios' });
-  const asked = async (name, args) => {
+  const [first, second, mail] = [['Button', 'Pay', 20, 100, 100, 40], ['Button', 'Pay', 20, 200, 100, 40], ['TextField', 'Mail', 20, 300, 300, 40]];
+  // What the call did to the phone: where it touched.
+  const touched = async (name, args) => {
     phone.calls.length = 0;
     const out = await x.call(name, args);
-    return [phone.reads().split(' ').filter((r) => r === 'unseen').length, out];
+    const at = phone.calls.filter((c) => c.url.endsWith('/actions')).map((c) => c.body.actions[0].actions.find((s) => s.type === 'pointerMove').y);
+    return { error: !!out.isError, at, text: out.text };
   };
-  const tap = () => asked('tap', { text: 'Pay' });
-  assert.strictEqual((await tap())[0], 2, 'nothing is known yet');
-  assert.strictEqual((await tap())[0], 1, 'before the tap it is known');
-  // What cannot be seen is still not tapped, and a refusal used the answer up: then it is asked anew.
-  assert.deepStrictEqual((await asked('tap', { text: 'Old' })).map((v) => (v.isError === undefined ? v : v.isError)), [0, true]);
-  phone.unseen = [];
-  const [count, out] = await asked('tap', { text: 'Old' });
-  assert.deepStrictEqual([count, !!out.isError], [2, false], out.text);
-  // Waiting always asks: something may become visible while the tree stays the same.
-  assert.strictEqual((await asked('wait_for', { text: 'Pay' }))[0], 1);
-  // Nor do a look at the screen and a tap that waits use it. A type and a swipe do.
-  for (const [name, args, count] of [['screen', {}, 1], ['swipe', { direction: 'down' }, 1], ['tap', { text: 'Pay', wait: 1 }, 2]]) {
-    await tap();
-    const [n, res] = await asked(name, args);
-    assert.ok(!res.isError && (args.wait ? n >= count : n === count), `${name} ${n}: ${res.text}`);
+  const tap = async (...hidden) => {
+    phone.unseen = hidden;
+    const { error, at } = await touched('tap', { text: 'Pay' });
+    return [error, at];
+  };
+  assert.deepStrictEqual(await tap(second), [false, [120]]);
+  assert.deepStrictEqual(await tap(first, second), [true, []], 'it is not visible any more');
+  assert.deepStrictEqual(await tap(second), [false, [120]]);
+  assert.deepStrictEqual(await tap(first), [false, [220]], 'the other one is visible now');
+  assert.deepStrictEqual(await tap(), [true, []], 'both are: which one is not known');
+  // The same for a field and for a text that a swipe looks for.
+  await tap(second);
+  phone.unseen = [mail];
+  assert.deepStrictEqual((({ error, at }) => [error, at])(await touched('type', { into: 'Mail', text: 'a' })), [true, []]);
+  await tap(second);
+  phone.unseen = [first, second];
+  assert.doesNotMatch((await touched('swipe', { direction: 'down', until_text: 'Pay' })).text, /already on the screen/);
+});
+
+test('an iPhone: what cannot be seen is not touched, however it moves or changes its text, and it holds up nothing that can be seen', async (t) => {
+  const phone = fakeIphone(iosPage());
+  const x = setup(t, { phone, platform: 'ios' });
+  const call = async (name, args) => {
+    phone.calls.length = 0;
+    const out = await x.call(name, args);
+    return [!!out.isError, phone.calls.filter((c) => c.url.endsWith('/actions')).map((c) => c.body.actions[0].actions.find((s) => s.type === 'pointerMove').y), out.text];
+  };
+  let tree;
+  let hidden;
+  let step;
+  let y;
+  let ticks = 0;
+  // Each question finds it further on: the answer about the invisible is never of the place that the cheap tree tells.
+  phone.hooks.unshift((c) => {
+    if (!isTree(c) && !c.url.endsWith('/elements')) return undefined;
+    y += step;
+    ticks += 1;
+    phone.ios = tree(y);
+    phone.unseen = hidden(y);
+    return undefined;
+  });
+  const run = (how, name, args) => { y = 100; step = how; return call(name, args); };
+  const mail = { tree: (at) => iosPage(xc('TextField', 'Mail', 20, at, 100, 40).replace('name="Mail"', 'name="mail-1"')), hidden: (at) => [['TextField', 'Mail', 20, at, 100, 40, 'mail-1']] };
+  const hint = { tree: (at) => iosPage(`<XCUIElementTypeTextField placeholderValue="Email" x="20" y="${at}" width="100" height="40"/>`), hidden: (at) => [['TextField', null, 20, at, 100, 40]] };
+  const row = { tree: (at) => iosPage(`<XCUIElementTypeCell x="0" y="${at}" width="390" height="60">${xc('StaticText', 'Delete', 20, at + 5, 100, 20)}${xc('StaticText', 'Forever', 20, at + 30, 100, 20)}</XCUIElementTypeCell>`),
+    hidden: (at) => [['Cell', null, 0, at, 390, 60], ['StaticText', 'Delete', 20, at + 5, 100, 20], ['StaticText', 'Forever', 20, at + 30, 100, 20]] };
+  for (const [what, name, args] of [[mail, 'tap', { text: 'Mail' }], [mail, 'tap', { id: 'mail-1' }], [mail, 'tap', { text: 'Mail', wait: 1 }], [mail, 'type', { into: 'Mail', text: 'a' }],
+    [hint, 'tap', { text: 'Email' }], [hint, 'type', { into: 'Email', text: 'a' }], [row, 'tap', { text: 'Delete, Forever' }], [row, 'tap', { text: 'Delete' }]]) {
+    ({ tree, hidden } = what);
+    const said = `${name} ${JSON.stringify(args)}`;
+    const [error, at, text] = await run(10, name, args);
+    assert.deepStrictEqual([error, at], [true, []], `${said}: ${text}`);
+    // The same where it stands still and can be seen.
+    hidden = () => [];
+    const still = await run(0, name, args);
+    assert.strictEqual(still[1].length, 1, `${said}: ${still[2]}`);
   }
-  // The user had the phone in between: the same tree proves nothing.
-  await tap();
-  x.lab.turn += 1;
-  assert.strictEqual((await tap())[0], 2, 'another turn of control');
-  phone.ios = pay(140);
-  assert.strictEqual((await tap())[0], 2, 'another tree');
-  x.lab.skew += 61000;
-  assert.strictEqual((await tap())[0], 2, 'too long ago');
+  // The button of a keyboard on its way out, which the phone calls invisible.
+  const done = (at) => [280, at + 170, 90, 44];
+  tree = (at) => iosPage(`<XCUIElementTypeKeyboard x="0" y="${at + 400}" width="390" height="226">${xc('Key', 'q', 4, at + 407, 39, 54)}${xc('Button', 'Done', ...done(at + 400))}</XCUIElementTypeKeyboard>`);
+  hidden = (at) => [['Button', 'Done', ...done(at + 400)]];
+  const [error, at, text] = await run(4, 'press', { button: 'hide_keyboard' });
+  assert.deepStrictEqual([error, at], [true, []], text);
+  hidden = () => [];
+  assert.match((await run(0, 'press', { button: 'hide_keyboard' }))[2], /^tapped "Done" of the keyboard/);
+  // Another one of that name that cannot be seen, a clock that ticks on every read: it is tapped all the same.
+  tree = () => iosPage(xc('Button', 'Pay', 20, 100, 100, 40), xc('StaticText', `Time ${ticks}`, 20, 300, 100, 20));
+  hidden = () => [['Button', 'Pay', 20, 600, 100, 40]];
+  for (const args of [{ text: 'Pay' }, { text: 'Pay', wait: 1 }]) assert.deepStrictEqual((await run(0, 'tap', args)).slice(0, 2), [false, [120]], JSON.stringify(args));
+  // That one moves too: it has nothing to do with the one that stands. The same for a field.
+  const twins = (type) => {
+    tree = (at) => iosPage(xc(type, 'Pay', 20, 100, 100, 40), xc(type, 'Pay', 20, at + 200, 100, 40));
+    hidden = (at) => [[type, 'Pay', 20, at + 200, 100, 40]];
+  };
+  twins('Button');
+  for (const args of [{ text: 'Pay' }, { text: 'Pay', wait: 1 }]) assert.deepStrictEqual((await run(10, 'tap', args)).slice(0, 2), [false, [120]], `twin ${JSON.stringify(args)}`);
+  twins('TextField');
+  assert.deepStrictEqual((await run(10, 'type', { into: 'Pay', text: 'a' }))[1], [120]);
+  // It grows about its centre, or the texts slide in a row that stands: the point is the same, but it moved.
+  tree = (at) => iosPage(xc('Button', 'Pay', 200 - at, 300 - at, 2 * at, 2 * at));
+  hidden = (at) => [['Button', 'Pay', 200 - at, 300 - at, 2 * at, 2 * at]];
+  for (const args of [{ text: 'Pay' }, { text: 'Pay', wait: 1 }]) assert.deepStrictEqual((await run(4, 'tap', args)).slice(0, 2), [true, []], `grows ${JSON.stringify(args)}`);
+  tree = (at) => iosPage(`<XCUIElementTypeCell x="0" y="100" width="390" height="300">${xc('StaticText', 'Delete', 20, at, 100, 20)}${xc('StaticText', 'Forever', 20, at + 30, 100, 20)}</XCUIElementTypeCell>`);
+  hidden = (at) => [['StaticText', 'Delete', 20, at, 100, 20], ['StaticText', 'Forever', 20, at + 30, 100, 20]];
+  assert.deepStrictEqual((await run(4, 'tap', { text: 'Delete, Forever' })).slice(0, 2), [true, []]);
+  // What else is in a row or a button may tick and change its width.
+  const wide = () => 30 + (ticks % 7);
+  hidden = () => [];
+  tree = () => iosPage(`<XCUIElementTypeCell x="0" y="100" width="390" height="60">${xc('StaticText', 'Anna', 20, 105, 100, 20)}${xc('StaticText', `0:${ticks}`, 380 - wide(), 105, wide(), 20)}</XCUIElementTypeCell>`,
+    `<XCUIElementTypeButton name="skip" label="Skip in ${ticks}" x="20" y="300" width="200" height="40">${xc('StaticText', `Skip in ${ticks}`, 40, 310, wide(), 20)}</XCUIElementTypeButton>`);
+  for (const args of [{ text: 'Anna' }, { text: 'Anna', wait: 1 }, { id: 'skip' }]) {
+    const [bad, points, says] = await run(0, 'tap', args);
+    assert.deepStrictEqual([bad, points.length], [false, 1], `${JSON.stringify(args)}: ${says}`);
+  }
+  // A hidden button whose text ticks, asked for by its id. And one that is back at its place after each question.
+  tree = () => iosPage(`<XCUIElementTypeButton name="skip" label="Skip in ${ticks}" x="20" y="100" width="200" height="40"/>`);
+  hidden = () => [['Button', `Skip in ${ticks}`, 20, 100, 200, 40, 'skip']];
+  for (const args of [{ id: 'skip' }, { id: 'skip', wait: 1 }]) assert.deepStrictEqual((await run(0, 'tap', args)).slice(0, 2), [true, []], `ticks ${JSON.stringify(args)}`);
+  const place = () => 100 + 10 * (ticks % 2);
+  tree = () => iosPage(xc('Button', 'Pay', 20, place(), 100, 40));
+  hidden = () => [['Button', 'Pay', 20, place(), 100, 40]];
+  for (const args of [{ text: 'Pay' }, { text: 'Pay', wait: 1 }]) assert.deepStrictEqual((await run(0, 'tap', args)).slice(0, 2), [true, []], `returns ${JSON.stringify(args)}`);
+});
+
+test('type on an iPhone: a hidden field of the same name that moves does not hold up the check of the focus', async (t) => {
+  // The page redraws the field after the tap: only its name tells it, and the hidden one must not count.
+  const phone = fakeIphone(iosPage());
+  let y = 300;
+  phone.hooks.unshift((c) => {
+    if (c.url.endsWith('/element/e1/rect')) return ok({ x: 20, y: 60, width: 300, height: 40 });
+    if (!isTree(c) && !c.url.endsWith('/elements')) return undefined;
+    y += 5;
+    phone.ios = iosPage(xc('TextField', 'Mail', 20, phone.actions().length ? 60 : 100, 300, 40), xc('TextField', 'Mail', 20, y, 300, 40));
+    phone.unseen = [['TextField', 'Mail', 20, y, 300, 40]];
+    return undefined;
+  });
+  const out = await setup(t, { phone, platform: 'ios' }).call('type', { into: 'Mail', text: 'ab' });
+  assert.match(out.text, /^typed 2 characters/m);
+});
+
+test('an iPhone: a wrapper that has only an identifier counts as seen in both kinds of read', async (t) => {
+  const wrapper = '<XCUIElementTypeOther name="home.card" x="20" y="100" width="200" height="60" visible="false"/>';
+  const icon = '<XCUIElementTypeIcon name="Maps" label="Maps" x="20" y="300" width="60" height="60" visible="false"/>';
+  const button = '<XCUIElementTypeButton name="old" x="20" y="500" width="200" height="60" visible="false"/>';
+  const x = setup(t, { phone: fakeIphone(iosPage(wrapper, icon, button)), platform: 'ios' });
+  for (const [args, refused] of [[{ id: 'home.card' }, false], [{ text: 'Maps' }, false], [{ text: 'old' }, true]]) {
+    const out = await x.call('tap', args);
+    assert.strictEqual(!!out.isError, refused, `${JSON.stringify(args)}: ${out.text}`);
+  }
+  assert.match((await x.call('screen')).text, /home\.card/);
+  // On the session of a client all counts that its tree calls invisible.
+  const theirs = setup(t, { phone: fakeIphone(iosPage(wrapper, icon, button)), platform: 'ios', client: true });
+  for (const args of [{ id: 'home.card' }, { text: 'Maps' }, { text: 'old' }]) assert.ok((await theirs.call('tap', args)).isError, JSON.stringify(args));
+});
+
+test('an iPhone whose tree does not tell what can be seen is not touched by name', async (t) => {
+  const phone = fakeIphone(iosPage(xc('TextField', 'Mail', 20, 100, 300, 40)));
+  phone.hooks.unshift((c) => (c.url.endsWith('/source') ? ok(phone.ios) : undefined));
+  const x = setup(t, { phone, platform: 'ios', client: true });
+  for (const [name, args] of [['tap', { text: 'Mail' }], ['tap', { text: 'Mail', wait: 2 }], ['type', { into: 'Mail', text: 'ab' }]]) {
+    const out = await x.call(name, args);
+    assert.ok(out.isError && /does not tell what can be seen/.test(out.text), `${name}: ${out.text}`);
+  }
+  assert.deepStrictEqual(phone.actions(), []);
+  assert.ok(!(await x.call('tap', { x: 30, y: 120 })).isError);
+});
+
+test('an iPhone: a read before a touch that fails once is made again', async (t) => {
+  for (const nth of [1, 2]) {
+    for (const [name, args] of [['tap', { text: 'Mail' }], ['tap', { text: 'Mail', wait: 5 }], ['type', { into: 'Mail', text: 'ab' }]]) {
+      const phone = fakeIphone(iosPage(xc('TextField', 'Mail', 20, 100, 300, 40)));
+      let full = 0;
+      phone.hooks.unshift((c) => {
+        if (c.url.endsWith('/element/e1/rect')) return ok({ x: 20, y: 100, width: 300, height: 40 });
+        if (!isTree(c) || isCheap(c) || (full += 1) !== nth) return undefined;
+        return { code: 500, value: { error: 'unknown error', message: "Cannot get 'xml' source of the current application" } };
+      });
+      const out = await setup(t, { phone, platform: 'ios' }).call(name, args);
+      assert.ok(!out.isError, `${nth} ${name} ${JSON.stringify(args)}: ${out.text}`);
+    }
+  }
 });
 
 test('an iPhone is swiped down a longer way and slowly, up and sideways as before', async (t) => {
@@ -4007,33 +4189,6 @@ test('an iPhone is swiped down a longer way and slowly, up and sideways as befor
   assert.deepStrictEqual([up.way[1] > 650 * 0.35 && up.way[1] < 650 * 0.41, up.ms, up.rest], [true, 300, 100]);
   const right = await gesture('right', inner(390, 100));
   assert.deepStrictEqual([right.way[1], right.ms, right.rest], [0, 300, 100]);
-});
-
-test('an answer about the invisible that arrives after the user had the phone is not kept', async (t) => {
-  const phone = fakeIphone(iosPage(xc('Button', 'Pay', 20, 100, 100, 40)));
-  const x = setup(t, { phone, platform: 'ios' });
-  let acted = false;
-  let held = false;
-  let go;
-  let reached;
-  const asked = new Promise((resolve) => { reached = resolve; });
-  const gate = new Promise((resolve) => { go = resolve; });
-  phone.hooks.unshift((c) => {
-    if (c.url.endsWith('/actions')) acted = true;
-    if (!acted || held || !c.url.endsWith('/elements')) return undefined;
-    held = true;
-    reached();
-    return gate.then(() => undefined);
-  });
-  const first = x.call('tap', { text: 'Pay' });
-  await asked;
-  x.lab.turn += 1; // taken and given back
-  await x.call('screen');
-  go();
-  await first;
-  phone.calls.length = 0;
-  assert.ok(!(await x.call('tap', { text: 'Pay' })).isError);
-  assert.strictEqual(phone.reads().split(' ').filter((r) => r === 'unseen').length, 2);
 });
 
 test('the feed tells what the AI did, not the reads that PhoneLab makes around it', async (t) => {

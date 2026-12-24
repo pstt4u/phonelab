@@ -44,7 +44,7 @@ const PORT = config.port || 4800;
 const APPIUM_PORT = config.appiumPort || 4723;
 const PHONE_PORT = config.wdaPort || WDA_PORT; // the Mac side of the phone link
 const MJPEG_PORT = config.mjpegPort || 9110;
-const timing = { front: 3000, sync: 2000, keep: 20000, silent: 75000, closed: 8000, hold: 6000, setup: 4000, profiles: 60 * 60 * 1000,
+const timing = { front: 3000, sync: 2000, keep: 20000, silent: 75000, closed: 8000, hold: 6000, setup: 4000, helper: 60 * 1000, profiles: 60 * 60 * 1000,
   prune: 24 * 60 * 60 * 1000, ...config.timing };
 const children = createChildren(path.join(RUN, 'children.json'));
 const LOG_FILES = {
@@ -71,6 +71,7 @@ let wdaRenew = null;
 let wdaReading = false; // a renewal is over, its new date is being read
 let wdaLast = null; // how the last renewal ended: {at, result: renewed | same | failed}
 let autoRenewed = false;
+let helperAskAt = 0; // when the iPhone may be asked again whether the helper is on it
 let syslogMissing = false;
 let appiumProblem = null;
 let appiumAnswered = false; // the Appium of now has answered at least once
@@ -228,17 +229,18 @@ const control = createControl({
   closed: timing.closed,
 });
 
-const appNames = createAppNames({
-  list: (udid, done) => {
-    const out = path.join(RUN, `apps-${udid}.json`);
-    run('xcrun', ['devicectl', 'device', 'info', 'apps', '--device', udid, '--json-output', out, '-q'], { timeout: 60000, env: toolEnv() }, (err) => {
-      let apps = null;
-      if (!err) { try { apps = JSON.parse(fs.readFileSync(out, 'utf8')).result.apps; } catch {} }
-      try { fs.rmSync(out, { force: true }); } catch {} // the list of installed apps is not to be kept
-      done(apps);
-    });
-  },
-});
+// The apps of an iPhone, or null if they cannot be read. name: of the file, one for each who asks.
+function listApps(udid, name, done) {
+  const out = path.join(RUN, `${name}-${udid}.json`);
+  run('xcrun', ['devicectl', 'device', 'info', 'apps', '--device', udid, '--json-output', out, '-q'], { timeout: 60000, env: toolEnv() }, (err) => {
+    let apps = null;
+    if (!err) { try { apps = JSON.parse(fs.readFileSync(out, 'utf8')).result.apps; } catch {} }
+    try { fs.rmSync(out, { force: true }); } catch {} // the list of installed apps is not to be kept
+    done(apps);
+  });
+}
+
+const appNames = createAppNames({ list: (udid, done) => listApps(udid, 'apps', done) });
 
 // The events of the clients: an iPhone app is told by its name.
 const watch = createWatcher({
@@ -504,10 +506,23 @@ async function checkWda() {
 const daysLeft = () => (wda.expires ? Math.ceil(((new Date(wda.expires) - Date.now()) / DAY) * 10) / 10 : null);
 
 // By itself once per run, and never under a session.
-function autoRenew() {
+function renewDue() {
   const left = daysLeft();
-  if (autoRenewed || left === null || left > 1 || !wanted.is('ios') || !device.connected || overWifi() || sessions.inUse('ios')) return;
-  autoRenewed = renewWda() === 'started';
+  return !quitting && !autoRenewed && left !== null && left <= 1 && wanted.is('ios') && device.connected && !overWifi() && !sessions.inUse('ios');
+}
+
+// Only a helper that is on this very iPhone: to install it for the first time, or again, is for the user to say.
+function autoRenew() {
+  if (Date.now() < helperAskAt || !renewDue()) return;
+  helperAskAt = Infinity;
+  const { udid } = device;
+  const app = `${config.wdaBundleId}.xctrunner`;
+  listApps(udid, 'installed', (apps) => {
+    helperAskAt = Date.now() + timing.helper;
+    if (!Array.isArray(apps) || !apps.some((a) => a && a.bundleIdentifier === app)) return;
+    // The list took a while: another iPhone may be there by now.
+    if (device.udid === udid && `${config.wdaBundleId}.xctrunner` === app && renewDue()) autoRenewed = renewWda() === 'started';
+  });
 }
 
 // first: { team, bundle, done(code) }, the first signing. Without it: the app that is there is signed again.
@@ -782,6 +797,7 @@ async function appiumReady() {
 }
 
 const downloads = createDownloads({ root: path.join(os.homedir(), 'Downloads') });
+const aiCommands = new Set(); // on their way
 const ai = aiApps({
   home: os.homedir(),
   appDirs: config.appDirs || ['/Applications', path.join(os.homedir(), 'Applications')],
@@ -791,9 +807,19 @@ const ai = aiApps({
   bridge: path.join(DIR, 'lib/stdio-bridge.mjs'),
   // In the home folder: Claude Code has settings for each folder too.
   run: (file, args) => new Promise((resolve, reject) => {
-    // One that does not end when it is told to must not hold up the others.
-    const late = setTimeout(() => reject(new Error('timeout')), 25000);
-    execFile(file, args, { cwd: os.homedir(), env: toolEnv(), timeout: 20000 }, (err) => { clearTimeout(late); if (err) reject(err); else resolve(); });
+    // Nor the second command of a change that Quit came into.
+    if (quitting) return reject(new Error('quitting'));
+    const child = children.add(spawn(file, args, { cwd: os.homedir(), env: toolEnv(), stdio: 'ignore', detached: true }), true);
+    aiCommands.add(child);
+    const late = setTimeout(() => children.endGroup(child.pid), 20000);
+    const over = (err) => {
+      clearTimeout(late);
+      aiCommands.delete(child);
+      if (err) reject(err); else resolve();
+    };
+    child.on('error', (err) => { if (child.pid === undefined) over(err); });
+    // The next one waits until nothing is left of it.
+    child.on('exit', (code) => children.gone(child).then(() => over(code === 0 ? null : new Error(`exit code ${code}`))));
   }),
 });
 let counted = null;
@@ -1053,7 +1079,8 @@ function shutdown() {
   const logsClosed = PLATFORMS.map((p) => phoneLogs[p].close());
   // The whole group: the script alone would go on to the next command.
   const renewGone = wdaRenew ? children.endGroup(wdaRenew.pid) : null;
-  const done = Promise.all([link.stop(), appiumGone, renewGone, saver.idle(), ...logsClosed]);
+  const aiGone = [...aiCommands].map((child) => children.endGroup(child.pid));
+  const done = Promise.all([link.stop(), appiumGone, renewGone, ...aiGone, saver.idle(), ...logsClosed]);
   // Free the ports at once, so PhoneLab can be opened again while the phone is still answering.
   setTimeout(() => {
     for (const s of [server, appiumProxy]) { s.close(); s.closeAllConnections(); }

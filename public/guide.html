@@ -164,8 +164,8 @@ section:target .note{background:var(--card)}
 <h3 data-l="ru" lang="ru">3. Установить</h3>
 <ol data-l="en"><li>Open the <b>phonelab</b> folder in Finder and double-click <b>install.command</b>. If macOS refuses, right-click it, then <b>Open</b>.</li><li>It checks Node.js and installs what is missing: Appium, its drivers, Appium Inspector and the iPhone tools (with Homebrew).</li><li>At the end <b>PhoneLab</b> appears in the Applications folder in your home folder. That is the app that opens PhoneLab.</li></ol>
 <ol data-l="ru" lang="ru"><li>Открой папку <b>phonelab</b> в Finder и дважды щёлкни файл <b>install.command</b>. Если macOS не разрешает его открыть, щёлкни файл правой кнопкой и выбери <b>Открыть</b>.</li><li>Установщик проверит Node.js и установит всё, чего не хватает: Appium и его драйверы, Appium Inspector и инструменты для iPhone (через Homebrew).</li><li>Когда установка закончится, в папке «Программы» внутри твоей домашней папки появится приложение <b>PhoneLab</b>. Оно запускает PhoneLab.</li></ol>
-<p data-l="en">Appium install fails with <b>EACCES</b>: run this and start install.command again.</p>
-<p data-l="ru" lang="ru">Если установка Appium завершилась ошибкой <b>EACCES</b>, выполни эту команду и запусти install.command снова.</p>
+<p data-l="en">If npm may not write to its own folder for programs, the installer puts Appium into <b>~/.phonelab/npm</b> by itself. If the install still fails with <b>EACCES</b> and the error names <b>~/.npm</b>, the cache of npm belongs to root. Run this and start install.command again.</p>
+<p data-l="ru" lang="ru">Если у npm нет прав на запись в свою папку с программами, установщик сам поставит Appium в <b>~/.phonelab/npm</b>. Если установка всё равно завершилась ошибкой <b>EACCES</b> и в ней указана папка <b>~/.npm</b>, значит, кэш npm принадлежит пользователю root. Выполни эту команду и запусти install.command снова.</p>
 <div class="cmd"><pre tabindex="0">sudo chown -R $(whoami) ~/.npm</pre><button type="button" class="copy"></button></div>
 </section>
 <section id="wda">

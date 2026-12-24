@@ -23,9 +23,20 @@ if ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); proce
 fi
 echo "Node.js $(node -v) found."
 
+# Node.js from nodejs.org keeps global programs in a folder of the system, where only root may write. Then Appium
+# goes into a folder of ours: no sudo, and the settings of npm stay as they are.
+OWN_NPM="$HOME/.phonelab/npm"
+export PATH="$PATH:$OWN_NPM/bin"
+writable() { local d="$1"; while [ ! -e "$d" ]; do d="${d:h}"; done; [ -w "$d" ]; }
 if ! command -v appium >/dev/null 2>&1; then
   echo "Installing Appium..."
-  npm install -g appium || { echo "npm failed. If it says EACCES, run: sudo chown -R \$(whoami) ~/.npm  and try again."; read -k 1 "?Press any key to close..."; exit 1; }
+  NPM_DIR="$(npm prefix -g)"
+  WHERE=()
+  if ! writable "$NPM_DIR/lib/node_modules" || ! writable "$NPM_DIR/bin"; then
+    WHERE=(--prefix "$OWN_NPM")
+    echo "$NPM_DIR belongs to the system, so Appium goes into $OWN_NPM."
+  fi
+  npm install -g "${WHERE[@]}" appium || { echo "npm failed. If it says EACCES and names ~/.npm, the cache of npm belongs to root. Run: sudo chown -R \$(whoami) ~/.npm  and try again."; read -k 1 "?Press any key to close..."; exit 1; }
 fi
 echo "Appium $(appium -v) found."
 
