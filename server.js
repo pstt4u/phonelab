@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const { createPhoneLink, probeStatus, WDA_PORT } = require('./lib/phone-link');
 const { createGuard } = require('./lib/guard');
 const { createProxy, freePort } = require('./lib/appium-proxy');
@@ -66,9 +66,12 @@ let device = { name: null, udid: null, os: null, connected: false, checkedAt: nu
 let android = { name: null, serial: null, os: null, state: null, checkedAt: null };
 let wda = { expires: null, team: null, checkedAt: null };
 let wdaRenew = null;
+let wdaReading = false; // a renewal is over, its new date is being read
+let wdaLast = null; // how the last renewal ended: {at, result: renewed | same | failed}
 let autoRenewed = false;
 let syslogMissing = false;
 let appiumProblem = null;
+let appiumAnswered = false; // the Appium of now has answered at least once
 const wanted = createWanted();
 const logMode = { ios: 'errors', android: 'errors' };
 const front = { ios: null, android: null }; // the app on the screen
@@ -276,6 +279,7 @@ const appiumServer = createAppiumServer({
     return null;
   },
   launch: (port) => {
+    appiumAnswered = false;
     const proc = spawn(config.nodeBin, [config.appiumJs, '--address', '127.0.0.1', '--port', String(port),
       '--use-plugins=inspector', '--allow-insecure=*:session_discovery', '--log-timestamp', '--local-timezone', '--log-no-colors'],
     { env: toolEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -429,6 +433,7 @@ function profileDirs() {
   return [
     path.join(home, 'Library/Developer/Xcode/UserData/Provisioning Profiles'),
     path.join(home, 'Library/MobileDevice/Provisioning Profiles'),
+    path.join(DIR, 'run/wda-profiles'), // set aside by wda-renew.sh until it is done
   ];
 }
 
@@ -444,6 +449,15 @@ function readProfile(file) {
       });
     });
   });
+}
+
+// A renewal that was killed left the profiles of the app on the iPhone aside, and maybe a newer one that is not on it.
+function restoreProfiles() {
+  if (!fs.existsSync(path.join(DIR, 'run/wda-profiles'))) return;
+  try {
+    execFileSync('/bin/bash', [path.join(DIR, 'wda-renew.sh'), '--restore', '', config.wdaBundleId || ''],
+      { env: toolEnv(), stdio: 'ignore', timeout: 5000, killSignal: 'SIGKILL' }); // it ignores SIGTERM while it puts back
+  } catch {} // the next renewal does it
 }
 
 async function checkWda() {
@@ -463,6 +477,8 @@ async function checkWda() {
     if (!matches) continue;
     if (!best || new Date(p.expires) > new Date(best.expires)) best = p;
   }
+  // Another date: how the last renewal ended no longer says anything about it.
+  if ((best ? best.expires : null) !== wda.expires) wdaLast = null;
   wda = { expires: best ? best.expires : null, team: best ? best.team : null, checkedAt: new Date().toISOString() };
 }
 
@@ -477,15 +493,16 @@ function autoRenew() {
 }
 
 function renewWda() {
-  if (wdaRenew) return 'busy';
+  if (wdaRenew || wdaReading) return 'busy';
   if (!device.udid || !device.connected || overWifi()) return 'no-iphone';
   freshLog('wda', '[Phone Lab] Renewing WebDriverAgent. Keep the iPhone unlocked and on the cable.\n');
   const out = childOutput(LOG_FILES.wda);
-  const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || ''],
+  const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || '', config.wdaBundleId || ''],
     { env: toolEnv(), stdio: ['ignore', out, out], detached: true }), true);
   closeOutput(out);
   wdaRenew = proc;
   const { udid } = device;
+  const before = wda.expires;
   const ended = (code) => {
     // Until the whole group is gone the build may still use the phone.
     children.gone(proc).then(() => {
@@ -495,11 +512,19 @@ function renewWda() {
         : `\n[Phone Lab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
       wdaRenew = null;
       if (code === 0) link.forget(udid);
-      checkWda();
+      wdaReading = true;
+      checkWda().catch(() => {}).then(() => {
+        wdaReading = false;
+        wdaLast = { at: Date.now(), result: code !== 0 ? 'failed' : (before && wda.expires === before ? 'same' : 'renewed') };
+      });
     });
   };
   proc.on('exit', ended);
-  proc.on('error', () => { if (proc.pid === undefined) wdaRenew = null; });
+  proc.on('error', () => {
+    if (proc.pid !== undefined) return;
+    wdaRenew = null;
+    wdaLast = { at: Date.now(), result: 'failed' };
+  });
   return 'started';
 }
 
@@ -649,8 +674,11 @@ function capabilities() {
 
 async function appiumReady() {
   if (appiumServer.status !== 'running' || !appiumProxy.listening) return false;
-  const res = await requestJson({ port: appiumServer.port, path: '/status', timeout: 1500 });
-  return !!res && res.code === 200;
+  const { port } = appiumServer;
+  const res = await requestJson({ port, path: '/status', timeout: 1500 });
+  const ready = !!res && res.code === 200;
+  if (ready && appiumServer.port === port) appiumAnswered = true;
+  return ready;
 }
 
 const downloads = createDownloads({ root: path.join(os.homedir(), 'Downloads') });
@@ -776,7 +804,8 @@ const { tools, instructions, settleStuck } = createTools({
     return dir;
   },
 });
-const mcp = createMcp({ tools, instructions, arrive: arrival, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
+let aiAt = null; // the last tool call of an AI
+const mcp = createMcp({ tools, instructions, arrive: arrival, called: () => { aiAt = Date.now(); }, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
 
 // A tool call that ended while a session still showed all windows leaves it so: it is put right here.
 const settle = () => Promise.resolve().then(() => settleStuck?.()).catch(() => {});
@@ -877,8 +906,12 @@ function status(req, res, page) {
     inspector: { port: APPIUM_PORT, path: '/inspector' },
     files: fileCounts(),
     version: VERSION,
-    appium: { running: appiumServer.status !== 'idle', ready, problem: ready ? null : appiumProblem },
-    wda: { ...wda, daysLeft: daysLeft(), renewing: !!wdaRenew },
+    appium: { running: appiumServer.status !== 'idle', ready, problem: ready ? null : appiumProblem,
+      // It answered before and does not now.
+      silent: !ready && appiumAnswered && appiumServer.status === 'running' },
+    wda: { ...wda, daysLeft: daysLeft(), renewing: !!wdaRenew || wdaReading, last: wdaLast },
+    // Seconds since the last tool call over MCP. Null: none since the start.
+    ai: { ago: aiAt === null ? null : Math.max(0, Math.round((Date.now() - aiAt) / 1000)) },
     // For launchers and scripts written for the first page.
     labOn: wanted.any(),
     link: linkStatus(),
@@ -1096,6 +1129,7 @@ server.once('error', (err) => {
 
 server.listen(PORT, '127.0.0.1', () => {
   children.cleanup();
+  restoreProfiles();
   scale.clean();
   console.log(`Phone Lab is running on http://localhost:${PORT}`);
   // Opening the app is enough: everything is wanted from the start.

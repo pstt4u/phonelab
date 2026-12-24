@@ -936,6 +936,103 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     assert.ok(streams.every((s) => s.ended));
   });
 
+  test('a renewal gets the bundle ID, and what a killed one left is put back at the start', async (t) => {
+    const r = await lab(t);
+    const kept = path.join(r.dir, 'app/run/wda-profiles');
+    const profiles = path.join(r.dir, 'home/Library/Developer/Xcode/UserData/Provisioning Profiles');
+    for (const d of [kept, profiles]) fs.mkdirSync(d, { recursive: true });
+    const profile = (days) => `<plist version="1.0"><dict><key>IsXcodeManaged</key><true/><key>Entitlements</key><dict><key>application-identifier</key>
+      <string>T.com.x.WebDriverAgentRunner.xctrunner</string></dict><key>ExpirationDate</key><date>${new Date(Date.now() + days * 864e5).toISOString().slice(0, 19)}Z</date></dict></plist>`;
+    fs.writeFileSync(path.join(kept, 'old.mobileprovision'), profile(3));
+    fs.writeFileSync(path.join(kept, 'before'), 'old.mobileprovision\n');
+    fs.writeFileSync(path.join(profiles, 'new.mobileprovision'), profile(7));
+    fs.copyFileSync(path.join(ROOT, 'wda-renew.sh'), path.join(r.dir, 'app/wda-renew.sh'));
+    const server = await r.open();
+    await r.until((s) => s.wda.daysLeft !== null, 'the date');
+    assert.ok((await r.status()).wda.daysLeft <= 3);
+    assert.deepStrictEqual(fs.readdirSync(profiles), ['old.mobileprovision']);
+    assert.ok(!fs.existsSync(kept));
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), 'echo "$3" > "$FAKE_DIR/bundle"\n');
+    await r.post('wda/renew');
+    await until(() => fs.existsSync(path.join(r.dir, 'bundle')), 'the renewal ran');
+    await until(() => fs.readFileSync(path.join(r.dir, 'bundle'), 'utf8') === 'com.x.WebDriverAgentRunner\n', 'bundle ID');
+    await r.quit(server);
+  });
+
+  test('the status says when an AI last called a tool over MCP', async (t) => {
+    const r = await lab(t);
+    const server = await r.open();
+    const ask = (method, params) => r.request(r.port, '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    await ask('tools/list', {});
+    assert.deepStrictEqual((await r.status()).ai, { ago: null });
+    await ask('tools/call', { name: 'phones', arguments: {} });
+    const { ago } = (await r.status()).ai;
+    assert.ok(Number.isInteger(ago) && ago < 10, String(ago));
+    await r.quit(server);
+  });
+
+  test('the status says how the last renewal ended, and Appium that fell silent is not starting', async (t) => {
+    const r = await lab(t, { config: { timing: { profiles: 300 } } });
+    const profiles = path.join(r.dir, 'home/Library/Developer/Xcode/UserData/Provisioning Profiles');
+    fs.mkdirSync(profiles, { recursive: true });
+    const date = (days) => `<key>application-identifier</key><string>T.com.x.WebDriverAgentRunner</string><key>ExpirationDate</key><date>${new Date(Date.now() + days * 864e5).toISOString()}</date>`;
+    const file = path.join(profiles, 'a.mobileprovision');
+    fs.writeFileSync(file, date(3));
+    fs.writeFileSync(path.join(r.dir, 'next'), date(7));
+    const server = await r.open();
+    await r.ready();
+    await r.until((s) => s.wda.daysLeft !== null, 'the date');
+    assert.strictEqual((await r.status()).wda.last, null);
+    const renew = async (script) => {
+      const at = ((await r.status()).wda.last || {}).at;
+      fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), script);
+      await r.post('wda/renew');
+      let end;
+      await r.until((s) => { end = s.wda; return s.wda.last && s.wda.last.at !== at; }, 'the end');
+      assert.strictEqual(end.renewing, false);
+      return [end.last.result, end.daysLeft > 6];
+    };
+    assert.deepStrictEqual(await renew('exit 4\n'), ['failed', false]);
+    assert.deepStrictEqual(await renew('exit 0\n'), ['same', false]);
+    await sleep(1000); // read again, the same date: it stays
+    assert.strictEqual((await r.status()).wda.last.result, 'same');
+    fs.writeFileSync(file, date(4)); // signed in Xcode
+    await r.until((s) => s.wda.last === null, 'another date: the old result is gone');
+    assert.deepStrictEqual(await renew(`cp "$FAKE_DIR/next" "${file}"\n`), ['renewed', true]);
+    await r.ready();
+    assert.strictEqual((await r.status()).appium.silent, false);
+    const [pid] = r.running('appium.js');
+    process.kill(pid, 'SIGSTOP');
+    await r.until((s) => s.appium.silent && s.appium.running && !s.appium.ready, 'silent');
+    process.kill(pid, 'SIGCONT');
+    await r.until((s) => s.appium.ready && !s.appium.silent, 'answers again');
+    await r.quit(server);
+  });
+
+  test('putting the profiles back cannot hold the start', async (t) => {
+    const r = await lab(t);
+    const kept = path.join(r.dir, 'app/run/wda-profiles');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(r.dir, 'app/wda-renew.sh'), "trap '' TERM\nfor i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do sleep 1; done\n");
+    const from = Date.now();
+    const server = await r.open();
+    assert.ok(Date.now() - from < 11000, `${Date.now() - from} ms`);
+    await r.quit(server);
+  });
+
+  test('the date is read while the profile is set aside', async (t) => {
+    const r = await lab(t, { config: { timing: { profiles: 300 } } });
+    const server = await r.open();
+    await sleep(500);
+    assert.strictEqual((await r.status()).wda.daysLeft, null);
+    const kept = path.join(r.dir, 'app/run/wda-profiles');
+    fs.mkdirSync(kept, { recursive: true });
+    fs.writeFileSync(path.join(kept, 'old.mobileprovision'), `<key>application-identifier</key><string>T.com.x.WebDriverAgentRunner</string>
+      <key>ExpirationDate</key><date>${new Date(Date.now() + 3 * 864e5).toISOString()}</date>`);
+    await r.until((s) => s.wda.daysLeft !== null, 'the date');
+    await r.quit(server);
+  });
+
   test('a renewal that ignores SIGTERM: Quit ends the whole group', async (t) => {
     const r = await both(t);
     r.set('stubborn');

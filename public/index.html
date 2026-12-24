@@ -16,58 +16,64 @@
 </script>
 <style>
 @font-face{font-family:Onest;src:url(/fonts/onest.woff2) format("woff2");font-weight:100 900;font-display:swap}
-:root{--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(14px,calc(8px + .48vw),21px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
+:root{--ok:#1f9d4d;--warn:#e39b00;--bad:#d3214b;--off:#8a919c;--font:Onest,-apple-system,BlinkMacSystemFont,sans-serif;font-size:clamp(13px,calc(7px + .4vw),18px);color-scheme:light;--bg:#fff;--side:#eceef1;--card:#fff;--soft:#eceef1;--line:#d9dce1;--text:#1d1f22;--dim:#545a63;--mark:#b84a00;--accent:#ff9a26;--onaccent:#1d1f22;
 --err:#b3163a;--errbg:#fdecef;--now:#fff1df;--stage1:#f6f7f9;--stage2:#d9dde2;--term:#f6f7f9;--shadow:0 1px 3px rgba(29,31,34,.16);--seg:#d9dce1;--segon:#fff;--bezel:#1d1f22;--focus:#0a5fd6;
 --c-red:#b3163a;--c-green:#1a6b35;--c-yellow:#7d5200;--c-blue:#0b57c0;--c-cyan:#006674;--c-magenta:#8e2a86;--c-gray:#545a63;--c-white:#1d1f22}
-[data-theme=dark]{color-scheme:dark;--bg:#34373c;--side:#2d3034;--card:#474b52;--soft:#454950;--line:#4d5158;--text:#f1f2f4;--dim:#c2c7ce;--mark:#ffb35c;--accent:#ffa23a;--onaccent:#17181b;--err:#ffb0ba;--errbg:#523b42;--now:#4b443c;--stage1:#45494f;--stage2:#383b40;--term:#2d3034;--shadow:none;--seg:#26282c;--segon:#5a5f67;--bezel:#6a7079;--focus:#8ec2ff;
+[data-theme=dark]{color-scheme:dark;--ok:#4cc77a;--warn:#ffc24a;--bad:#ff6f86;--off:#9aa1ab;--bg:#34373c;--side:#2d3034;--card:#474b52;--soft:#454950;--line:#4d5158;--text:#f1f2f4;--dim:#c2c7ce;--mark:#ffb35c;--accent:#ffa23a;--onaccent:#17181b;--err:#ffb0ba;--errbg:#523b42;--now:#4b443c;--stage1:#45494f;--stage2:#383b40;--term:#2d3034;--shadow:none;--seg:#26282c;--segon:#5a5f67;--bezel:#6a7079;--focus:#8ec2ff;
 --c-red:#ffa3ae;--c-green:#8fd6a4;--c-yellow:#ffd97a;--c-blue:#97c7ff;--c-cyan:#7fdbe3;--c-magenta:#f4a6e6;--c-gray:#b3b8c0;--c-white:#fff}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;display:flex;background:var(--bg);color:var(--text);font:1rem/1.4 var(--font);overflow:hidden}
-button,select,.btn{font:inherit;color:inherit;border:0;background:var(--soft);border-radius:.7rem;min-height:3rem;padding:0 1.25rem;white-space:nowrap;cursor:pointer}
+button,select,.btn{font:inherit;color:inherit;border:0;background:var(--soft);border-radius:.7rem;min-height:2.7rem;padding:0 1.15rem;white-space:nowrap;cursor:pointer}
 .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 button.main,.btn.main{background:var(--accent);color:var(--onaccent);font-weight:600}
 button:disabled{cursor:default;opacity:.6}
 button:hover:not(:disabled),.btn:hover{filter:brightness(.96)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-small{font-size:.88rem;color:var(--dim)}
+small{font-size:max(12px,.88rem);color:var(--dim)}
 h1,h2,h3,p{margin:0}
 /* A button is as wide as the longest text it can ever show, in both languages and in bold: only the text changes. See label(). */
 [data-all]::after{content:attr(data-all);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre;font-weight:600;pointer-events:none}
 .btn[data-all]{display:inline-grid;align-content:center;justify-items:center}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.sm{min-height:2.4rem;padding:0 .9rem;font-size:.92rem}
+.sm{min-height:2.2rem;padding:0 .85rem;font-size:max(12px,.92rem)}
 
-aside{width:16.5rem;flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
+aside{width:19rem;flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
 aside>*{flex:none}
 .brand{display:flex;align-self:flex-start;align-items:center;gap:.65rem;margin:0 .4rem .9rem;border-radius:.7rem;color:inherit;text-decoration:none}.brand img{width:2.8rem;height:2.8rem}
 .wordmark{display:block;height:1.15rem}.wordmark svg{display:block;height:100%;width:auto}
 /* Only the middle scrolls, the name and the footer stay. The padding keeps room for focus outlines. */
 aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:.35rem;margin:0 -6px;padding:6px}.mid>*{flex:none}
-.cap{margin:0 .8rem;color:var(--dim);font-size:.88rem;font-weight:400}.cap.next{margin-top:1.4rem}
+.cap{margin:0 .8rem;color:var(--dim);font-size:max(12px,.88rem);font-weight:400}.cap.next{margin-top:1.4rem}
 .dev{border-radius:.85rem;padding:.2rem 0}
 .dev.on{background:var(--card);box-shadow:var(--shadow)}
-.pick{display:flex;align-items:center;gap:.6rem;width:100%;background:none;text-align:left;white-space:normal;padding:.55rem .85rem;border-radius:.85rem;min-height:3rem}
-.pick>span{flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dev>.act{margin:.15rem 0 .55rem 2.3rem}
+.pick{display:flex;align-items:center;gap:.6rem;width:100%;background:none;text-align:left;white-space:normal;padding:.55rem .85rem;border-radius:.85rem;min-height:2.7rem}
+.pick>span:not(.lamp){flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev>.acts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.15rem .6rem .55rem 2.3rem}
 [data-theme=dark] .dev .act{background:var(--segon)}
+/* The colour never speaks alone: its text stands next to it. Hollow: off, nothing is wrong. */
+.lamp{width:.75rem;height:.75rem;margin:0 .05rem;flex:none;border-radius:50%;border:2px solid var(--off)}
+.lamp.ok{background:var(--ok);border-color:var(--ok)}.lamp.warn{background:var(--warn);border-color:var(--warn)}.lamp.bad{background:var(--bad);border-color:var(--bad)}
+.st{display:flex;align-items:center;gap:.6rem;padding:.35rem .3rem .35rem .85rem;min-height:2.9rem}
+.st>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .4rem}.st>div>span{flex:1 0 auto}
+.st b{display:block;font-weight:600}.st small{display:block}
+.st button{padding:0 .75rem;background:var(--card);box-shadow:var(--shadow)}
 .chev{width:.85rem;height:.85rem;flex:none;fill:none;stroke:var(--mark);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
-.dev.on .chev{visibility:visible;stroke:var(--accent)}
 .foot{margin-top:auto!important;position:relative;display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:.45rem}
-.foot>button,.foot>a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.6rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:.84rem}
+.foot>button,.foot>a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.3rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:max(12px,.84rem)}
 .ico{width:1.3rem;height:1.3rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .foot>[aria-expanded=true]{color:var(--mark);box-shadow:0 0 0 2px var(--accent)}
 .pop{position:absolute;z-index:3;left:0;right:0;bottom:calc(100% + .6rem);display:flex;flex-direction:column;gap:.55rem;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3);transform-origin:20% 100%;animation:pop .15s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(.5rem) scale(.97)}}
-.pop .set{display:flex;align-items:center;justify-content:space-between;gap:.35rem}.pop .set>span{display:flex;align-items:center;gap:.4rem;font-size:.88rem}.pop .ico{width:1.1rem;height:1.1rem}
+.pop .set{display:flex;align-items:center;justify-content:space-between;gap:.35rem}.pop .set>span{display:flex;align-items:center;gap:.4rem;font-size:max(12px,.88rem)}.pop .ico{width:1.1rem;height:1.1rem}
 .seg{display:flex;background:var(--seg);border-radius:.8rem;padding:.2rem;flex:none}
-.seg button{background:none;flex:1;min-height:2.6rem;border-radius:.62rem;padding:0 1.15rem}
+.seg button{background:none;flex:1;min-height:2.3rem;border-radius:.62rem;padding:0 1.15rem}
 .seg button[aria-pressed=true]{font-weight:600}
 /* The mark of the chosen option slides to it. Its place is set by slideMarks(). */
 .seg{position:relative;isolation:isolate}.seg::before{content:"";position:absolute;z-index:-1;top:.2rem;bottom:.2rem;left:var(--at,0);width:var(--wide,0);border-radius:.62rem;background:var(--segon);box-shadow:var(--shadow)}
 .seg.slides::before{transition:left .2s ease,width .2s ease}
-.pop .seg{width:6.8rem}.pop .seg button{display:flex;align-items:center;justify-content:center;font-size:.86rem;padding:0;min-height:2.1rem}
+.pop .seg{width:6.8rem}.pop .seg button{display:flex;align-items:center;justify-content:center;font-size:max(12px,.86rem);padding:0;min-height:2.1rem}
 
 main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.9rem 1.4rem;border-bottom:1px solid var(--line)}.bar i{flex:1}
@@ -113,7 +119,7 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .now small{font-weight:400;color:var(--text)}
 .err{background:var(--errbg);border-radius:1rem;padding:1.05rem}.err .li{color:var(--err);font-weight:600}.err .li small{color:inherit;font-weight:400}.err button{background:var(--card);white-space:normal}
 [data-theme=dark] .err button{background:var(--segon)}
-code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
+code,pre{font-family:ui-monospace,Menlo,monospace;font-size:max(12px,.88rem)}
 .err code{display:block;margin:.65rem 0 .9rem;white-space:pre-wrap;max-height:9.5em;overflow:auto}
 .li code{display:block;color:var(--dim);white-space:pre-wrap;max-height:4.5em;overflow:hidden}
 
@@ -121,11 +127,11 @@ code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
 .drawer{--logs:max(36vh,12rem);flex:none;position:relative;height:0;border-top:1px solid var(--line)}.drawer.open{height:var(--logs)}
 .drawer.moves,.drawer.moves .tab svg{transition:height .25s ease,transform .25s ease}
 .clip{height:100%;overflow:hidden}.logs{height:var(--logs);display:flex}
-.tab{position:absolute;z-index:1;left:50%;bottom:100%;transform:translateX(-50%);display:grid;align-content:center;justify-items:center;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:.8rem .8rem 0 0;padding:0 1.2rem;min-height:2.3rem;font-size:.92rem;font-weight:600}
+.tab{position:absolute;z-index:1;left:50%;bottom:100%;transform:translateX(-50%);display:grid;align-content:center;justify-items:center;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:.8rem .8rem 0 0;padding:0 1.2rem;min-height:2.3rem;font-size:max(12px,.92rem);font-weight:600}
 .tab>span{display:flex;align-items:center;gap:.5rem}.tab[data-all]::after{padding-left:1.35rem}
 .tab .chev{visibility:visible;stroke:var(--accent);transform:rotate(-90deg)}.drawer.open .tab .chev{transform:rotate(90deg)}
 .log{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size}.log+.log{border-left:1px solid var(--line)}
-.log header{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.55rem 1rem;font-weight:600}.log header i{flex:1}.log header button{min-height:2.4rem;padding:0 .9rem;font-size:.92rem;font-weight:400}
+.log header{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:.55rem 1rem;font-weight:600}.log header i{flex:1}.log header button{min-height:2.4rem;padding:0 .9rem;font-size:max(12px,.92rem);font-weight:400}
 .log header select{width:9.4rem;min-height:2.4rem;padding:0 .6rem;font-weight:600;font-size:.95rem;max-width:100%}
 .log header .seg button{min-height:2rem;padding:0 .6rem}.log header .seg button[aria-pressed=true]{font-weight:600}
 .log pre{flex:1;min-height:0;margin:0;background:var(--term);padding:.8rem 1rem;line-height:1.6;overflow:auto;white-space:pre-wrap;word-break:break-word}
@@ -133,7 +139,7 @@ code,pre{font-family:ui-monospace,Menlo,monospace;font-size:.88rem}
 .c-red{color:var(--c-red)}.c-green{color:var(--c-green)}.c-yellow{color:var(--c-yellow)}.c-blue{color:var(--c-blue)}.c-cyan{color:var(--c-cyan)}.c-magenta{color:var(--c-magenta)}.c-gray{color:var(--c-gray)}.c-white{color:var(--c-white)}.c-bold{font-weight:700}
 
 .toast{position:fixed;right:1.2rem;bottom:1.2rem;z-index:5;width:min(28rem,calc(100vw - 2.4rem));background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1.1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.28)}
-.toast b{display:block}.toast code{display:block;margin:.4rem 0;overflow-wrap:anywhere}.toast p{color:var(--dim);font-size:.92rem;margin:.3rem 0}.toast p.bad{color:var(--err)}
+.toast b{display:block}.toast code{display:block;margin:.4rem 0;overflow-wrap:anywhere}.toast p{color:var(--dim);font-size:max(12px,.92rem);margin:.3rem 0}.toast p.bad{color:var(--err)}
 .toast .btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
 [data-theme=dark] .toast button:not(.main){background:var(--segon)}
 [data-theme=dark] .toast p{color:var(--text)}[data-theme=dark] .toast p.bad{color:var(--err)}
@@ -145,8 +151,9 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 .cover img{width:4.5rem}.cover h1{font-size:1.6rem}.cover p{color:var(--dim)}
 
 @media (max-width:1150px){
-  aside{width:13rem;padding:1rem .6rem}
-  .foot{gap:.3rem}.foot>button,.foot>a{padding:0 .1rem;font-size:.76rem}.pop{padding:.55rem}.pop .seg{width:6rem}.pop .set>span{gap:.3rem;font-size:.84rem}
+  aside{width:16rem;padding:1rem .6rem}
+  .dev>.acts{flex-wrap:nowrap;margin-left:.6rem}.dev .act{padding:0 .5rem}
+  .foot{gap:.3rem;grid-template-columns:1.4fr 1.15fr 1fr}.foot>button,.foot>a{padding:0 .1rem;font-size:max(12px,.76rem)}.pop{padding:.55rem}.pop .seg{width:6rem}.pop .set>span{gap:.3rem;font-size:max(12px,.84rem)}
   .feed{width:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}
   .bar{padding:.7rem .8rem;gap:.45rem}.bar button{padding:0 .8rem}.bar .seg button{padding:0 .7rem}
   .strip{padding:.5rem .8rem}.stage{padding:1rem 1rem 3rem}
@@ -164,6 +171,10 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   <h2 class="cap next" data-t="todayFiles"></h2>
   <button class="pick" data-folder="screenshots"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="screenshots"></b><small id="n-screenshots"></small></span></button>
   <button class="pick" data-folder="logs"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="logsWord"></b><small id="n-logs"></small></span></button>
+  <h2 class="cap next" data-t="health"></h2>
+  <div class="st"><span class="lamp" id="lamp-sign" aria-hidden="true"></span><div><span><b data-t="signature"></b><small id="st-sign"></small></span><button class="sm" id="sign-renew" data-t="renew"></button></div></div>
+  <div class="st"><span class="lamp" id="lamp-appium" aria-hidden="true"></span><div><span><b>Appium</b><small id="st-appium"></small></span><button class="sm" id="appium-restart" data-t="restart" hidden></button></div></div>
+  <div class="st"><span class="lamp" id="lamp-ai" aria-hidden="true"></span><div><span><b data-t="aiMcp"></b><small id="st-ai"></small></span></div></div>
   </div>
   <div class="foot">
     <div class="pop" id="settings" role="group" data-al="settings" hidden>
@@ -252,11 +263,15 @@ en: {
   wdaToday:'The helper app on your iPhone stops working in less than a day.', wdaExpired:'The helper app on your iPhone has expired.',
   wdaRenewing:'Renewing the helper app. It takes 1–3 minutes. Keep the iPhone unlocked and on the cable.', wdaNoIphone:'Connect the iPhone with a cable first.', wdaBusy:'Renewal is already running.',
   wdaSame:'The date did not move. Apple may keep it until it runs out: renew again after that.',
-  wdaFailed:'Renewing did not work. Open the project in Xcode and sign it there.',
+  wdaFailed:'Renewing did not work. Unlock the iPhone, check the cable and the internet and try again. If it does not help, sign the project in Xcode.',
   errApp:'Error in the app', bugReport:'Save for a bug report',
   e_connected:'Connected to {name}', e_session:'Started working with {app}', e_session0:'Started working', e_opened:'Opened {app}', e_closed:'Closed {app}', e_tapped:'Tapped “{target}”', e_tappedXY:'Tapped the screen',
   e_typed:{one:'Typed {n} character',other:'Typed {n} characters'}, e_into:' into “{target}”', e_swiped:'Swiped {dir}', d_up:'up', d_down:'down', d_left:'left', d_right:'right', e_swiped0:'Swiped',
   e_back:'Went back', e_home:'Went to the home screen', e_key:'Pressed {key}', e_looked:'Looked at the screen', e_waited:'Waited', e_notFound:'Did not find “{target}”', e_failed:'A step failed: {command}',
+  health:'State', signature:'iPhone signature', aiMcp:'AI (MCP)', restart:'Restart',
+  g_days:{one:'{n} day left',other:'{n} days left'}, g_today:'less than a day left', g_over:'expired', g_renewing:'renewing…', g_unknown:'no data',
+  a_ok:'running', a_wait:'starting…', a_bad:'not running', a_silent:'not answering', a_off:'off',
+  i_never:'no calls since the start', i_now:'just now', i_min:'{n} min ago', i_hour:'{n} h ago',
   e_on:'You took control', e_off:'You gave control back'
 },
 ru: {
@@ -289,11 +304,15 @@ ru: {
   wdaToday:'Помощник на iPhone перестанет работать меньше чем через день.', wdaExpired:'Срок помощника на iPhone истёк.',
   wdaRenewing:'Продлеваю помощника. Это 1–3 минуты. iPhone разблокирован и на проводе.', wdaNoIphone:'Сначала подключи iPhone проводом.', wdaBusy:'Уже продлеваю.',
   wdaSame:'Дата не сдвинулась. Apple может держать её до конца срока: продли ещё раз после этого.',
-  wdaFailed:'Продлить не получилось. Открой проект в Xcode и подпиши там.',
+  wdaFailed:'Продлить не получилось. Разблокируй iPhone, проверь провод и интернет и попробуй ещё раз. Не поможет — подпиши проект в Xcode.',
   errApp:'Ошибка в приложении', bugReport:'Сохранить для баг-репорта',
   e_connected:'Подключён {name}', e_session:'Начал работу с {app}', e_session0:'Начал работу', e_opened:'Открыл {app}', e_closed:'Закрыл {app}', e_tapped:'Нажал «{target}»', e_tappedXY:'Нажал на экран',
   e_typed:{one:'Ввёл {n} символ',few:'Ввёл {n} символа',many:'Ввёл {n} символов',other:'Ввёл {n} символа'}, e_into:' в «{target}»', e_swiped:'Свайпнул {dir}', d_up:'вверх', d_down:'вниз', d_left:'влево', d_right:'вправо', e_swiped0:'Свайпнул',
   e_back:'Вернулся назад', e_home:'Перешёл на домашний экран', e_key:'Нажал клавишу {key}', e_looked:'Посмотрел на экран', e_waited:'Подождал', e_notFound:'Не нашёл «{target}»', e_failed:'Шаг не выполнился: {command}',
+  health:'Состояние', signature:'Подпись iPhone', aiMcp:'ИИ (MCP)', restart:'Перезапустить',
+  g_days:{one:'ещё {n} день',few:'ещё {n} дня',many:'ещё {n} дней',other:'ещё {n} дня'}, g_today:'меньше дня', g_over:'истекла', g_renewing:'продлеваю…', g_unknown:'нет данных',
+  a_ok:'работает', a_wait:'запускается…', a_bad:'не работает', a_silent:'не отвечает', a_off:'выключен',
+  i_never:'с запуска не было', i_now:'только что', i_min:'{n} мин назад', i_hour:'{n} ч назад',
   e_on:'Ты взял управление', e_off:'Ты вернул управление'
 }};
 
@@ -442,10 +461,19 @@ document.querySelectorAll('[data-setlang]').forEach((b) => { b.onclick = () => {
 /* ---------- sidebar ---------- */
 const devs = {};
 for (const p of PLATFORMS) {
-  const b = el('b'), small = el('small');
-  const pick = el('button', { className: 'pick', onclick: () => select(p) }, chev(), el('span', {}, b, small));
+  const b = el('b'), small = el('small'), lamp = el('span', { className: 'lamp' });
+  const pick = el('button', { className: 'pick', onclick: () => select(p) }, lamp, el('span', {}, b, small));
   const act = el('button', { className: 'act sm' });
-  const box = el('div', { className: 'dev' }, pick, act);
+  const again = el('button', { className: 'act sm' });
+  const acts = el('div', { className: 'acts' }, act, again);
+  const box = el('div', { className: 'dev' }, pick, acts);
+  again.onclick = async () => {
+    again.disabled = true;
+    const r = await api(`/api/retry?p=${p}`);
+    again.disabled = false;
+    if (r.error) toast(errorText(r.error));
+    poll();
+  };
   act.onclick = async () => {
     const released = phone(p).state === 'released';
     act.disabled = true;
@@ -454,7 +482,7 @@ for (const p of PLATFORMS) {
     if (r.error) toast(errorText(r.error));
     poll();
   };
-  devs[p] = { box, b, small, pick, act };
+  devs[p] = { box, b, small, pick, acts, act, again, lamp };
   $('devs').append(box);
 }
 function show(p) {
@@ -487,8 +515,51 @@ function stateWord(p) {
   if (d.reason) return t('r_' + d.reason);
   return t('s_none');
 }
+// Red: broken. Yellow: it waits for something, often for the user. Hollow: not in use, nothing is wrong.
+function phoneLamp(d) {
+  if (d.state === 'ready') return d.reason === 'busy' ? 'warn' : 'ok';
+  if (d.state === 'connecting') return 'warn';
+  if (d.state === 'none' || d.state === 'released' || d.reason === 'no-adb') return '';
+  return d.state === 'attention' || d.reason === 'locked' || d.reason === 'untrusted' ? 'warn' : 'bad';
+}
+// Each answers [lamp, key of the text, its number].
+function signState(w, reason) {
+  if (w.renewing) return ['warn', 'g_renewing'];
+  // The iPhone itself knows better than the profile on the Mac.
+  if (reason === 'expired') return ['bad', 'g_over'];
+  if (reason === 'not-installed') return ['bad', 'r_not-installed'];
+  if (typeof w.daysLeft !== 'number') return ['', 'g_unknown'];
+  if (w.daysLeft <= 0) return ['bad', 'g_over'];
+  return [w.daysLeft <= 2 ? 'warn' : 'ok', w.daysLeft < 1 ? 'g_today' : 'g_days', Math.floor(w.daysLeft)];
+}
+function appiumState(a) {
+  if (a.ready) return ['ok', 'a_ok'];
+  if (a.problem) return ['bad', 'a_bad'];
+  if (a.silent) return ['warn', 'a_silent'];
+  return a.running ? ['warn', 'a_wait'] : ['', 'a_off'];
+}
+function aiState(ai) {
+  if (!ai || typeof ai.ago !== 'number') return ['', 'i_never'];
+  const min = Math.floor(ai.ago / 60);
+  if (min < 1) return ['ok', 'i_now'];
+  return [min < 10 ? 'ok' : '', min < 60 ? 'i_min' : 'i_hour', min < 60 ? min : Math.floor(min / 60)];
+}
+function renderState() {
+  const put = (name, [lamp, key, n]) => {
+    $('lamp-' + name).className = 'lamp ' + lamp;
+    $('st-' + name).textContent = status ? t(key, { n }) : '…';
+  };
+  const w = (status && status.wda) || {}, a = (status && status.appium) || {};
+  put('sign', signState(w, phone('ios').reason));
+  put('appium', appiumState(a));
+  put('ai', aiState(status && status.ai));
+  $('st-appium').title = a.problem || '';
+  $('sign-renew').disabled = !status || !!w.renewing;
+  $('appium-restart').hidden = a.ready || !a.problem;
+}
 let spoken = '';
 function renderSide() {
+  renderState();
   for (const p of PLATFORMS) {
     const d = phone(p), v = devs[p];
     v.box.classList.toggle('on', p === platform);
@@ -497,7 +568,10 @@ function renderSide() {
     v.pick.title = phoneName(p);
     const os = d.os ? `${p === 'ios' ? 'iOS' : 'Android'} ${d.os}, ` : '';
     v.small.textContent = v.small.title = status ? os + stateWord(p) : '…';
-    v.act.hidden = p !== platform || !status || d.state === 'none' || d.state === 'attention';
+    v.lamp.className = 'lamp ' + (status ? phoneLamp(d) : '');
+    v.acts.hidden = p !== platform || !status || d.state === 'none' || d.state === 'attention';
+    v.again.hidden = d.state !== 'failed';
+    label(v.again, 'retry');
     label(v.act, ...(d.state === 'released' ? ['connect', 'disconnect'] : ['disconnect', 'connect']));
   }
   if (!status) return;
@@ -882,9 +956,7 @@ $('screen').addEventListener('wheel', (e) => {
 }, { passive: false });
 
 /* ---------- bar and strips ---------- */
-let wdaBefore = null;
-let wdaRenewingSeen = false;
-let wdaSame = false;
+let wdaSeen; // the end of the last renewal that this page knows of
 function renderBar() {
   const d = phone(), ready = d.state === 'ready', me = mine();
   $('shot').hidden = !ready;
@@ -918,23 +990,27 @@ function renderBar() {
 }
 function renderWda() {
   const w = (status && status.wda) || {};
-  if (wdaRenewingSeen && !w.renewing) wdaSame = w.expires === wdaBefore;
-  if (w.renewing && !wdaRenewingSeen) wdaBefore = w.expires;
-  wdaRenewingSeen = !!w.renewing;
   const days = typeof w.daysLeft === 'number' ? w.daysLeft : null;
   const low = days !== null && days <= 2;
-  const show = (platform === 'ios' || phone('ios').state !== 'none') && (low || w.renewing);
-  if (!low) wdaSame = false;
+  const trouble = !w.renewing && w.last ? { failed: 'wdaFailed', same: 'wdaSame' }[w.last.result] : undefined;
+  // That it ends soon, the lamp says.
+  const show = (platform === 'ios' || phone('ios').state !== 'none') && (w.renewing || (low && (days <= 0 || !!trouble)));
+  // What ended before this page was opened is not news.
+  const at = w.last ? w.last.at : null;
+  if (status && at !== wdaSeen) {
+    if (wdaSeen !== undefined && trouble && !show) toast(t(trouble), { stay: true, xcode: trouble === 'wdaFailed' });
+    wdaSeen = at;
+  }
   $('strip-wda').hidden = !show;
+  $('strip-wda').classList.toggle('warn', !w.renewing);
   if (!show) return;
   const text = w.renewing ? t('wdaRenewing') : (days <= 0 ? t('wdaExpired') : (days < 1 ? t('wdaToday') : t('wdaSoon', { n: Math.floor(days) })));
-  const full = wdaSame && !w.renewing ? `${text} ${t(days <= 0 ? 'wdaFailed' : 'wdaSame')}` : text;
+  const full = trouble ? `${text} ${t(trouble)}` : text;
   if ($('wda-text').textContent !== full) { $('wda-text').textContent = full; say(full); }
   $('wda-renew').hidden = !!w.renewing;
-  $('wda-open').hidden = !(wdaSame && !w.renewing);
+  $('wda-open').hidden = !trouble;
 }
 async function renew() {
-  wdaSame = false;
   const r = await api('/api/wda/renew');
   const code = r.error || r.result;
   if (code === 'no-iphone') toast(t('wdaNoIphone'));
@@ -942,8 +1018,16 @@ async function renew() {
   else if (r.error) toast(errorText(r.error));
   poll();
 }
-$('wda-renew').onclick = renew;
-$('wda-open').onclick = async () => { const r = await api('/api/wda/open'); if (r.error) toast(errorText(r.error)); };
+$('wda-renew').onclick = $('sign-renew').onclick = renew;
+$('appium-restart').onclick = async () => {
+  $('appium-restart').disabled = true;
+  const r = await api('/api/appium/restart');
+  $('appium-restart').disabled = false;
+  if (r.error) toast(errorText(r.error));
+  poll();
+};
+const openXcode = async () => { const r = await api('/api/wda/open'); if (r.error) toast(errorText(r.error)); };
+$('wda-open').onclick = openXcode;
 
 /* ---------- saving ---------- */
 let toastTimer = null;
@@ -951,6 +1035,7 @@ function toast(text, opts = {}) {
   clearTimeout(toastTimer);
   const btns = el('div', { className: 'btns' });
   if (opts.kind) btns.append(label(el('button', { className: 'sm main', onclick: () => openFolder(opts.kind) }), 'openFolder'));
+  if (opts.xcode) btns.append(label(el('button', { className: 'sm', onclick: openXcode }), 'openXcode'));
   btns.append(label(el('button', { className: 'sm', onclick: () => { $('toast').hidden = true; } }), 'close'));
   $('toast').replaceChildren(el('b', { textContent: text }), ...[opts.path && el('code', { textContent: opts.path }), opts.note && el('p', { textContent: opts.note })].filter(Boolean), btns);
   $('toast').hidden = false;

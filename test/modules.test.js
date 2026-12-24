@@ -290,6 +290,43 @@ test('the page: no save button on an error of another phone, and it says why a s
   assert.ok(/another phone/.test(texts[0]) && /другом телефоне/.test(texts[1]), String(texts));
 });
 
+test('the page: the lamps of the sidebar and the words next to them', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const source = page.match(/function phoneLamp\(d\) \{[\s\S]*?(?=\nfunction renderState)/)[0];
+  const f = new Function(`${source}; return { phoneLamp, signState, appiumState, aiState };`)();
+  const phones = [['ready', null, 'ok'], ['ready', 'busy', 'warn'], ['connecting', null, 'warn'], ['none', null, ''], ['released', null, ''],
+    ['attention', 'no-adb', ''], ['attention', 'unauthorized', 'warn'], ['attention', 'wifi', 'warn'], ['failed', 'locked', 'warn'],
+    ['failed', 'untrusted', 'warn'], ['failed', 'expired', 'bad'], ['failed', 'timeout', 'bad']];
+  for (const [state, reason, lamp] of phones) assert.strictEqual(f.phoneLamp({ state, reason }), lamp, `${state} ${reason}`);
+  const sign = [[6.9, 'ok', 'g_days', 6], [2.1, 'ok', 'g_days', 2], [2, 'warn', 'g_days', 2], [0.4, 'warn', 'g_today', 0], [0, 'bad', 'g_over'], [-3, 'bad', 'g_over'], [null, '', 'g_unknown']];
+  for (const [daysLeft, ...expected] of sign) assert.deepStrictEqual(f.signState({ daysLeft }), expected, String(daysLeft));
+  assert.deepStrictEqual(f.signState({ daysLeft: -1, renewing: true }), ['warn', 'g_renewing']);
+  assert.deepStrictEqual(f.signState({ daysLeft: 5 }, 'expired'), ['bad', 'g_over']);
+  assert.deepStrictEqual(f.signState({ daysLeft: 5 }, 'not-installed'), ['bad', 'r_not-installed']);
+  assert.deepStrictEqual(f.appiumState({ ready: true, running: true }), ['ok', 'a_ok']);
+  assert.deepStrictEqual(f.appiumState({ ready: false, running: true, problem: null }), ['warn', 'a_wait']);
+  assert.deepStrictEqual(f.appiumState({ ready: false, running: true, problem: null, silent: true }), ['warn', 'a_silent']);
+  assert.deepStrictEqual(f.appiumState({ ready: false, running: false, problem: 'x' }), ['bad', 'a_bad']);
+  assert.deepStrictEqual(f.appiumState({ ready: false, running: false, problem: null }), ['', 'a_off']);
+  const ai = [[undefined, '', 'i_never'], [null, '', 'i_never'], [59, 'ok', 'i_now'], [60, 'ok', 'i_min', 1], [600, '', 'i_min', 10], [7300, '', 'i_hour', 2]];
+  for (const [ago, ...expected] of ai) assert.deepStrictEqual(f.aiState({ ago }), expected, String(ago));
+  assert.deepStrictEqual(f.aiState(undefined), ['', 'i_never']);
+  // How a renewal ended: said once, only if it ended while the page was open, in the strip if that is there.
+  const run = new Function('status', 'steps', `const said = [], nodes = {}; let platform = 'ios', wdaSeen;
+    const $ = (id) => nodes[id] = nodes[id] || { classList: { toggle() {} } };
+    const phone = () => ({ state: 'ready' }), t = (k) => k, say = () => {}, toast = (k) => said.push(k);
+    ${page.match(/function renderWda\(\) \{[\s\S]*?\n\}/)[0]}
+    return steps.map((wda) => { said.length = 0; status = { wda }; renderWda(); renderWda();
+      return [$('strip-wda').hidden ? null : $('wda-text').textContent, ...said]; });`);
+  const end = (at, result) => ({ last: { at, result } });
+  assert.deepStrictEqual(run(null, [{ daysLeft: 6, ...end(1, 'failed') }, { daysLeft: 6, renewing: true, ...end(1, 'failed') }, { daysLeft: 6, ...end(2, 'failed') },
+    { daysLeft: 6, ...end(3, 'same') }, { daysLeft: 7, ...end(4, 'renewed') }, { daysLeft: null, ...end(5, 'failed') }, { daysLeft: 1, ...end(6, 'same') },
+    { daysLeft: 1, last: null }, { daysLeft: -1, last: null }, { daysLeft: -1, ...end(7, 'failed') }]),
+  [[null], ['wdaRenewing'], [null, 'wdaFailed'], [null, 'wdaSame'], [null], [null, 'wdaFailed'], ['wdaSoon wdaSame'], [null], ['wdaExpired'], ['wdaExpired wdaFailed']]);
+  // Every word is there in both languages.
+  for (const key of new Set(source.match(/'[gai]_\w+'/g).map((k) => k.slice(1, -1)))) assert.strictEqual(page.split(`${key}:`).length, 3, key);
+});
+
 // What a run of the server cannot show: a replaced reader is never read, and a set of pids changes while a
 // log is being read only by chance. So the lines that wire it are looked at.
 test('server.js: the reader says whose an error is, and a filter gets its own copy of the pids', () => {
