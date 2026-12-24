@@ -4035,3 +4035,12 @@ test('an answer about the invisible that arrives after the user had the phone is
   assert.ok(!(await x.call('tap', { text: 'Pay' })).isError);
   assert.strictEqual(phone.reads().split(' ').filter((r) => r === 'unseen').length, 2);
 });
+
+test('the feed tells what the AI did, not the reads that PhoneLab makes around it', async (t) => {
+  const x = setup(t, { phone: fakePhone(page(node('ScrollView', '[0,0][1080,2000]', { scrollable: 'true' }, button('Pay', 100)))) });
+  await x.call('tap', { text: 'Pay' });
+  await x.call('swipe', { direction: 'down' });
+  assert.deepStrictEqual(told(x.feed).map(([kind]) => kind), ['tapped', 'swiped']);
+  await x.call('screen');
+  assert.strictEqual(told(x.feed).at(-1)[0], 'looked');
+});

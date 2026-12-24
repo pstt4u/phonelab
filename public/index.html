@@ -141,6 +141,7 @@ html[lang=en] #helptoc [data-l=ru],html[lang=ru] #helptoc [data-l=en]{display:no
 .list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 1.4rem;display:flex;flex-direction:column;gap:1rem}
 .list>*{flex:none;overflow-wrap:anywhere}
 .empty{color:var(--dim)}
+.restart{display:flex;align-items:center;gap:.7rem;color:var(--dim);font-size:max(12px,.84rem)}.restart::before,.restart::after{content:'';flex:1;height:1px;background:var(--line)}
 .li{display:flex;gap:.7rem;align-items:center}.li>span{flex:1;min-width:0}.li small{flex:none}
 .li .chev{visibility:visible}
 .li .tri,.tri{flex:none;width:.95rem;height:.95rem;color:var(--err)}
@@ -320,7 +321,7 @@ en: {
   g_days:{one:'{n} day left',other:'{n} days left'}, g_today:'less than a day left', g_over:'expired', g_renewing:'renewing…', g_unknown:'no data',
   a_ok:'running', a_wait:'starting…', a_bad:'not running', a_silent:'not answering', a_off:'off',
   i_busy:'working', i_idle:'idle',
-  e_on:'You took control', e_off:'You gave control back'
+  e_on:'You took control', restarted:'Above: before the restart', e_off:'You gave control back'
 },
 ru: {
   devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выключить', h_quit:'PhoneLab выключится полностью и отключится от всех телефонов. Сами телефоны останутся включёнными.', h_off:'Отключить {name} от PhoneLab. Сам телефон останется включённым.', h_on:'Подключить {name}', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
@@ -372,7 +373,7 @@ ru: {
   g_days:{one:'ещё {n} день',few:'ещё {n} дня',many:'ещё {n} дней',other:'ещё {n} дня'}, g_today:'меньше дня', g_over:'истекла', g_renewing:'продлевается…', g_unknown:'нет данных',
   a_ok:'работает', a_wait:'запускается…', a_bad:'не работает', a_silent:'не отвечает', a_off:'выключен',
   i_busy:'работает', i_idle:'простаивает',
-  e_on:'Ты взял управление', e_off:'Ты вернул управление'
+  e_on:'Ты взял управление', restarted:'Выше: до перезапуска', e_off:'Ты вернул управление'
 }};
 
 // Reasons shown in place of the screen: [title, what to do, help anchor, title RU, text RU]. What to do is a text or a
@@ -1305,7 +1306,7 @@ $('shot').onclick = async () => {
 };
 
 /* ---------- feed ---------- */
-const MAX_EVENTS = 500, MAX_ROWS = 300;
+const MAX_EVENTS = 500; // of each phone, as the server keeps them
 const events = new Map();
 const rows = new Map();
 let pendingEvents = new Set();
@@ -1336,7 +1337,7 @@ function words(ev) {
 }
 function buildRow(ev) {
   const x = ev.text || {};
-  const time = el('small', { textContent: new Date(ev.at).toLocaleTimeString('en-GB', { hour12: false }) });
+  const time = el('small', { textContent: when(ev.at) });
   const label = words(ev) + (ev.count > 1 ? ` ×${ev.count}` : '');
   const tri = () => svg('tri', '0 0 16 16', 'M8 1l7.4 13.4H.6z');
   if (ev.kind === 'appError') {
@@ -1349,10 +1350,10 @@ function buildRow(ev) {
   if (ev.kind === 'failed' && str(x.message)) span.append(el('code', { textContent: str(x.message), title: str(x.message) }));
   return el('div', { className: ev.kind === 'note' ? 'li note' : 'li' }, ev.kind === 'failed' || ev.kind === 'notFound' ? tri() : chev(), span, time);
 }
-// A report about an error of another phone than the one of now cannot be made. The button keeps its place.
+// A report about an error of another phone than the one of now, or from before the start, cannot be made. The button keeps its place.
 function offerSave(button, ev) {
   const tag = status && status.phones && status.phones[ev.p] && status.phones[ev.p].tag;
-  button.style.visibility = ev.phone && tag && ev.phone !== tag ? 'hidden' : '';
+  button.style.visibility = ev.old || (ev.phone && tag && ev.phone !== tag) ? 'hidden' : '';
 }
 function offerSaves() {
   for (const [id, node] of rows) { const button = node.querySelector('button'), ev = events.get(id); if (button && ev) offerSave(button, ev); }
@@ -1362,6 +1363,19 @@ const atEnd = () => { const l = $('list'); return l.scrollTop + l.clientHeight >
 function markNote() {
   const notes = $('list').querySelectorAll('.note');
   notes.forEach((n, i) => n.classList.toggle('now', i === notes.length - 1));
+}
+// What is above this line happened before PhoneLab was started again.
+function markRestart() {
+  const line = $('list').querySelector('.restart') || el('p', { className: 'restart' });
+  const old = [...rows].findLast(([id]) => events.get(id).old);
+  if (!old) return line.remove();
+  line.textContent = t('restarted');
+  if (old[1].nextSibling !== line) old[1].after(line);
+}
+function when(at) {
+  const d = new Date(at), clock = d.toLocaleTimeString('en-GB', { hour12: false });
+  if (d.toDateString() === new Date().toDateString()) return clock;
+  return `${d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' })}, ${clock.slice(0, 5)}`;
 }
 function feedHead() {
   $('feed-title').textContent = status && phone().state === 'ready' ? t('testing') : t('notConnected');
@@ -1373,10 +1387,11 @@ function feedHead() {
 }
 function renderFeed() {
   rows.clear();
-  const list = [...events.values()].filter(shownHere).slice(-MAX_ROWS);
+  const list = [...events.values()].filter(shownHere);
   $('list').replaceChildren(...list.map((ev) => { const n = buildRow(ev); rows.set(ev.id, n); return n; }));
   pendingEvents = new Set();
   markNote();
+  markRestart();
   feedHead();
   $('list').scrollTop = $('list').scrollHeight;
 }
@@ -1392,8 +1407,9 @@ function flushFeed() {
     rows.set(id, node);
   }
   pendingEvents.clear();
-  while (rows.size > MAX_ROWS) { const [id, node] = rows.entries().next().value; node.remove(); rows.delete(id); }
+  for (const [id, node] of rows) if (!events.has(id)) { node.remove(); rows.delete(id); }
   markNote();
+  markRestart();
   feedHead();
   if (stick) $('list').scrollTop = $('list').scrollHeight;
 }
@@ -1515,15 +1531,24 @@ function syncFeed() {
       if (!view) return;
       if (msg.reset) view.clear();
       if (typeof msg.text === 'string') view.push(msg.text);
-    } else if (msg && msg.type === 'action') action(msg.event, opened);
+    } else if (msg && msg.type === 'action') { sameRun(msg.run); action(msg.event, opened); }
   };
+}
+// PhoneLab was started again, perhaps while this tab was hidden and let go of the stream: the same actions come
+// again under other ids.
+let feedRun = null;
+function sameRun(run) {
+  if (run === feedRun) return;
+  feedRun = run;
+  if (events.size) { events.clear(); renderFeed(); }
 }
 function action(ev, opened) {
   if (!ev || ev.id === undefined) return;
   const old = events.get(ev.id);
   if (old && old.count === ev.count && old.at === ev.at) return;
   events.set(ev.id, ev);
-  while (events.size > MAX_EVENTS) events.delete(events.keys().next().value);
+  const own = [...events.values()].filter((e) => e.p === ev.p);
+  if (own.length > MAX_EVENTS) events.delete(own[0].id);
   pendingEvents.add(ev.id);
   if (!feedTimer) feedTimer = setTimeout(flushFeed, 60);
   if (!old && shownHere(ev) && Date.now() - opened > 3000 && (ev.kind === 'appError' || ev.kind === 'note')) say(ev.kind === 'note' ? words(ev) : `${t('errApp')}. ${str((ev.text || {}).message)}`);

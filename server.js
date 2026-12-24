@@ -877,7 +877,7 @@ function streamLog(req, res, name) {
 
 // The actions and the logs on the panel in one stream: a browser has few connections per host.
 function streamEvents(req, res, names) {
-  feed.stream(req, res, (event) => ({ type: 'action', event }));
+  feed.stream(req, res, (event) => ({ type: 'action', run: feed.run, event }));
   const send = (message) => {
     if (res.writableLength > 4 * 1024 * 1024) return res.destroy();
     res.write(`data: ${JSON.stringify(message)}\n\n`);

@@ -156,7 +156,7 @@ test('feed: repeats merge, errors merge, 500 are kept, everything new goes to ac
   assert.strictEqual(feed.add('ios', 'appError', { app: 'A', message: 'crash at 0x2a, pid 99' }).id, error.id);
   assert.strictEqual(feed.add('ios', 'note', { message: 'x'.repeat(500) }).text.message.length, 200);
   for (let i = 0; i < 600; i += 1) feed.add('ios', 'home');
-  assert.strictEqual(feed.all().length, 500);
+  assert.deepStrictEqual(['ios', 'android'].map((p) => feed.all().filter((e) => e.p === p).length), [500, 1], 'each phone has its own 500');
   await feed.close();
   const lines = fs.readFileSync(path.join(dir, 'actions.log'), 'utf8').trim().split('\n');
   assert.ok(lines.length > 600);
@@ -298,4 +298,88 @@ test('an event is of the phone that was there when its request arrived', () => {
     assert.strictEqual(got.at(-1)[0], kind, url);
     assert.ok(got.every(([, id]) => id === 'A'), `${url} ${JSON.stringify(got)}`);
   }
+});
+
+test('feed: after a restart the last actions are shown again, marked as old, and are only shown', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'actions.log');
+  let time = new Date(2026, 11, 24, 9, 0, 0, 5).getTime();
+  const start = (keep) => createFeed({ file, now: () => time, ...(keep && { keep }) });
+  // What a page gets when it connects.
+  const page = (feed) => {
+    const got = [];
+    feed.stream({}, { writeHead() {}, write: (s) => { if (s.startsWith('data: ')) got.push(JSON.parse(s.slice(6))); }, on() {}, writableLength: 0 });
+    return [...got];
+  };
+  const seen = (feed) => page(feed).map((e) => [e.p, e.kind, e.text, e.count, e.at]);
+
+  const first = start();
+  first.add('ios', 'looked');
+  first.add('ios', 'looked');
+  time += 1000;
+  first.add('android', 'tapped', { target: 'Pay "now"' });
+  first.add('ios', 'typed', { n: 1, keys: true });
+  first.add('ios', 'typed', { n: 2, keys: true });
+  first.add('ios', 'appError', { app: 'A', message: 'crash 12' });
+  time += 1000;
+  first.add('ios', 'home');
+  first.add('ios', 'appError', { app: 'A', message: 'crash 99' });
+  const byKind = (list) => list.map((one) => JSON.stringify(one)).sort();
+  const was = seen(first);
+  await first.close();
+  // A line that was cut off, and one that is none.
+  fs.appendFileSync(file, 'nonsense\n2026-12-24 09:00:03.000 ios tapped {"target":"cu\n');
+
+  time += 60000;
+  const second = start();
+  assert.deepStrictEqual(byKind(seen(second)), byKind(was), 'as it was shown, repeats are one');
+  const old = page(second);
+  assert.ok(old.every((e) => e.old && e.id < time), JSON.stringify(old));
+  assert.strictEqual(new Set(old.map((e) => e.id)).size, old.length);
+  // Nothing is reported on it: the logs of that time are gone.
+  assert.deepStrictEqual([second.all().length, second.errors('ios').list.length, second.get(old[0].id)], [0, 0, null]);
+  const fresh = second.add('ios', 'looked');
+  assert.ok(!fresh.old && fresh.id > old.at(-1).id && fresh.count === 1);
+  assert.strictEqual(page(second).at(-1).id, fresh.id);
+  await second.close();
+
+  // Also from the file before this one, and each phone up to its number.
+  fs.renameSync(file, `${file}.1`);
+  const rolled = start();
+  assert.ok(page(rolled).some((e) => e.kind === 'tapped' && e.p === 'android'));
+  await rolled.close();
+  fs.renameSync(`${file}.1`, file);
+
+  // The old ones give way to the new ones, each phone for itself.
+  const third = start(3);
+  for (const target of ['x', 'y']) third.add('ios', 'tapped', { target });
+  const of = (p) => page(third).filter((e) => e.p === p).map((e) => !!e.old);
+  assert.deepStrictEqual([of('ios'), of('android')], [[true, false, false], [true]]);
+  third.add('ios', 'back');
+  third.add('ios', 'home');
+  assert.deepStrictEqual([of('ios'), of('android')], [[false, false, false], [true]]);
+  await third.close();
+});
+
+test('feed: a damaged log, or one full of different errors, does not stop or hold up the start', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'actions.log');
+  const old = () => {
+    const got = [];
+    const feed = createFeed({ file });
+    feed.stream({}, { writeHead() {}, write: (s) => { if (s.startsWith('data: ')) got.push(JSON.parse(s.slice(6))); }, on() {}, writableLength: 0 });
+    return feed.close().then(() => got);
+  };
+  const line = (text, kind = 'appError') => `2026-12-24 09:00:00.000 ios ${kind} ${JSON.stringify(text)}\n`;
+  fs.writeFileSync(file, line({ app: 'A', message: { toString: 1 } }) + line({ app: 'A', message: { toString: 1 } }) + line({ app: 'A', message: 'real' })
+    + line({ app: ['x'] }) + line({ n: null, target: 'Pay' }, 'tapped') + '2026-12-24 09:00:00.000 ios tapped {"__proto__":{"x":1}}\n');
+  assert.deepStrictEqual((await old()).map((e) => e.text), [{ app: 'A', message: 'real' }, { target: 'Pay' }]);
+  // Letters of an id tell two errors apart, so none of these are one.
+  const word = (i) => Array.from(String(i), (d) => 'abcdefghij'[d]).join('');
+  fs.writeFileSync(file, Array.from({ length: 10000 }, (_, i) => line({ app: 'A', message: `Request ${word(i)} failed after 1234567890 of 0x12345` })).join(''));
+  const from = Date.now();
+  assert.strictEqual((await old()).length, 500);
+  assert.ok(Date.now() - from < 1000, `${Date.now() - from} ms`);
 });

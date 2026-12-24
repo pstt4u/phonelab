@@ -392,3 +392,37 @@ test('the page: what to do to connect a phone is a list of steps in both languag
     assert.deepStrictEqual([steps.length, stepsRu.length], [4, 4]);
   }
 });
+
+test('the page: a line after the last action from before the restart, and no report on those', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const take = (name) => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
+  const placed = [];
+  const line = { remove: () => placed.push('removed') };
+  const row = (id) => ({ nextSibling: null, after: () => placed.push(id) });
+  const run = (list) => {
+    const events = new Map(list.map((e) => [e.id, e]));
+    const rows = new Map(list.map((e) => [e.id, row(e.id)]));
+    new Function('rows', 'events', '$', 'el', 't', `${take('markRestart')}; markRestart();`)(rows, events, () => ({ querySelector: () => null }), () => line, (k) => k);
+    return placed.splice(0);
+  };
+  assert.deepStrictEqual(run([{ id: 1, old: true }, { id: 2, old: true }, { id: 3 }]), [2]);
+  assert.deepStrictEqual(run([{ id: 3 }]), ['removed']);
+  assert.strictEqual(line.textContent, 'restarted');
+  const offer = new Function('status', `${take('offerSave')}; return (ev) => { const b = { style: {} }; offerSave(b, ev); return b.style.visibility; };`)({ phones: { ios: { tag: 'a' } } });
+  assert.deepStrictEqual([offer({ p: 'ios', phone: 'a' }), offer({ p: 'ios', phone: null, old: true })], ['', 'hidden']);
+});
+
+test('the page: each phone keeps its own 500 actions, and another start of PhoneLab begins the list anew', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const take = (name) => page.match(new RegExp(`function ${name}\\([^]*?\\n\\}`))[0];
+  const f = new Function(`const MAX_EVENTS = ${page.match(/MAX_EVENTS = (\d+)/)[1]}; const events = new Map(); const pendingEvents = new Set(); let feedTimer = 1, feedRun = null, drawn = 0;
+    const shownHere = () => true, renderFeed = () => { drawn += 1; };
+    ${take('sameRun')} ${take('action')}; return { events, action, sameRun, drawn: () => drawn };`)();
+  const of = (p) => [...f.events.values()].filter((e) => e.p === p).length;
+  f.sameRun(1);
+  f.action({ id: 1, p: 'android', kind: 'home', count: 1 }, Date.now());
+  for (let id = 2; id < 700; id += 1) { f.sameRun(1); f.action({ id, p: 'ios', kind: 'home', count: 1 }, Date.now()); }
+  assert.deepStrictEqual([of('ios'), of('android'), f.events.has(1), f.events.has(2), f.drawn()], [500, 1, true, false, 0]);
+  f.sameRun(2);
+  assert.deepStrictEqual([f.events.size, f.drawn()], [0, 1]);
+});
