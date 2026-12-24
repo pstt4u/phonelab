@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>realtap</title>
+<title>PhoneLab</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.png">
 <script>
 // Theme before the first paint, so the wrong one never flashes.
 (function () {
   var t = 'auto';
-  try { t = localStorage.getItem('realtap-theme') || 'auto'; } catch (e) {}
+  try { t = localStorage.getItem('phonelab-theme') || 'auto'; } catch (e) {}
   if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
 })();
@@ -43,7 +43,7 @@ h1,h2,h3,p{margin:0}
 aside{width:var(--aside);flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
 aside>*{flex:none}
 .brand{display:flex;align-self:flex-start;align-items:center;gap:.65rem;margin:0 .4rem .9rem;border-radius:.7rem;color:inherit;text-decoration:none}.brand img{width:2.8rem;height:2.8rem}
-.wordmark{display:block;height:1.15rem}.wordmark svg{display:block;height:100%;width:auto}
+.wordmark{font-size:1.5rem;font-weight:700;line-height:1;letter-spacing:-.02em}.wordmark b{font-weight:inherit;color:var(--accent)}
 /* Only the middle scrolls, the name and the footer stay. The padding keeps room for focus outlines. */
 aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:.35rem;margin:0 -6px;padding:6px}.mid>*{flex:none}
 .cap h2{font:inherit}div.cap{display:flex;align-items:center;gap:.4rem}
@@ -191,7 +191,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 </head>
 <body>
 <aside>
-  <a class="brand" id="home" href="/"><img src="/icon.png" alt=""><span class="wordmark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="29 -770 4433 935" role="img" aria-label="realtap"><defs><linearGradient id="wm-tap" gradientUnits="userSpaceOnUse" x1="2316" y1="-770" x2="4462" y2="165"><stop stop-color="#ffa60d"/><stop offset="1" stop-color="#f9552b"/></linearGradient></defs><path fill="currentColor" d="M29.4 -571.4H237.4L271.4 -367.2V0H67V-379ZM538.6 -580.2V-405.6Q509.4 -411.6 482.8 -414.3Q456.2 -417 434.4 -417Q389.6 -417 352.6 -399.3Q315.6 -381.6 293.5 -341.6Q271.4 -301.6 271.4 -235L232.4 -283.4Q240 -344.6 255.9 -399.5Q271.8 -454.4 299.2 -496.7Q326.6 -539 367.8 -563.4Q409 -587.8 467.8 -587.8Q484.8 -587.8 502.8 -585.9Q520.8 -584 538.6 -580.2ZM913.6 16.4Q809.8 16.4 728.3 -21.7Q646.8 -59.8 599.8 -128.3Q552.8 -196.8 552.8 -287.6Q552.8 -377.4 597.9 -444.8Q643 -512.2 721.6 -550Q800.2 -587.8 899.4 -587.8Q1001.6 -587.8 1074.4 -543.5Q1147.2 -499.2 1186.4 -418.3Q1225.6 -337.4 1225.6 -227.4H718.4V-350.4H1110.8L1044 -307.4Q1040.4 -350.8 1022.3 -381.2Q1004.2 -411.6 974.6 -427.7Q945 -443.8 904.2 -443.8Q859.2 -443.8 826.9 -425.9Q794.6 -408 776.9 -376.4Q759.2 -344.8 759.2 -303.4Q759.2 -249.4 783.5 -211.5Q807.8 -173.6 855.2 -153.6Q902.6 -133.6 971.6 -133.6Q1034.8 -133.6 1097.4 -150.2Q1160 -166.8 1210.8 -197.2V-67.2Q1151.6 -27.2 1076.5 -5.4Q1001.4 16.4 913.6 16.4ZM1798.8 0 1772.6 -205.8 1800.4 -285.4 1772.6 -364 1798.8 -571.4H2010.8L1974.8 -286L2010.8 0ZM1846.6 -285.4Q1833 -194.6 1791.7 -126.7Q1750.4 -58.8 1686.5 -21.2Q1622.6 16.4 1541.8 16.4Q1458.2 16.4 1394.5 -21.4Q1330.8 -59.2 1295.1 -127.4Q1259.4 -195.6 1259.4 -285.4Q1259.4 -376.2 1295.1 -444.2Q1330.8 -512.2 1394.5 -550Q1458.2 -587.8 1541.8 -587.8Q1622.6 -587.8 1686.5 -550.5Q1750.4 -513.2 1792.2 -445.5Q1834 -377.8 1846.6 -285.4ZM1465.8 -285.4Q1465.8 -242.8 1483.3 -210.1Q1500.8 -177.4 1531.9 -158.6Q1563 -139.8 1603.4 -139.8Q1644.8 -139.8 1681.8 -158.6Q1718.8 -177.4 1747.1 -210.1Q1775.4 -242.8 1789.2 -285.4Q1775.4 -328 1747.1 -361Q1718.8 -394 1681.8 -412.8Q1644.8 -431.6 1603.4 -431.6Q1563 -431.6 1531.9 -412.8Q1500.8 -394 1483.3 -361Q1465.8 -328 1465.8 -285.4ZM2079.4 -770H2283.8V0H2079.4Z"/><path fill="url(#wm-tap)" d="M2315.6 -420.4V-509.4L2431.8 -556L2520 -724.8H2636.2V-571.4H2876.4V-420.4H2636.2V-251.6Q2636.2 -190.2 2661 -165.3Q2685.8 -140.4 2752.4 -140.4Q2794 -140.4 2826.5 -147.5Q2859 -154.6 2886.4 -166.6V-13.4Q2855.6 -2.2 2806.9 7.1Q2758.2 16.4 2705.8 16.4Q2611.4 16.4 2550.8 -12.9Q2490.2 -42.2 2461 -96.4Q2431.8 -150.6 2431.8 -223.8V-420.4ZM3454.8 0 3428.6 -205.8 3456.4 -285.4 3428.6 -364 3454.8 -571.4H3666.8L3630.8 -286L3666.8 0ZM3502.6 -285.4Q3489 -194.6 3447.7 -126.7Q3406.4 -58.8 3342.5 -21.2Q3278.6 16.4 3197.8 16.4Q3114.2 16.4 3050.5 -21.4Q2986.8 -59.2 2951.1 -127.4Q2915.4 -195.6 2915.4 -285.4Q2915.4 -376.2 2951.1 -444.2Q2986.8 -512.2 3050.5 -550Q3114.2 -587.8 3197.8 -587.8Q3278.6 -587.8 3342.5 -550.5Q3406.4 -513.2 3448.2 -445.5Q3490 -377.8 3502.6 -285.4ZM3121.8 -285.4Q3121.8 -242.8 3139.3 -210.1Q3156.8 -177.4 3187.9 -158.6Q3219 -139.8 3259.4 -139.8Q3300.8 -139.8 3337.8 -158.6Q3374.8 -177.4 3403.1 -210.1Q3431.4 -242.8 3445.2 -285.4Q3431.4 -328 3403.1 -361Q3374.8 -394 3337.8 -412.8Q3300.8 -431.6 3259.4 -431.6Q3219 -431.6 3187.9 -412.8Q3156.8 -394 3139.3 -361Q3121.8 -328 3121.8 -285.4ZM3735.4 -571.4H3939.8V-407.4L3931.4 -382.6V-223L3939.8 -176V165H3735.4ZM3874.8 -285.4Q3888.4 -377.8 3929.7 -445.5Q3971 -513.2 4035.2 -550.5Q4099.4 -587.8 4179.6 -587.8Q4263.8 -587.8 4327.2 -550Q4390.6 -512.2 4426.3 -444.2Q4462 -376.2 4462 -285.4Q4462 -195.6 4426.3 -127.4Q4390.6 -59.2 4327.2 -21.4Q4263.8 16.4 4179.6 16.4Q4098.8 16.4 4035.1 -21.2Q3971.4 -58.8 3930.2 -126.7Q3889 -194.6 3874.8 -285.4ZM4255.6 -285.4Q4255.6 -328 4238.1 -361Q4220.6 -394 4189.5 -412.8Q4158.4 -431.6 4118 -431.6Q4077 -431.6 4039.8 -412.8Q4002.6 -394 3974.8 -361Q3947 -328 3932.2 -285.4Q3947 -242.8 3974.8 -210.1Q4002.6 -177.4 4039.8 -158.6Q4077 -139.8 4118 -139.8Q4158.4 -139.8 4189.5 -158.6Q4220.6 -177.4 4238.1 -210.1Q4255.6 -242.8 4255.6 -285.4Z"/></svg></span></a>
+  <a class="brand" id="home" href="/"><img src="/icon.png" alt=""><span class="wordmark">Phone<b>Lab</b></span></a>
   <div class="mid">
   <h2 class="cap" data-t="devices"></h2>
   <div id="devs"></div>
@@ -268,7 +268,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 'use strict';
 const T = {
 en: {
-  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Turn off', h_quit:'Turns off realtap and disconnects all phones from it. The phones themselves stay on.', h_off:'Disconnect {name} from realtap. The phone itself stays on.', h_on:'Connect {name}', auto:'Like the Mac', light:'Light', dark:'Dark',
+  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Turn off', h_quit:'Turns off PhoneLab and disconnects all phones from it. The phones themselves stay on.', h_off:'Disconnect {name} from PhoneLab. The phone itself stays on.', h_on:'Connect {name}', auto:'Like the Mac', light:'Light', dark:'Dark',
   theme:'Theme', language:'Lang', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
   takeControl:'Take control', taking:'Taking control…', giveBack:'Give back', home:'Home', back:'Back', inControl:'You are in control. The AI is waiting.',
   otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
@@ -276,20 +276,20 @@ en: {
   showLogs:'Show logs', hideLogs:'Hide logs', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
   iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'Signature renewal log', appiumLog:'Appium log',
   waitPicture:'Waiting for the picture…', screenOf:'Screen of {n}', screenControl:'Phone screen. Click to tap, drag or scroll to swipe, type on the keyboard.',
-  quitTitle:'Turn off realtap?', quitText:'The AI will lose the phones until you open realtap again.', cancel:'Cancel',
-  closedTitle:'You can close this tab', closedText:'realtap has stopped.', goneTitle:'realtap is not running', goneText:'Open realtap again. This page reconnects by itself.',
+  quitTitle:'Turn off PhoneLab?', quitText:'The AI will lose the phones until you open PhoneLab again.', cancel:'Cancel',
+  closedTitle:'You can close this tab', closedText:'PhoneLab has stopped.', goneTitle:'PhoneLab is not running', goneText:'Open PhoneLab again. This page reconnects by itself.',
   folder_ios:'iPhone folder', folder_android:'Android folder', inFolder:'Screenshots: {s}, logs: {l}', iphone:'iPhone', android:'Android phone',
   s_none:'not found', s_connected:'connected', s_ready:'ready', s_connecting:'connecting…', s_released:'disconnected', s_busy:'not answering',
   r_wifi:'no cable', 'r_no-wda':'setup needed', r_locked:'locked', 'r_not-installed':'helper missing', r_untrusted:'not trusted', r_expired:'helper expired', r_other:'did not connect', r_timeout:'no answer', 'r_port-busy':'did not connect', 'r_no-iproxy':'setup needed', 'r_iproxy-broken':'setup needed', r_unauthorized:'waiting for Allow', r_offline:'not ready', 'r_no-adb':'setup needed',
   saved:'Log saved', shotSaved:'Screenshot saved', openFolder:'Open folder', close:'Close',
   privacy:'The log can contain personal data from the phone, and the app under test may write typed passwords into it. Check it before you share it.',
   noPicture:'The phone gave no picture. Check that it is unlocked and try again.',
-  notSaved:'The file could not be saved. Check that realtap may use your Downloads folder and that the disk is not full.',
+  notSaved:'The file could not be saved. Check that PhoneLab may use your Downloads folder and that the disk is not full.',
   otherPhone:'This error is from another phone. A report about it cannot be made now: the logs and the picture would be of the phone of now.',
   noSession:'A session is needed first. Press Take control or open Elements, then try again.',
   shotFailed:'Could not take a screenshot. Try again.', saveFailed:'Could not save the log. Try again.', folderFailed:'Could not open the folder. Try again.',
   controlFailed:'Could not take control. Check the phone and try again.',
-  noAnswer:'realtap did not answer. Try again.', failedGeneric:'That did not work. Try again.',
+  noAnswer:'PhoneLab did not answer. Try again.', failedGeneric:'That did not work. Try again.',
   notReady:'The phone is not ready for this yet. Try again in a few seconds.', lostControl:'Control was given back. Press Take control again.',
   engineWait:'Appium is starting. Take control and Elements will be available in a few seconds.', engineBad:'Appium is not running, so Take control and Elements are not available.',
   elWait:'Opening elements…', elFail:'Could not open elements', elFailText:'Check the phone and try again.', elGone:'The session has ended', elGoneText:'Press Retry to look at the elements again.',
@@ -305,12 +305,12 @@ en: {
   h_files:'Screenshots and logs are saved to your Downloads folder, in a separate folder for each phone and each day. The button opens today’s folder of the phone that is chosen above.',
   h_shots:'Pictures of the phone screen saved today, by hand or by the AI.',
   h_logs:'Records of what the phone and the app were doing, saved today by hand or by the AI. A developer uses them to find the cause of an error.',
-  h_sign:'To control an iPhone, realtap installs a helper app on it. With a free Apple ID the app works for 7 days, and then its signature has to be renewed. If the app has been set up before, the Renew button does it automatically. The iPhone must be unlocked and connected with a cable.',
-  h_appium:'The program that passes the commands of the AI and your actions to the phone. The indicator should be green while realtap is working.',
+  h_sign:'To control an iPhone, PhoneLab installs a helper app on it. With a free Apple ID the app works for 7 days, and then its signature has to be renewed. If the app has been set up before, the Renew button does it automatically. The iPhone must be unlocked and connected with a cable.',
+  h_appium:'The program that passes the commands of the AI and your actions to the phone. The indicator should be green while PhoneLab is working.',
   h_ai:'Shows whether the AI is working or idle. The lamp is green if the AI has sent this phone a command over MCP within the last minute.',
   h_shot:'Saves a picture of the phone screen to your Downloads folder.',
   h_save:'Saves a folder to Downloads with the logs of the phone and Appium, the list of actions and a picture of the screen. You can choose what goes into the log in the settings.',
-  contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn realtap off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
+  contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn PhoneLab off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
   m_errorsText:'Saves what was recorded from 2 minutes before to 1 minute after each error in the list of actions. If there were no errors, it saves the last 3 minutes. Such a log is easy to send to a developer.',
   m_fullText:'Saves everything the phone has recorded recently. The phone log alone can take up to 250 MB.',
   health:'State', signature:'iPhone signature', aiMcp:'AI', restart:'Restart',
@@ -320,7 +320,7 @@ en: {
   e_on:'You took control', e_off:'You gave control back'
 },
 ru: {
-  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выключить', h_quit:'realtap выключится полностью и отключится от всех телефонов. Сами телефоны останутся включёнными.', h_off:'Отключить {name} от realtap. Сам телефон останется включённым.', h_on:'Подключить {name}', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
+  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выключить', h_quit:'PhoneLab выключится полностью и отключится от всех телефонов. Сами телефоны останутся включёнными.', h_off:'Отключить {name} от PhoneLab. Сам телефон останется включённым.', h_on:'Подключить {name}', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
   theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохранение…',
   takeControl:'Взять управление', taking:'Подключение…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Сейчас телефоном управляешь ты. ИИ ждёт.',
   otherControl:'Телефоном управляют из другого окна браузера. ИИ ждёт.', tookControl:'Управление телефоном перешло к другому окну браузера.', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
@@ -328,20 +328,20 @@ ru: {
   showLogs:'Показать логи', hideLogs:'Скрыть логи', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
   iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления подписи', appiumLog:'Лог Appium',
   waitPicture:'Загрузка изображения…', screenOf:'Экран: {n}', screenControl:'Экран телефона. Щелчок работает как нажатие, перетаскивание и прокрутка пролистывают экран, текст вводится с клавиатуры.',
-  quitTitle:'Выключить realtap?', quitText:'ИИ потеряет доступ к телефонам, пока realtap не будет запущен снова.', cancel:'Отмена',
-  closedTitle:'Вкладку можно закрыть', closedText:'realtap выключен.', goneTitle:'realtap не запущен', goneText:'Запусти realtap снова, и страница подключится автоматически.',
+  quitTitle:'Выключить PhoneLab?', quitText:'ИИ потеряет доступ к телефонам, пока PhoneLab не будет запущен снова.', cancel:'Отмена',
+  closedTitle:'Вкладку можно закрыть', closedText:'PhoneLab выключен.', goneTitle:'PhoneLab не запущен', goneText:'Запусти PhoneLab снова, и страница подключится автоматически.',
   folder_ios:'Папка iPhone', folder_android:'Папка Android', inFolder:'Скриншоты: {s}, логи: {l}', iphone:'iPhone', android:'Android-телефон',
   s_none:'не найден', s_connected:'подключён', s_ready:'готов', s_connecting:'подключается…', s_released:'отключён', s_busy:'не отвечает',
   r_wifi:'нет кабеля', 'r_no-wda':'нужна настройка', r_locked:'заблокирован', 'r_not-installed':'нет приложения', r_untrusted:'нет доверия', r_expired:'подпись истекла', r_other:'не подключился', r_timeout:'нет ответа', 'r_port-busy':'не подключился', 'r_no-iproxy':'нужна настройка', 'r_iproxy-broken':'нужна настройка', r_unauthorized:'ждёт «Разрешить»', r_offline:'не готов', 'r_no-adb':'нужна настройка',
   saved:'Лог сохранён', shotSaved:'Скриншот сохранён', openFolder:'Открыть папку', close:'Закрыть',
   privacy:'В логе могут быть личные данные, а тестируемое приложение могло записать в него введённые пароли. Проверь файлы, прежде чем передавать их кому-то.',
   noPicture:'Не удалось получить изображение с телефона. Проверь, что он разблокирован, и попробуй ещё раз.',
-  notSaved:'Не удалось сохранить файл. Проверь, что realtap разрешён доступ к папке «Загрузки» и что на диске есть свободное место.',
+  notSaved:'Не удалось сохранить файл. Проверь, что PhoneLab разрешён доступ к папке «Загрузки» и что на диске есть свободное место.',
   otherPhone:'Эта ошибка произошла на другом телефоне. Сохранить отчёт о ней уже нельзя: в него попали бы логи и снимок экрана телефона, который подключён сейчас.',
   noSession:'Для этого действия нужна сессия Appium. Чтобы её начать, нажми «Взять управление» или открой «Элементы», затем попробуй ещё раз.',
   shotFailed:'Не удалось сделать скриншот. Попробуй ещё раз.', saveFailed:'Не удалось сохранить лог. Попробуй ещё раз.', folderFailed:'Не удалось открыть папку. Попробуй ещё раз.',
   controlFailed:'Не удалось взять управление. Проверь, что телефон подключён и разблокирован, и попробуй ещё раз.',
-  noAnswer:'realtap не ответил. Попробуй ещё раз.', failedGeneric:'Действие не выполнено. Попробуй ещё раз.',
+  noAnswer:'PhoneLab не ответил. Попробуй ещё раз.', failedGeneric:'Действие не выполнено. Попробуй ещё раз.',
   notReady:'Телефон ещё не готов. Попробуй через несколько секунд.', lostControl:'Управление вернулось к ИИ. Чтобы продолжить, снова нажми «Взять управление».',
   engineWait:'Appium запускается. «Взять управление» и «Элементы» станут доступны через несколько секунд.', engineBad:'Appium не работает, поэтому «Взять управление» и «Элементы» недоступны.',
   elWait:'Загрузка элементов…', elFail:'Не удалось открыть элементы', elFailText:'Проверь, что телефон подключён и разблокирован, и попробуй ещё раз.', elGone:'Сессия закончилась', elGoneText:'Чтобы снова увидеть элементы, нажми «Повторить».',
@@ -357,12 +357,12 @@ ru: {
   h_files:'Скриншоты и логи сохраняются в «Загрузки», в отдельную папку для каждого телефона и каждого дня. Кнопка открывает сегодняшнюю папку телефона, выбранного выше.',
   h_shots:'Снимки экрана телефона, сохранённые за сегодня вручную или ИИ.',
   h_logs:'Записи о работе телефона и приложения, сохранённые за сегодня вручную или ИИ. По ним разработчик находит причину ошибки.',
-  h_sign:'Чтобы управлять iPhone, realtap устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает 7 дней, после этого подпись нужно продлить. Если приложение уже было настроено, кнопка «Продлить» сделает это автоматически. iPhone должен быть разблокирован и подключён кабелем.',
-  h_appium:'Программа, которая передаёт телефону команды ИИ и твои действия. Во время работы realtap индикатор должен быть зелёным.',
+  h_sign:'Чтобы управлять iPhone, PhoneLab устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает 7 дней, после этого подпись нужно продлить. Если приложение уже было настроено, кнопка «Продлить» сделает это автоматически. iPhone должен быть разблокирован и подключён кабелем.',
+  h_appium:'Программа, которая передаёт телефону команды ИИ и твои действия. Во время работы PhoneLab индикатор должен быть зелёным.',
   h_ai:'Показывает, работает ИИ или простаивает. Индикатор зелёный, если за последнюю минуту ИИ отправлял этому телефону команды через MCP.',
   h_shot:'Сохраняет снимок экрана телефона в «Загрузки».',
   h_save:'Сохраняет в «Загрузки» папку с логами телефона и Appium, списком действий и снимком экрана. Что попадёт в лог, можно выбрать в настройках.',
-  contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь realtap.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
+  contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь PhoneLab.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
   m_errorsText:'Сохраняются записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё. Если ошибок не было, сохраняются последние 3 минуты. Такой лог удобно отправить разработчику.',
   m_fullText:'Сохраняются все записи телефона за последнее время. Один только лог телефона может занять до 250 МБ.',
   health:'Состояние', signature:'Подпись iPhone', aiMcp:'ИИ', restart:'Перезапустить',
@@ -378,23 +378,23 @@ const WHY = {
   none_android:['Connect your Android phone with a cable','Turn on USB debugging. When the phone asks, tap Allow.','not-seen','Подключи Android-телефон кабелем','На телефоне должна быть включена отладка по USB. Когда он запросит разрешение, нажми «Разрешить».'],
   connecting_ios:['Connecting…','If your iPhone asks for the passcode, enter it.','not-connecting','Подключение…','Если iPhone просит код-пароль, введи его.'],
   connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключение…','Это займёт несколько секунд. Телефон должен быть разблокирован.'],
-  released_ios:['Disconnected','realtap let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','realtap не использует этот iPhone. Чтобы продолжить работу, нажми «Подключить».'],
-  released_android:['Disconnected','realtap let your phone go. Press Connect to use it again.','not-connecting','Отключён','realtap не использует этот телефон. Чтобы продолжить работу, нажми «Подключить».'],
-  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone кабелем','Сейчас он доступен только по Wi-Fi, а realtap работает через кабель.'],
-  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open realtap again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи идентификатор вспомогательного приложения и снова открой realtap. Подробная инструкция есть в справке.'],
-  locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. realtap will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. realtap подключится автоматически.'],
-  'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него realtap не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
+  released_ios:['Disconnected','PhoneLab let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот iPhone. Чтобы продолжить работу, нажми «Подключить».'],
+  released_android:['Disconnected','PhoneLab let your phone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот телефон. Чтобы продолжить работу, нажми «Подключить».'],
+  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone кабелем','Сейчас он доступен только по Wi-Fi, а PhoneLab работает через кабель.'],
+  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open PhoneLab again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи идентификатор вспомогательного приложения и снова открой PhoneLab. Подробная инструкция есть в справке.'],
+  locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. PhoneLab will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. PhoneLab подключится автоматически.'],
+  'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него PhoneLab не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
   untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone не доверяет вспомогательному приложению','Чтобы разрешить его запуск, открой на iPhone «Настройки» → «Основные» → «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
   expired:['The helper app on your iPhone has expired','With a free Apple ID it lasts 7 days. Keep the iPhone unlocked and press Renew.','expired','Подпись iPhone закончилась','С бесплатным Apple ID она действует 7 дней. Чтобы получить новую, разблокируй iPhone и нажми «Продлить».'],
   other:['Your iPhone did not connect','It may be locked, or Developer Mode may be off. Check both and press Retry.','not-connecting','iPhone не подключился','Возможно, он заблокирован или на нём выключен режим разработчика. Проверь это и нажми «Повторить».'],
   timeout:['Your iPhone did not answer','Look at its screen: it may be asking for the passcode. Then press Retry.','not-connecting','iPhone не ответил','Возможно, на его экране есть запрос кода-пароля. Введи код и нажми «Повторить».'],
-  'port-busy':['Another program is in the way','It uses the connection realtap needs. Close other phone tools or restart the Mac, then press Retry.','not-connecting','Мешает другая программа','Она занимает порт, который нужен realtap. Закрой другие программы для работы с телефонами или перезагрузи Mac, затем нажми «Повторить».'],
-  'no-iproxy':['A part needed for iPhone is missing','Run install.command again, then open realtap again.','not-connecting','Не установлена программа для связи с iPhone','Чтобы установить её, запусти install.command и снова открой realtap.'],
-  'iproxy-broken':['A part needed for iPhone does not work','Run install.command again, then open realtap again.','not-connecting','Не работает программа для связи с iPhone','Чтобы переустановить её, запусти install.command и снова открой realtap.'],
+  'port-busy':['Another program is in the way','It uses the connection PhoneLab needs. Close other phone tools or restart the Mac, then press Retry.','not-connecting','Мешает другая программа','Она занимает порт, который нужен PhoneLab. Закрой другие программы для работы с телефонами или перезагрузи Mac, затем нажми «Повторить».'],
+  'no-iproxy':['A part needed for iPhone is missing','Run install.command again, then open PhoneLab again.','not-connecting','Не установлена программа для связи с iPhone','Чтобы установить её, запусти install.command и снова открой PhoneLab.'],
+  'iproxy-broken':['A part needed for iPhone does not work','Run install.command again, then open PhoneLab again.','not-connecting','Не работает программа для связи с iPhone','Чтобы переустановить её, запусти install.command и снова открой PhoneLab.'],
   busy:['Your iPhone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','iPhone не отвечает','Изображение на странице могло устареть. Разблокируй телефон или нажми «Повторить».'],
   unauthorized:['Allow this Mac on your phone','Unlock the phone, tick “Always allow from this computer” and tap Allow.','not-seen','Телефон ждёт разрешения для этого Mac','Разблокируй телефон, отметь «Всегда разрешать с этого компьютера» и нажми «Разрешить».'],
   offline:['Your phone is not ready','The Mac sees the phone but cannot talk to it. Unplug the cable, plug it in again and unlock the phone.','not-seen','Телефон не готов','Mac видит телефон, но не может с ним связаться. Отсоедини кабель, подключи его снова и разблокируй телефон.'],
-  'no-adb':['Android tools are not installed','Run install.command again, answer y when it asks about Android, then open realtap again.','not-connecting','Не установлены инструменты для Android','Чтобы установить их, запусти install.command, на вопрос про Android ответь y и снова открой realtap.'],
+  'no-adb':['Android tools are not installed','Run install.command again, answer y when it asks about Android, then open PhoneLab again.','not-connecting','Не установлены инструменты для Android','Чтобы установить их, запусти install.command, на вопрос про Android ответь y и снова открой PhoneLab.'],
   busy_android:['Your phone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','Телефон не отвечает','Изображение на странице могло устареть. Разблокируй телефон или нажми «Повторить».'],
   unknown:['The phone is not ready','Press Retry. If it does not help, see Help.','nothing','Телефон не готов','Нажми «Повторить». Если это не поможет, открой справку.']
 };
@@ -409,8 +409,8 @@ const PLATFORMS = ['ios', 'android'];
 
 let lang = store.get('phonelab-lang') || ((navigator.language || '').startsWith('ru') ? 'ru' : 'en');
 if (lang !== 'ru') lang = 'en';
-let theme = store.get('realtap-theme') || 'auto';
-const asked = new URLSearchParams(location.search).get('p') || store.get('realtap-phone');
+let theme = store.get('phonelab-theme') || 'auto';
+const asked = new URLSearchParams(location.search).get('p') || store.get('phonelab-phone');
 let platform = PLATFORMS.includes(asked) ? asked : 'ios';
 let platformChosen = false;
 let status = null;
@@ -456,9 +456,9 @@ function applyTheme() {
   document.querySelectorAll('[data-settheme]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.settheme === theme)));
 }
 darkQuery.addEventListener('change', applyTheme);
-document.querySelectorAll('[data-settheme]').forEach((b) => { b.onclick = () => { theme = b.dataset.settheme; store.set('realtap-theme', theme); applyTheme(); }; });
+document.querySelectorAll('[data-settheme]').forEach((b) => { b.onclick = () => { theme = b.dataset.settheme; store.set('phonelab-theme', theme); applyTheme(); }; });
 window.addEventListener('storage', (e) => {
-  if (e.key === 'realtap-theme') { theme = e.newValue || 'auto'; applyTheme(); }
+  if (e.key === 'phonelab-theme') { theme = e.newValue || 'auto'; applyTheme(); }
   if (e.key === 'phonelab-lang' && e.newValue) { lang = e.newValue === 'ru' ? 'ru' : 'en'; applyLang(); }
 });
 // The text of a button. keys: all that it can show, the first one is shown now.
@@ -527,7 +527,7 @@ function showHelp(open, anchor) {
   if (open) {
     // First: a hidden frame does not scroll to a section.
     $('helpbox').hidden = false;
-    // No document of ours in it: not loaded yet, or realtap did not answer then.
+    // No document of ours in it: not loaded yet, or PhoneLab did not answer then.
     if (!frame.src || !frame.contentDocument) frame.src = '/guide?in' + (anchor ? '#' + anchor : '');
     else if (anchor) frame.contentWindow.location.replace('/guide?in#' + anchor);
   } else {
@@ -694,7 +694,7 @@ function show(p) {
 function select(p) {
   platformChosen = true;
   if (p === platform) return;
-  store.set('realtap-phone', p);
+  store.set('phonelab-phone', p);
   show(p);
   render();
 }
@@ -945,7 +945,7 @@ function fit() {
   const W = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const img = stream.img;
-  const kept = 'realtap-ratio-' + platform;
+  const kept = 'phonelab-ratio-' + platform;
   const seen = img && stream.p === platform && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : null;
   if (seen && seen !== stream.ratio) store.set(kept, seen);
   const last = Number(store.get(kept));
@@ -1460,7 +1460,7 @@ function renderLogMode() {
 
 /* ---------- the one event stream: what the AI does and the visible logs ---------- */
 // A browser allows six connections to one server, so a window holds two: the picture and this one.
-let logsOpen = store.get('realtap-log') === '1';
+let logsOpen = store.get('phonelab-log') === '1';
 let feed = null;
 let feedUrl = '';
 let feedDropped = false;
@@ -1521,7 +1521,7 @@ function renderLogs() {
 let logsTimer = null;
 $('logtab').onclick = () => {
   logsOpen = !logsOpen;
-  store.set('realtap-log', logsOpen ? '1' : '0');
+  store.set('phonelab-log', logsOpen ? '1' : '0');
   $('drawer').classList.add('moves');
   renderLogs();
   syncFeed();

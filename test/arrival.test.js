@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { EventEmitter } = require('events');
 const { createMcp } = require('../lib/mcp');
 
-const INFO = { name: 'realtap', version: '1' };
+const INFO = { name: 'phonelab', version: '1' };
 
 function rig({ arrive } = {}) {
   const f = { got: [] };

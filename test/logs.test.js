@@ -20,7 +20,7 @@ const temp = (t) => {
 };
 const until = async (check) => { for (let i = 0; i < 1000; i += 1) { if (check()) return; await new Promise((r) => setTimeout(r, 5)); } assert.fail('waited too long'); };
 const tag = (key) => crypto.createHash('sha256').update(key).digest('hex').slice(0, 8);
-const mark = (key, text = 'Log of a phone') => `[Phone Lab] 2026-12-22T10:00:00.000Z ${text} #${tag(key)}`;
+const mark = (key, text = 'Log of a phone') => `[PhoneLab] 2026-12-22T10:00:00.000Z ${text} #${tag(key)}`;
 const line = (pid, text) => `12-22 10:00:00.000 I/App(  ${pid}): ${text}`;
 
 function reader(t, options = {}) {
@@ -179,7 +179,7 @@ test('save with no phone known since the start keeps the phone logs and says the
   assert.match(await read('phone-full.log'), /before[\s\S]*of A[\s\S]*of B/);
   const summary = await read('summary.md');
   assert.match(summary, /may be of several phones/);
-  assert.match(summary, /appium\.log.*Typed text that realtap knows of is hidden/);
+  assert.match(summary, /appium\.log.*Typed text that PhoneLab knows of is hidden/);
   phone = 'A';
   assert.doesNotMatch(await read('summary.md'), /several phones/);
 });

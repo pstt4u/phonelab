@@ -290,7 +290,7 @@ async function launched(r, pid) {
   await r.step('ok');
 }
 
-test('stop: a WDA that realtap did not launch is left alone', async () => {
+test('stop: a WDA that PhoneLab did not launch is left alone', async () => {
   const r = rig();
   r.processes = [OTHER_APP, runner(9)];
   await r.toReady();

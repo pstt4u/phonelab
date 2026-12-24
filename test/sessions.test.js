@@ -51,7 +51,7 @@ test('none + ensure: lists first, then creates ours', async () => {
   const s = make(f);
   const { v } = await settleWith(f, s.ensure('ios'));
   assert.deepStrictEqual(f.calls, ['GET /appium/sessions', 'POST /session']);
-  assert.deepStrictEqual(s.current('ios'), { id: v, owner: 'realtap' });
+  assert.deepStrictEqual(s.current('ios'), { id: v, owner: 'phonelab' });
   assert.strictEqual(s.ownState('ios'), 'live');
   assert.strictEqual(s.current('android'), null);
 });
@@ -171,7 +171,7 @@ test('a delete that failed leaves the session ours, to be removed again', async 
   s.removeOwn('ios');
   await f.settle();
   await settleWith(f, s.sync());
-  assert.deepStrictEqual([s.ownState('ios'), s.current('ios').owner], ['live', 'realtap']);
+  assert.deepStrictEqual([s.ownState('ios'), s.current('ios').owner], ['live', 'phonelab']);
 });
 
 test('live + gone from the list: none; a failed list forgets nothing', async () => {
@@ -349,7 +349,7 @@ test('a doubted session of a client is not chosen until it is trusted; it is kep
   await settleWith(f, s.sync());
   assert.strictEqual(s.current('ios'), null, 'the list does not restore the trust');
   const { v } = await settleWith(f, s.ensure('ios'));
-  assert.deepStrictEqual([s.current('ios'), v === theirs, f.sessions.has(theirs)], [{ id: v, owner: 'realtap' }, false, true]);
+  assert.deepStrictEqual([s.current('ios'), v === theirs, f.sessions.has(theirs)], [{ id: v, owner: 'phonelab' }, false, true]);
   s.trust(theirs);
   assert.strictEqual(s.current('ios').id, theirs);
   s.doubt(theirs);

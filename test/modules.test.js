@@ -249,17 +249,17 @@ test('Save: cut around an event, one at a time, the summary warns about personal
   const feed = { get: (id) => (id === 7 ? boom : null), isOfNow: () => true, errors: () => ({ since: null, list: [boom] }) };
   let running = 0;
   const saver = createSaver({
-    downloads: createDownloads({ root: path.join(dir, 'Downloads') }), feed, info: () => [['realtap', '1']],
+    downloads: createDownloads({ root: path.join(dir, 'Downloads') }), feed, info: () => [['PhoneLab', '1']],
     sources: () => ({ 'phone-full.log': [`${source}.1`, source], 'link.log': [path.join(dir, 'none')] }),
     screenshot: async () => { assert.strictEqual(running += 1, 1); await new Promise((r) => setTimeout(r, 30)); running -= 1; return null; },
   });
   const [cut, full] = await Promise.all([saver.save('ios', 7), saver.save('ios')]);
-  assert.match(cut, /realtap iPhone \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d bug$/);
+  assert.match(cut, /PhoneLab iPhone \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d bug$/);
   assert.strictEqual(fs.readFileSync(path.join(cut, 'phone-full.log'), 'utf8'), [line(9, 'before'), line(10, 'at'), '  trace', line(11, 'after'), ''].join('\n'));
   assert.strictEqual(fs.readFileSync(path.join(full, 'phone-full.log'), 'utf8'), fs.readFileSync(source, 'utf8'));
   assert.deepStrictEqual(fs.readdirSync(full).sort(), ['phone-full.log', 'summary.md']);
   const summary = fs.readFileSync(path.join(cut, 'summary.md'), 'utf8');
-  for (const part of ['appError (3 times): boom', 'phone-full.log', 'personal data', 'the app under test may', 'also for passwords', 'realtap: 1']) assert.ok(summary.includes(part), part);
+  for (const part of ['appError (3 times): boom', 'phone-full.log', 'personal data', 'the app under test may', 'also for passwords', 'PhoneLab: 1']) assert.ok(summary.includes(part), part);
   await assert.rejects(saver.save('ios', 99), /not known/);
 });
 

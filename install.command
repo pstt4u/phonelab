@@ -1,14 +1,15 @@
 #!/bin/zsh
-# Phone Lab installer: double-click it in Finder.
+# PhoneLab installer: double-click it in Finder.
 source ~/.zprofile 2>/dev/null
 source ~/.zshrc 2>/dev/null
 cd "$(dirname "$0")" || exit 1
 DIR="$(pwd)"
 PORT=4800
-APP="$HOME/Applications/Phone Lab.app"
+APP="$HOME/Applications/PhoneLab.app"
+OLD_APP="$HOME/Applications/Phone Lab.app" # the name of before
 
 echo ""
-echo "=== Phone Lab install ==="
+echo "=== PhoneLab install ==="
 echo ""
 
 if ! command -v node >/dev/null 2>&1; then
@@ -90,14 +91,14 @@ read "INPUT?WebDriverAgent bundle ID from Xcode (e.g. com.yourname.WebDriverAgen
 if [ -z "$WDA" ]; then
   echo ""
   echo "No bundle ID yet. Opening the WebDriverAgent project in Xcode..."
-  echo "Sign it as described in the Phone Lab guide (step 4), then run install.command again."
+  echo "Sign it as described in the PhoneLab guide (step 4), then run install.command again."
   appium driver run xcuitest open-wda >/dev/null 2>&1 &
   if [ -z "$ADB_BIN" ]; then
-    echo "Phone Lab is not installed yet."
+    echo "PhoneLab is not installed yet."
     read -k 1 "?Press any key to close..."; exit 0
   fi
   echo ""
-  echo "adb is here, so the setup goes on. Until then Phone Lab works with Android only."
+  echo "adb is here, so the setup goes on. Until then PhoneLab works with Android only."
 fi
 
 cat > config.env <<CFG
@@ -114,16 +115,16 @@ fs.writeFileSync("config.json", JSON.stringify({port:Number(a[1]), nodeBin:a[2],
   adbBin:a[5]||null, androidHome:a[6]||null, javaHome:a[7]||null}, null, 2));
 ' "$PORT" "$NODE_BIN" "$APPIUM_JS" "$WDA" "$ADB_BIN" "$ANDROID_HOME_DIR" "$JAVA_HOME_DIR"
 
-# A running Phone Lab has read the old settings and code.
+# A running PhoneLab has read the old settings and code.
 lab_answers() { curl -sf --noproxy '*' -m 2 "http://127.0.0.1:$PORT/api/ping" 2>/dev/null | grep -q '"ok":true'; }
 if lab_answers; then
-  echo "Phone Lab is running. Closing it, so that it opens with the new settings..."
+  echo "PhoneLab is running. Closing it, so that it opens with the new settings..."
   curl -sf --noproxy '*' -m 5 -X POST -H "X-Phone-Lab: 1" "http://127.0.0.1:$PORT/api/quit" >/dev/null 2>&1
   for i in $(seq 1 60); do
     lab_answers || break
     sleep 0.25
   done
-  lab_answers && echo "Phone Lab did not close. Quit it yourself, then open it again."
+  lab_answers && echo "PhoneLab did not close. Quit it yourself, then open it again."
 fi
 
 chmod +x start-server.sh wda-renew.sh install.command
@@ -132,6 +133,7 @@ mkdir -p run logs "$HOME/Applications"
 sed -e "s|__LAB_DIR__|$DIR|g" -e "s|__PORT__|$PORT|g" launcher.applescript.template > run/launcher.applescript
 rm -rf "$APP"
 osacompile -o "$APP" run/launcher.applescript || { echo "Could not build the app."; read -k 1 "?Press any key to close..."; exit 1; }
+rm -rf "$OLD_APP"
 if iconutil -c icns assets/icon.iconset -o run/applet.icns 2>/dev/null; then
   cp run/applet.icns "$APP/Contents/Resources/applet.icns"
   rm -f "$APP/Contents/Resources/Assets.car"
@@ -143,7 +145,8 @@ if iconutil -c icns assets/icon.iconset -o run/applet.icns 2>/dev/null; then
 fi
 
 echo ""
-echo "Done. 'Phone Lab' is in $HOME/Applications."
+echo "Done. 'PhoneLab' is in $HOME/Applications."
+[[ -d "/Applications/Phone Lab.app" ]] && echo "The old app 'Phone Lab' is still in /Applications: move it to the Trash, and use the new one."
 echo "Open it from there (or drag it to the Dock). It opens Chrome."
 open -R "$APP"
 read -k 1 "?Press any key to close..."

@@ -1,10 +1,10 @@
--- Phone Lab launcher. Built by install.command; edit the template, not the app.
+-- PhoneLab launcher. Built by install.command; edit the template, not the app.
 set labDir to "__LAB_DIR__"
 set labPort to "__PORT__"
 try
 	do shell script quoted form of (labDir & "/start-server.sh")
 on error errText
-	display dialog "Phone Lab could not start:" & return & errText buttons {"OK"} default button 1 with icon stop
+	display dialog "PhoneLab could not start:" & return & errText buttons {"OK"} default button 1 with icon stop
 	return
 end try
 try

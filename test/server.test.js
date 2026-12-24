@@ -144,7 +144,7 @@ require('http').createServer().on('upgrade', (q, socket) => {
       const caps = JSON.parse(body).capabilities.alwaysMatch;
       return setTimeout(() => {
         made += 1;
-        const id = (caps['appium:realtap'] ? 'ours-' : 'client-') + made;
+        const id = (caps['appium:phonelab'] ? 'ours-' : 'client-') + made;
         sessions.set(id, { id, created: Date.now(), capabilities: caps });
         note('created ' + id);
         send(200, { sessionId: id, capabilities: caps });
@@ -505,7 +505,7 @@ test.describe('the server', { concurrency: 6, timeout: 300000 }, () => {
     const starts = r.events().length;
     const second = r.run();
     assert.strictEqual((await second.done).code, 1);
-    assert.match(second.output, /^Phone Lab not started: port \d+ is taken.*\n$/);
+    assert.match(second.output, /^PhoneLab not started: port \d+ is taken.*\n$/);
     assert.strictEqual(fs.readFileSync(record, 'utf8'), recorded);
     assert.deepStrictEqual(running.filter(alive), running);
     assert.ok(!r.events().slice(starts).some((l) => /^start (appium|iproxy)/.test(l)));
@@ -631,7 +631,7 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     assert.deepStrictEqual(await r.api('input?p=ios&page=p1', { type: 'tap', x: 0.5, y: 0.5 }), { error: 'no-control', message: 'the phone did not take it' });
     assert.deepStrictEqual(await r.api('control?p=ios&on=1&page=p1'), { ok: true });
     let status = await r.phones((p) => p.ios.control === 'me', 'control');
-    assert.strictEqual(status.phones.ios.session.owner, 'realtap');
+    assert.strictEqual(status.phones.ios.session.owner, 'phonelab');
     assert.strictEqual(status.phones.android.control, null);
     await r.phones((p) => p.ios.control === 'other', 'another page', 'p2');
     const { id } = status.phones.ios.session;
@@ -863,7 +863,7 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     again.close();
 
     const saved = await r.api('save-logs?p=ios');
-    assert.match(saved.dir, /Downloads\/realtap iPhone \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d logs$/);
+    assert.match(saved.dir, /Downloads\/PhoneLab iPhone \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d logs$/);
     assert.deepStrictEqual(fs.readdirSync(saved.dir).sort(), ['actions.log', 'appium.log', 'link.log', 'phone-app.log', 'phone-full.log', 'screenshot.png', 'summary.md'].filter((f) => f !== 'appium.log' || r.log('appium.log')));
     assert.ok(read(path.join(saved.dir, 'phone-full.log')).includes('plain line one'));
     assert.match(read(path.join(saved.dir, 'summary.md')), /appError: fatal error: boom/);
@@ -871,7 +871,7 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     const bug = await r.api(`save-logs?p=ios&around=${event.id}`);
     assert.match(bug.dir, / bug$/);
     const shot = await r.api('screenshot?p=android');
-    assert.match(shot.file, /realtap Android \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d Android\.png$/);
+    assert.match(shot.file, /PhoneLab Android \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d Android\.png$/);
     assert.strictEqual(fs.readFileSync(shot.file).subarray(0, 4).toString('latin1'), '\x89PNG');
     assert.ok((await r.api('screenshot?p=ios')).ok);
     await r.phones((p, s) => s.files.ios.screenshots === 1 && s.files.ios.logs === 2 && s.files.android.screenshots === 1 && s.files.android.logs === 0, 'the counts');
@@ -1502,7 +1502,7 @@ test.describe('the life of a connection', { concurrency: 4, timeout: 300000 }, (
     await r.phones((p) => p.ios.state === 'ready' && p.ios.control === null && p.ios.app === null, 'ready again');
     assert.deepStrictEqual(await r.api('control?p=ios&on=1&page=p1'), { ok: true });
     const next = (await r.phones(() => true, 'status')).phones.ios.session;
-    assert.strictEqual(next.owner, 'realtap');
+    assert.strictEqual(next.owner, 'phonelab');
     assert.notStrictEqual(next.id, r.sid.ios);
     assert.match(await r.saved('ios'), /App: com\.ios\.shop/);
     assert.strictEqual(r.calls(`deleted ${theirs}`).length, 0);

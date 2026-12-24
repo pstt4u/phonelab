@@ -1,4 +1,4 @@
-// Phone Lab (realtap): a local page with the live screen, the AI's actions and logs of an iPhone and an Android phone.
+// PhoneLab: a local page with the live screen, the AI's actions and logs of an iPhone and an Android phone.
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -278,7 +278,7 @@ const appiumServer = createAppiumServer({
     freshLog('appium', '');
     appiumProblem = await listenProxy();
     if (!appiumProblem) return freePort();
-    appiumLog.write(`[Phone Lab] Appium not started: ${appiumProblem}\n`);
+    appiumLog.write(`[PhoneLab] Appium not started: ${appiumProblem}\n`);
     return null;
   },
   launch: (port) => {
@@ -301,7 +301,7 @@ const appiumServer = createAppiumServer({
     if (appiumServer.status === 'running') appiumProblem = `the Appium server stopped (exit code ${code})`;
     sessions.reset();
     control.releaseAll();
-    appiumLog.write(`\n[Phone Lab] Appium server stopped (exit code ${code}).\n`);
+    appiumLog.write(`\n[PhoneLab] Appium server stopped (exit code ${code}).\n`);
   },
 });
 
@@ -498,7 +498,7 @@ function autoRenew() {
 function renewWda() {
   if (wdaRenew || wdaReading) return 'busy';
   if (!device.udid || !device.connected || overWifi()) return 'no-iphone';
-  freshLog('wda', '[Phone Lab] Renewing WebDriverAgent. Keep the iPhone unlocked and on the cable.\n');
+  freshLog('wda', '[PhoneLab] Renewing WebDriverAgent. Keep the iPhone unlocked and on the cable.\n');
   const out = childOutput(LOG_FILES.wda);
   const proc = children.add(spawn('/bin/bash', [path.join(DIR, 'wda-renew.sh'), device.udid, wda.team || '', config.wdaBundleId || ''],
     { env: toolEnv(), stdio: ['ignore', out, out], detached: true }), true);
@@ -511,8 +511,8 @@ function renewWda() {
     children.gone(proc).then(() => {
       if (wdaRenew !== proc) return;
       appendLog(LOG_FILES.wda, code === 0
-        ? '\n[Phone Lab] Done. WebDriverAgent is renewed.\n'
-        : `\n[Phone Lab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
+        ? '\n[PhoneLab] Done. WebDriverAgent is renewed.\n'
+        : `\n[PhoneLab] Renewal failed (exit code ${code}). Read the lines above, or open the project in Xcode and sign it there.\n`);
       wdaRenew = null;
       if (code === 0) link.forget(udid);
       wdaReading = true;
@@ -751,7 +751,7 @@ const saver = createSaver({
     const phone = now.name && idOf(p) === met[p] ? now : lastPhone[p] || now;
     const { state, reason } = phoneState(p);
     const app = lastApp[p];
-    return [['realtap', VERSION || 'unknown'], ['macOS (Darwin)', os.release()], ['Node', process.version], ['Appium', appiumVersion()],
+    return [['PhoneLab', VERSION || 'unknown'], ['macOS (Darwin)', os.release()], ['Node', process.version], ['Appium', appiumVersion()],
       ['Phone', clean(phone.name) || 'none'], ['Phone system', phone.os || 'unknown'], ['State', reason ? `${state} (${reason})` : state],
       ['App', app ? app.id : 'unknown']];
   },
@@ -809,7 +809,7 @@ const { tools, instructions, settleStuck } = createTools({
     return dir;
   },
 });
-const mcp = createMcp({ tools, instructions, arrive: arrival, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
+const mcp = createMcp({ tools, instructions, arrive: arrival, info: { name: 'phonelab', title: 'PhoneLab', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
 
 // A tool call that ended while a session still showed all windows leaves it so: it is put right here.
 const settle = () => Promise.resolve().then(() => settleStuck?.()).catch(() => {});
@@ -942,7 +942,7 @@ function shutdown() {
   // The whole group: the script alone would go on to the next command.
   const renewGone = wdaRenew ? children.endGroup(wdaRenew.pid) : null;
   const done = Promise.all([link.stop(), appiumGone, renewGone, saver.idle(), ...logsClosed]);
-  // Free the ports at once, so Phone Lab can be opened again while the phone is still answering.
+  // Free the ports at once, so PhoneLab can be opened again while the phone is still answering.
   setTimeout(() => {
     for (const s of [server, appiumProxy]) { s.close(); s.closeAllConnections(); }
     children.close(); // the record belongs to the next server now
@@ -1137,9 +1137,9 @@ function keepSessions() {
   }
 }
 
-// Another Phone Lab already runs: its processes must not be touched.
+// Another PhoneLab already runs: its processes must not be touched.
 server.once('error', (err) => {
-  console.error(`Phone Lab not started: ${err.code === 'EADDRINUSE' ? `port ${PORT} is taken (is Phone Lab already running?)` : err.message}`);
+  console.error(`PhoneLab not started: ${err.code === 'EADDRINUSE' ? `port ${PORT} is taken (is PhoneLab already running?)` : err.message}`);
   process.exit(1);
 });
 
@@ -1147,7 +1147,7 @@ server.listen(PORT, '127.0.0.1', () => {
   children.cleanup();
   restoreProfiles();
   scale.clean();
-  console.log(`Phone Lab is running on http://localhost:${PORT}`);
+  console.log(`PhoneLab is running on http://localhost:${PORT}`);
   // Opening the app is enough: everything is wanted from the start.
   startLab();
   checkIphone();
@@ -1155,7 +1155,7 @@ server.listen(PORT, '127.0.0.1', () => {
   checkWda();
   pruneHistory();
   listenProxy().then((problem) => {
-    if (problem) appiumLog.write(`[Phone Lab] ${problem}\n`);
+    if (problem) appiumLog.write(`[PhoneLab] ${problem}\n`);
   });
   setInterval(tick, 1000);
   setInterval(() => { if (!quitting) { checkIphone(); checkAndroid(); checkAndroidApp(); } }, 5000);

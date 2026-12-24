@@ -555,7 +555,7 @@ test('phone-app.log: every file of a full log says whose it is, and a message th
   const files = logFiles(full, 4).filter((f) => fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8'));
   assert.strictEqual(files.length, 5);
   assert.ok(!files[0].includes('Log of Test'), 'the start of A is gone');
-  assert.ok(files.every((text) => /^\[Phone Lab\] .* #[0-9a-f]{8}\n/.test(text)));
+  assert.ok(files.every((text) => /^\[PhoneLab\] .* #[0-9a-f]{8}\n/.test(text)));
   const kept = files.join('').split('\n').filter(Boolean).filter(appLines('android', new Set(), 'SERIAL-B'));
   assert.ok(kept.length === 61 && kept.every((l) => l.includes('of B')), `${kept.length}`);
 });

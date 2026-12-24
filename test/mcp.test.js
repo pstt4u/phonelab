@@ -15,7 +15,7 @@ const { createTyped } = require('../lib/typed');
 const { createFeed } = require('../lib/feed');
 const { appLines } = require('../lib/phone-logs');
 
-const INFO = { name: 'realtap', version: '1' };
+const INFO = { name: 'phonelab', version: '1' };
 const node = (cls, bounds, attrs = {}, inner = '') => `<android.widget.${cls} class="android.widget.${cls}" package="com.shop" bounds="${bounds}" ${
   Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(' ')}>${inner}</android.widget.${cls}>`;
 // A window at the place that is given: at rest it fills the screen.
@@ -187,7 +187,7 @@ test('protocol: the era where each request names its version', async (t) => {
   const found = (await ask('server/discover')).body.result;
   assert.strictEqual(found.resultType, 'complete');
   assert.strictEqual(found.supportedVersions[0], '2026-07-28');
-  assert.strictEqual(found._meta['io.modelcontextprotocol/serverInfo'].name, 'realtap');
+  assert.strictEqual(found._meta['io.modelcontextprotocol/serverInfo'].name, 'phonelab');
   assert.ok((await ask('tools/list')).body.result.ttlMs >= 0);
   assert.strictEqual((await ask('tools/call', { params: { name: 'phones' } })).body.result.resultType, 'complete');
   const old = await ask('tools/list', { version: '1900-01-01' });
@@ -1428,7 +1428,7 @@ test('F11: what had no test of its own', async (t) => {
   assert.strictEqual((await setup(t, { phone: unseen, platform: 'ios' }).call('wait_for', { text: 'Done', timeout: 0 })).isError, true);
 });
 
-const MARK = (text, serial = 'SERIAL') => `[Phone Lab] 2026-12-22T10:00:00.000Z ${text} #${crypto.createHash('sha256').update(serial).digest('hex').slice(0, 8)}`;
+const MARK = (text, serial = 'SERIAL') => `[PhoneLab] 2026-12-22T10:00:00.000Z ${text} #${crypto.createHash('sha256').update(serial).digest('hex').slice(0, 8)}`;
 const shop = (text, time = '12-22 10:00:00.000', level = 'I/Shop') => `${time} ${level}( 555): ${text}`;
 const crash = (text) => shop(text, '12-22 10:40:00.000', 'E/AndroidRuntime');
 // More than a scan of 2 MB holds.
@@ -1455,11 +1455,14 @@ test('H1: since_last keeps what follows its mark, also when that is read from th
 });
 
 test('H1: before a mark of another kind nobody is known, and the answer says so', async (t) => {
-  const x = setup(t, { limits: SHORT, logs: [MARK('start'), ...filler(), crash('of whom'), MARK('start'), shop('of this one', '12-22 11:00:01.000')] });
-  const out = (await x.call('logs', { errors_only: true })).text;
-  assert.ok(!out.includes('of whom'), out);
-  assert.ok(out.includes(`from ${new Date('2026-12-22T10:00:00.000Z').toLocaleString('sv-SE').slice(5)} on`), out);
-  assert.match(out, /earlier lines of that part were left out[\s\S]*errors: none/);
+  // The name in the marks of older logs has a space.
+  for (const mark of [MARK('start'), MARK('start').replace('PhoneLab', 'Phone Lab')]) {
+    const x = setup(t, { limits: SHORT, logs: [mark, ...filler(), crash('of whom'), mark, shop('of this one', '12-22 11:00:01.000')] });
+    const out = (await x.call('logs', { errors_only: true })).text;
+    assert.ok(!out.includes('of whom'), out);
+    assert.ok(out.includes(`from ${new Date('2026-12-22T10:00:00.000Z').toLocaleString('sv-SE').slice(5)} on`), out);
+    assert.match(out, /earlier lines of that part were left out[\s\S]*errors: none/);
+  }
   const other = setup(t, { limits: SHORT, logs: [MARK('start', 'B'), ...filler(), crash('of the other'), MARK('The log goes on.', 'B'), MARK('start'), shop('mine')] });
   other.lab.phone = 'SERIAL';
   const mine = (await other.call('logs')).text;
