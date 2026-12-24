@@ -136,9 +136,9 @@ function setup(t, { phone = fakePhone(), limits, client = false, logs = [], plat
     feed: theFeed,
     appName: (p, id) => id,
     logs: (p) => ({ files: lab.files || [lab.logFile], filter: appLines(p, new Set([555]), lab.phone), apps: 1, reader: lab.reader }),
-    screenshot: async (p, check) => { await lab.shooting; check(); return { png: Buffer.from('png') }; },
-    scale: async (png, width) => (lab.noPicture ? null : { data: Buffer.from('jpg'), type: 'image/jpeg', width }),
-    saveScreenshot: async (p, check) => { if (lab.onShot) lab.onShot(); lab.check = check; return { ok: true, file: '/d/shot.png' }; },
+    screenshot: async (p, check) => { lab.asked = (lab.asked || 0) + 1; await lab.shooting; check(); return { png: Buffer.from('png') }; },
+    scale: async (png, width) => (lab.noPicture === 'throws' ? Promise.reject(new Error('disk')) : lab.noPicture ? null : { data: Buffer.from('jpg'), type: 'image/jpeg', width }),
+    saveScreenshot: async (p, check) => { if (lab.onShot) lab.onShot(); lab.check = check; return { ok: true, file: '/d/shot.png', png: Buffer.from('png') }; },
     saveLogs: async (p, check) => { await lab.saving; lab.savedLogs = true; lab.check = check; return '/d/logs'; },
     limits,
     now: () => Date.now() + lab.skew,
@@ -170,7 +170,7 @@ test('protocol: the era with initialize', async (t) => {
   assert.strictEqual((await ask('initialize', { protocolVersion: '1999-01-01' })).body.result.protocolVersion, '2025-11-25');
   assert.deepStrictEqual((await ask('ping')).body, { jsonrpc: '2.0', id: 7, result: {} });
   const list = (await ask('tools/list')).body.result;
-  assert.deepStrictEqual(list.tools.map((x) => x.name), ['phones', 'screen', 'tap', 'type', 'swipe', 'wait_for', 'press', 'app', 'logs', 'save']);
+  assert.deepStrictEqual(list.tools.map((x) => x.name), ['phones', 'screen', 'tap', 'type', 'swipe', 'drag', 'wait_for', 'press', 'app', 'logs', 'save']);
   assert.ok(!('resultType' in list) && list.tools.every((x) => x.description && x.inputSchema.type === 'object' && x.annotations));
   assert.strictEqual((await ask('resources/list')).body.error.code, -32601);
   assert.deepStrictEqual(await mcp.answer({ jsonrpc: '2.0', method: 'notifications/initialized' }, {}), { status: 202, body: null });
@@ -753,7 +753,7 @@ test('protocol: an old version named in _meta is served as the old era', async (
   const { mcp } = setup(t);
   const params = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2025-06-18' } };
   const { body } = await mcp.answer({ jsonrpc: '2.0', id: 1, method: 'tools/list', params }, {});
-  assert.strictEqual(body.result.tools.length, 10);
+  assert.strictEqual(body.result.tools.length, 11);
 });
 
 // What the runs on real phones asked for.
@@ -1002,7 +1002,7 @@ test('6: every tool that takes a phone says when it must be given', async (t) =>
   const { mcp } = setup(t);
   const { tools } = (await mcp.answer({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, {})).body.result;
   const phones = tools.map((tool) => tool.inputSchema.properties.phone).filter(Boolean);
-  assert.strictEqual(phones.length, 9);
+  assert.strictEqual(phones.length, 10);
   assert.ok(phones.every((p) => /^Required when two phones are ready\./.test(p.description)));
 });
 
@@ -3631,4 +3631,262 @@ test('S5: no second question for the invisible once the user has taken the contr
   });
   await x.call('screen');
   assert.strictEqual(phone.reads(), 'cheap unseen source');
+});
+
+// ---------- several things in one call ----------
+
+const fingers = (phone) => phone.actions().map((c) => c.body.actions[0].actions.map((a) => (a.type === 'pointerMove' ? `${a.x},${a.y}/${a.duration}` : a.type === 'pause' ? `p${a.duration}` : a.type.slice(7))).join(' '));
+
+test('tap with wait: taps what comes, once it stands still, and only by its whole name', async (t) => {
+  const phone = fakePhone(page(button('Cart', 900)));
+  const { call } = setup(t, { phone });
+  // It slides in: 100 lower than its place, then on its way, then there.
+  const places = [null, null, 500, 400, 300, 300, 300];
+  let reads = 0;
+  phone.hooks.push((c) => {
+    if (!c.url.endsWith('/source') || phone.actions().length) return undefined;
+    const y = places[Math.min(reads, places.length - 1)];
+    reads += 1;
+    phone.xml = page(button('Cart', 900), ...(y === null ? [] : [button('New message', y)]));
+    return undefined;
+  });
+  const out = await call('tap', { text: 'New message', wait: 10 });
+  assert.ok(!out.isError, out.text);
+  assert.match(out.text, /^tapped at 300,350 after \d+\.\d s: Button "New message"/m);
+  assert.deepStrictEqual(fingers(phone), ['300,350/0 Down p60 Up']);
+
+  // A part of a name is not tapped, however long it is there.
+  const other = setup(t, { phone: fakePhone(page(button('New message from Ann', 300))) });
+  const at = other.lab.skew;
+  const part = await other.call('tap', { text: 'New message', wait: 3 });
+  assert.strictEqual(part.isError, true);
+  assert.match(part.text, /^waited [23]\.\d s: no element has exactly the text "New message"\. Nothing was done/);
+  assert.ok(other.lab.skew - at > 2800 && other.lab.skew - at < 4000);
+  assert.strictEqual(other.phone.actions().length, 0);
+  assert.strictEqual(told(other.feed).filter(([kind]) => kind === 'notFound').length, 1);
+});
+
+test('tap with wait: what is covered or there twice is waited out', async (t) => {
+  const phone = fakePhone(page(button('Pay', 300), button('Pay', 600)));
+  const x = setup(t, { phone });
+  phone.hooks.push((c) => { if (c.url.endsWith('/source') && x.lab.skew > 2000) phone.xml = page(button('Pay', 300)); });
+  const out = await x.call('tap', { text: 'Pay', wait: 10 });
+  assert.ok(x.lab.skew > 2000);
+  assert.ok(!out.isError, out.text);
+  assert.deepStrictEqual(fingers(phone), ['300,350/0 Down p60 Up']);
+});
+
+test('tap with wait: the user takes the control, and nothing is tapped', async (t) => {
+  const phone = fakePhone(page(button('Cart', 900)));
+  const x = setup(t, { phone });
+  phone.hooks.push((c) => {
+    if (!c.url.endsWith('/source') || x.lab.skew < 1000) return;
+    x.lab.held = true;
+  });
+  assert.match((await x.call('tap', { text: 'Pay', wait: 10 })).text, /user has the phone/);
+  assert.ok(x.lab.skew < 2000, 'it is not waited on');
+  assert.strictEqual(phone.actions().length, 0);
+});
+
+test('tap: double is one gesture of two taps, and what does not go together is refused', async (t) => {
+  const { phone, call } = setup(t);
+  assert.match((await call('tap', { text: 'Log in', double: true })).text, /double tap at 300,150: Button "Log in"/);
+  assert.match((await call('tap', { x: 7, y: 8, double: true })).text, /double tap at 7,8/);
+  const twice = (at) => `${at}/0 Down p60 Up p80 Down p60 Up`;
+  assert.deepStrictEqual(fingers(phone), [twice('300,150'), twice('7,8')]);
+  for (const args of [{ text: 'Log in', double: true, hold: true }, { x: 1, y: 1, wait: 3 }]) assert.strictEqual((await call('tap', args)).isError, true);
+  assert.strictEqual(phone.actions().length, 2);
+});
+
+test('drag goes from point to point, inside the screen only', async (t) => {
+  const { phone, call, feed } = setup(t);
+  assert.match((await call('drag', { x: 540, y: 0, x2: 540, y2: 1500 })).text, /dragged from 540,0 to 540,1500[\s\S]*list changed/);
+  assert.match((await call('drag', { x: 100, y: 500, x2: 900, y2: 520, hold: true })).text, /dragged after a long press/);
+  assert.deepStrictEqual(fingers(phone), ['540,0/0 Down 540,1500/250 Up', '100,500/0 Down p800 900,520/800 p300 Up']);
+  assert.deepStrictEqual(told(feed), [['swiped', { dir: 'down' }], ['swiped', { dir: 'right' }]]);
+  assert.match((await call('drag', { x: 5, y: 5, x2: 1080, y2: 5 })).text, /1080,5 is outside the screen 1080x2340\. Nothing was done/);
+  assert.match((await call('drag', { x: 5, y: 5, x2: 9, y2: 5 })).text, /nearly the same/);
+  assert.strictEqual(phone.actions().length, 2);
+});
+
+test('wait_for with a picture: taken when it is seen, and only shown when that was confirmed', async (t) => {
+  const phone = fakePhone(page(button('Cart', 900)));
+  const x = setup(t, { phone });
+  let shots = 0;
+  Object.defineProperty(x.lab, 'shooting', { get() { shots += 1; phone.xml = page(button('Cart', 900)); return undefined; } });
+  phone.hooks.push((c) => { if (c.url.endsWith('/source') && x.lab.skew > 1000 && !shots) phone.xml = page(button('Saved', 300)); });
+  // It is gone right after the picture: the answer has it all the same.
+  const out = await x.call('wait_for', { text: 'Saved', picture: 'small' });
+  assert.ok(!out.isError, out.text);
+  assert.match(out.text, /matched: Button "Saved"[\s\S]*It was taken right after a read of the screen with "Saved"/);
+  assert.deepStrictEqual([shots, out.content.length, out.content[1].type], [1, 2, 'image']);
+
+  const none = await x.call('wait_for', { text: 'Saved', picture: 'small', timeout: 1 });
+  assert.deepStrictEqual([none.isError, none.content.length, shots], [true, 1, 1]);
+  assert.match(none.text, /no picture: nothing was confirmed/);
+  x.lab.noPicture = true;
+  const without = await x.call('wait_for', { text: 'Cart', picture: 'large' });
+  assert.ok(!without.isError);
+  assert.match(without.text, /no picture: none could be had in time/);
+});
+
+test('save shows the saved screenshot when it is asked to', async (t) => {
+  const { call, lab } = setup(t);
+  const out = await call('save', { screenshot: true, picture: 'small', title: 'Cart' });
+  assert.deepStrictEqual([out.isError, out.content[1].type], [false, 'image']);
+  assert.strictEqual((await call('save', { screenshot: true })).content.length, 1);
+  assert.strictEqual((await call('save', { note: 'x', picture: 'small' })).isError, true);
+  for (const how of [true, 'throws']) {
+    lab.noPicture = how;
+    const without = await call('save', { screenshot: true, picture: 'small' });
+    assert.match(without.text, /shot\.png\nno picture here/);
+    assert.deepStrictEqual([without.isError, without.content.length], [false, 1]);
+  }
+});
+
+test('tap with wait: what never stands still is not tapped, what came at the last moment is', async (t) => {
+  const phone = fakePhone();
+  const { call } = setup(t, { phone });
+  let y = 300;
+  phone.hooks.push((c) => { if (c.url.endsWith('/source')) phone.xml = page(button('Banner', y += 20)); });
+  const out = await call('tap', { text: 'Banner', wait: 2 });
+  assert.strictEqual(out.isError, true);
+  assert.match(out.text, /^waited \d\.\d s: "Banner" is there, but no two reads in a row showed it at one place\. Nothing was done/);
+  assert.strictEqual(phone.actions().length, 0);
+  const now = setup(t);
+  assert.match((await now.call('tap', { text: 'Log in', wait: 0 })).text, /tapped at 300,150/);
+});
+
+test('tap with wait on an iPhone: an invisible twin does not hold it up, and the place of the last read counts', async (t) => {
+  const close = (y) => xc('Button', 'Close', 20, y, 100, 40);
+  const twin = fakeIphone(iosPage(close(100), close(500)), [['Button', 'Close', 20, 500, 100, 40]]);
+  const x = setup(t, { phone: twin, platform: 'ios' });
+  assert.match((await x.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,120/);
+  assert.ok(x.lab.skew < 5000, `${x.lab.skew}`);
+
+  // The question for the invisible fails once: the tree is read anew, and there it is at another place.
+  const phone = fakeIphone(iosPage(close(100)));
+  const other = setup(t, { phone, platform: 'ios' });
+  let failed = false;
+  phone.hooks.unshift((c) => {
+    if (failed || !c.url.endsWith('/elements')) return undefined;
+    failed = true;
+    phone.ios = iosPage(close(400));
+    return ok([]);
+  });
+  assert.match((await other.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,420/);
+});
+
+test('tap with wait: a slow phone gets the time for the screen after the tap', async (t) => {
+  const phone = fakePhone(page(button('Cart', 900)));
+  const x = setup(t, { phone });
+  const started = x.lab.skew;
+  phone.hooks.push((c) => {
+    if (!c.url.endsWith('/source')) return;
+    x.lab.skew += 5000;
+    if (x.lab.skew - started > 14000) phone.xml = page(button('Pay', 300));
+  });
+  const out = await x.call('tap', { text: 'Pay', wait: 30 });
+  assert.ok(!out.isError, out.text);
+  assert.match(out.text, /tapped at 300,350[\s\S]*list changed/);
+  // Of 48 s the reads after a tap would take 25: it does not wait up to there.
+  const from = x.lab.skew;
+  assert.match((await x.call('tap', { text: 'Nowhere', wait: 30 })).text, /Nothing was done/);
+  assert.ok(x.lab.skew - from < 29500, `${x.lab.skew - from}`);
+});
+
+test('wait_for: a picture that hangs or is of a read that was not confirmed costs nothing of the answer', async (t) => {
+  const phone = fakePhone(page(button('Saved', 300)));
+  const x = setup(t, { phone });
+  x.lab.shooting = new Promise(() => {});
+  const real = Date.now();
+  const out = await x.call('wait_for', { text: 'Saved', picture: 'small' });
+  assert.ok(!out.isError, out.text);
+  assert.match(out.text, /matched: Button "Saved"[\s\S]*no picture/);
+  assert.ok(Date.now() - real < 4500);
+  assert.strictEqual(x.lab.asked, 1);
+
+  // Seen in the tree of an app that is not in front: no picture of it is shown.
+  const behind = fakePhone(page(button('Saved', 300)));
+  behind.stale = true;
+  behind.front = 'com.other';
+  const y = setup(t, { phone: behind });
+  const none = await y.call('wait_for', { text: 'Saved', picture: 'small', timeout: 1 });
+  assert.deepStrictEqual([none.isError, none.content.length], [true, 1]);
+  assert.match(none.text, /not confirmed[\s\S]*no picture/);
+  // One that failed is not tried again in every round.
+  y.lab.asked = 0;
+  y.lab.noPicture = true;
+  await y.call('wait_for', { text: 'Saved', picture: 'small', timeout: 3 });
+  assert.strictEqual(y.lab.asked, 1);
+});
+
+test('tap and drag take a point up to the very edge', async (t) => {
+  const { phone, call } = setup(t);
+  await call('tap', { x: 1079.6, y: 2339.9 });
+  await call('drag', { x: 0, y: 2339.9, x2: 1079.6, y2: 100 });
+  assert.deepStrictEqual(fingers(phone), ['1079,2339/0 Down p60 Up', '0,2339/0 Down 1079,100/250 Up']);
+  assert.strictEqual((await call('tap', { x: 1080, y: 5 })).isError, true);
+});
+
+test('the home screen of an iPhone: an icon is one line, what is written on it stays', async (t) => {
+  const inside = (id, text) => `<XCUIElementTypeOther name="${id}" ${text ? `label="${text}"` : ''} x="23" y="134" width="74" height="20"/>`;
+  const icon = `<XCUIElementTypeIcon name="Mail" label="Mail" x="21" y="65" width="78" height="91">${inside('label-view')}${xc('StaticText', '3 new', 70, 60, 20, 20)}</XCUIElementTypeIcon>`;
+  const wide = `<XCUIElementTypeIcon name="Media" label="Media" x="20" y="400" width="340" height="160">${xc('Other', null, 30, 410, 60, 60, 'name="prev-zone"')}</XCUIElementTypeIcon>`;
+  const phone = fakeIphone(iosPage(icon, inside('banner'), wide));
+  const { call } = setup(t, { phone, platform: 'ios' });
+  const { text } = await call('screen');
+  assert.match(text, /Icon "Mail" @60,111/);
+  assert.match(text, /"3 new"/);
+  assert.match(text, /id=banner/, 'one that is in no icon stays');
+  assert.match(text, /id=prev-zone/, 'a widget holds things of its own');
+  assert.ok(!text.includes('label-view'), text);
+  assert.ok(!(await call('wait_for', { id: 'label-view', timeout: 0 })).isError);
+  assert.match((await call('tap', { text: 'Mail' })).text, /tapped at/);
+});
+
+test('tap with wait on an iPhone: what stood still has to be what can be tapped', async (t) => {
+  // An invisible "Close" stands still, the visible "close" slides.
+  let y = 100;
+  const both = () => iosPage(xc('Button', 'Close', 20, 600, 100, 40), xc('Button', 'close', 20, y, 100, 40));
+  const phone = fakeIphone(both(), [['Button', 'Close', 20, 600, 100, 40]]);
+  const x = setup(t, { phone, platform: 'ios' });
+  phone.hooks.unshift((c) => {
+    if (c.script === 'mobile: source' && !phone.actions().length) { y = Math.min(400, y + 30); phone.ios = both(); }
+    return undefined;
+  });
+  assert.match((await x.call('tap', { text: 'Close', wait: 20 })).text, /tapped at 70,420/);
+});
+
+test('tap with wait on an iPhone: what only the full read shows is tapped, whatever moves unseen', async (t) => {
+  // An invisible button in a cell: without it the cell is a row that is called by its texts.
+  const cell = `<XCUIElementTypeCell x="0" y="100" width="390" height="80">${xc('StaticText', 'Ann', 20, 110, 100, 20)}${xc('StaticText', 'Hello', 20, 140, 100, 20)}${xc('Button', 'Delete', 300, 100, 80, 80)}</XCUIElementTypeCell>`;
+  const row = setup(t, { phone: fakeIphone(iosPage(cell), [['Button', 'Delete', 300, 100, 80, 80]]), platform: 'ios' });
+  const out = await row.call('tap', { text: 'Ann, Hello', wait: 5 });
+  assert.match(out.text, /tapped at .* after \d\.\d s: Row "Ann, Hello"/);
+
+  let y = 300;
+  const page2 = () => iosPage(xc('Button', 'Close', 20, 100, 100, 40), xc('Button', 'Close', 20, y, 100, 40));
+  const phone = fakeIphone(page2());
+  const x = setup(t, { phone, platform: 'ios' });
+  phone.hooks.unshift((c) => {
+    if (c.script === 'mobile: source') { y += 7; phone.ios = page2(); phone.unseen = [['Button', 'Close', 20, y, 100, 40]]; }
+    return undefined;
+  });
+  assert.match((await x.call('tap', { text: 'Close', wait: 5 })).text, /tapped at 70,120/);
+});
+
+test('wait_for with a picture on an iPhone: not of the moment before the thing could be seen', async (t) => {
+  const phone = fakeIphone(iosPage(xc('Button', 'Saved', 20, 100, 100, 40)), [['Button', 'Saved', 20, 100, 100, 40]]);
+  const x = setup(t, { phone, platform: 'ios' });
+  let shown = false;
+  const at = [];
+  Object.defineProperty(x.lab, 'shooting', { get() { at.push(shown); return undefined; } });
+  phone.hooks.unshift((c) => {
+    if (c.url.endsWith('/elements') && x.lab.skew > 1500) { shown = true; phone.unseen = []; }
+    return undefined;
+  });
+  const out = await x.call('wait_for', { text: 'Saved', picture: 'small' });
+  assert.deepStrictEqual([out.isError, out.content.length], [false, 2]);
+  assert.strictEqual(at.at(-1), true);
 });

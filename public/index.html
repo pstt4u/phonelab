@@ -104,7 +104,7 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 /* As wide as its longest line in both languages. The mark changes no letters, so that no line ever breaks by it. */
 #helptoc{overflow-y:auto;scrollbar-gutter:stable;padding:.4rem .6rem 1rem;border-right:1px solid var(--line);scroll-padding:1rem}
 #helptoc h3{margin:.9rem .8rem .25rem;font-size:max(12px,.92rem);font-weight:600;color:var(--mark)}
-#helptoc a{display:block;padding:.3rem .8rem;border-radius:.6rem;color:inherit;text-decoration:none;font-size:max(12px,.92rem)}#helptoc a:hover{background:var(--now)}#helptoc a[aria-current]{background:var(--accent);color:var(--onaccent)}
+#helptoc a+a{margin-top:.25rem}#helptoc a{display:block;padding:.3rem .8rem;border-radius:.6rem;color:inherit;text-decoration:none;font-size:max(12px,.92rem)}#helptoc a:hover{background:var(--now)}#helptoc a[aria-current]{background:var(--accent);color:var(--onaccent)}
 html[lang=en] #helptoc [data-l=ru],html[lang=ru] #helptoc [data-l=en]{display:none}
 .stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:max(4rem,calc(var(--strips,0px) + .6rem)) 1.5rem 3.4rem;overflow:hidden;container-type:inline-size}
 .frame{position:relative;border:var(--bz,8px) solid var(--bezel);background:#000;border-radius:var(--rad,40px);flex:none}

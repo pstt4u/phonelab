@@ -727,7 +727,7 @@ async function takeScreenshot(p, check) {
   const target = downloads.unique(p, `${p === 'ios' ? 'iPhone' : 'Android'}.png`);
   fs.writeFileSync(target, png);
   counted = null;
-  return { ok: true, file: target };
+  return { ok: true, file: target, png };
 }
 
 function appiumVersion() {
@@ -1033,7 +1033,10 @@ const phoneRoutes = {
   '/api/elements': (req, res, p) => {
     ensureSession(p).then((sessionId) => settle().then(() => ok(res, { sessionId })), (err) => fail(res, 'no-session', clean(err.message, 200)));
   },
-  '/api/screenshot': (req, res, p) => answerSaved(res, () => takeScreenshot(p)),
+  '/api/screenshot': (req, res, p) => answerSaved(res, async () => {
+    const { png, ...shot } = await takeScreenshot(p);
+    return shot;
+  }),
   '/api/save-logs': (req, res, p, url) => answerSaved(res, async () => {
     const around = url.searchParams.get('around');
     const dir = await saver.save(p, around === null || around === '' ? null : Number(around), { short: saveMode === 'errors' });

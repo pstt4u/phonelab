@@ -824,7 +824,9 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     assert.deepStrictEqual(of('tapped').text, { target: 'Pay' });
     assert.deepStrictEqual(of('typed').text, { n: 9, target: 'Pay' });
     assert.deepStrictEqual(of('notFound').text, { target: 'missing' });
-    assert.strictEqual(of('looked').count, 2);
+    // Two lines instead of one if the phone tells something of its own between the two looks.
+    const looks = feed.filter((e) => e.kind === 'looked').reduce((n, e) => n + e.count, 0);
+    assert.strictEqual(looks, 2, JSON.stringify(feed.map((e) => [e.p, e.phone, e.kind, e.count])));
     assert.strictEqual(of('note').text.message, 'Checking <b>payment</b>');
     assert.ok(!JSON.stringify(feed).includes('SECRET') && !r.log('actions.log').includes('SECRET'));
     assert.strictEqual((await r.request(r.port, '/api/note', { method: 'POST', body: '{}' })).code, 403);
@@ -1992,7 +1994,7 @@ test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () 
     }
     for (const verb of ['GET', 'DELETE', 'PUT']) assert.strictEqual((await r.mcp('ping', {}, { verb })).code, 405, verb);
     assert.deepStrictEqual(commanded(r), []);
-    assert.strictEqual((await r.mcp('tools/list')).result.tools.length, 10);
+    assert.strictEqual((await r.mcp('tools/list')).result.tools.length, 11);
     await r.quit(r.server);
   });
 
