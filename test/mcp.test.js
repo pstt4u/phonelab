@@ -475,7 +475,7 @@ test('iPhone: the cheap read while waiting, the full one for the answer, back is
   const order = phone.calls.filter((c) => c.script === 'mobile: source' || /\/(source|actions)$/.test(c.url)).map((c) => (c.script ? 'cheap' : c.url.split('/').pop()));
   // The full list is made of the last cheap read and of the question for the invisible.
   assert.deepStrictEqual(order, ['cheap', 'actions', 'cheap', 'cheap']);
-  assert.deepStrictEqual(phone.calls.find((c) => c.script === 'mobile: source').body.args[0], { format: 'xml', excludedAttributes: 'visible,accessible' });
+  assert.deepStrictEqual(phone.calls.find((c) => c.script === 'mobile: source').body.args[0], { format: 'xml', excludedAttributes: 'visible' });
   assert.strictEqual(phone.actions()[0].body.actions[0].actions[0].x, 1);
   assert.deepStrictEqual(phone.calls.find((c) => c.url.endsWith('/appium/settings')).body.settings,
     { animationCoolOffTimeout: 0, snapshotMaxDepth: 62, shouldUseCompactResponses: false, elementResponseAttributes: 'type,label,attribute/name,rect' });
@@ -1981,7 +1981,8 @@ test('C: a text is told to the register before anything is sent, and answers tha
   iphone.hooks.unshift(rect(300));
   const y = setup(t, { phone: iphone, platform: 'ios' });
   await y.call('type', { text: 'ab' , into: 'Search' });
-  assert.deepStrictEqual(y.typed.calls[0], ['add', 'ios', 'ab']);
+  // The second part of it too: a message of the driver may hold that one alone.
+  assert.deepStrictEqual(y.typed.calls.slice(0, 2), [['add', null, 'b'], ['add', 'ios', 'ab']]);
 
   for (const [name, args] of [['tap', { text: 'hunter2' }], ['tap', { id: 'hunter2' }], ['type', { text: 'x', into: 'hunter2' }],
     ['wait_for', { text: 'hunter2', timeout: 0 }], ['swipe', { direction: 'down', until_text: 'hunter2' }]]) {
@@ -2305,7 +2306,7 @@ test('A1: with "into" an iPhone knows the emptied field by its element, whatever
   onClear(phone, () => { phone.ios = iosPage(SEARCH(300, 'TextField', 'Sum')); });
   const out = await setup(t, { phone, platform: 'ios' }).call('type', { text: 'ab', into: 'Amount 5', clear: true });
   assert.ok(!out.isError, out.text);
-  assert.strictEqual(typedKeys(phone), 1);
+  assert.strictEqual(typedKeys(phone), 2); // the first character, and the rest
 
   // Another element is not it.
   const other = fakeIphone(iosPage(SEARCH(300, 'TextField', 'Amount 5')));
@@ -3892,4 +3893,145 @@ test('wait_for with a picture on an iPhone: not of the moment before the thing c
   const out = await x.call('wait_for', { text: 'Saved', picture: 'small' });
   assert.deepStrictEqual([out.isError, out.content.length], [false, 2]);
   assert.strictEqual(at.at(-1), true);
+});
+
+test('type tells when the field does not hold what was typed, and only then', async (t) => {
+  const field = (value, raw = 'TextField', name = 'Search') => xc(raw, name, 20, 60, 300, 36, value ? `value="${value}"` : '');
+  const run = async (text, held, { raw, was = '', clear = false, enter = false } = {}) => {
+    const phone = fakeIphone(iosPage(field(was, raw)));
+    phone.hooks.unshift((c) => {
+      if (c.url.endsWith('/element/e1/rect')) return ok({ x: 20, y: 60, width: 300, height: 36 });
+      if (c.url.endsWith('/clear')) phone.ios = iosPage(field('', raw));
+      if (c.url.endsWith('/keys')) phone.ios = iosPage(field(held, raw));
+      return undefined;
+    });
+    const [{ segment: first }] = new Intl.Segmenter('en').segment(text);
+    const out = await setup(t, { phone, platform: 'ios' }).call('type', { text, into: 'Search', clear, enter });
+    assert.ok(!out.isError, out.text);
+    assert.deepStrictEqual(phone.calls.filter((c) => c.url.endsWith('/keys')).map((c) => c.body.value.join('')), [first, text.slice(first.length), ...(enter ? ['\n'] : [])].filter(Boolean));
+    const told = /does not hold what was typed/.test(out.text);
+    // What the app has already taken, like a PIN, is not to be typed again.
+    if (told) assert.match(out.text, /Look at the screen first\. Type again, with clear, only if they were not taken\./);
+    return told;
+  };
+  assert.strictEqual(await run('seeding', 'sg'), true);
+  assert.strictEqual(await run('seeding', ''), true);
+  assert.strictEqual(await run('seeding', 'Seeding'), false);
+  assert.strictEqual(await run('5000', '$5,000'), false);
+  assert.strictEqual(await run('new', 'old new', { was: 'old' }), false);
+  assert.strictEqual(await run('new', 'nw', { was: 'old', clear: true }), true);
+  assert.strictEqual(await run('secret1', '•••••••', { raw: 'SecureTextField' }), false);
+  assert.strictEqual(await run('secret1', '•••', { raw: 'SecureTextField' }), true);
+  assert.strictEqual(await run('cafe\u0301', 'caf\u00e9'), false);
+  // A family is one character for a person, and one dot.
+  assert.strictEqual(await run('👨‍👩‍👧ab', '•••', { raw: 'SecureTextField' }), false);
+  assert.strictEqual(await run('👨‍👩‍👧ab', '••', { raw: 'SecureTextField' }), true);
+  // Sent, and the field is empty again: "type again" would send it twice.
+  assert.strictEqual(await run('hello', '', { enter: true }), false);
+  assert.strictEqual(await run('hello\n', ''), false);
+  assert.strictEqual(await run('abcd\b', 'abc'), false);
+  // An iPhone gives the hint of an empty field as its value: the same text proves nothing.
+  const hinted = (value) => iosPage(xc('TextField', 'Amount', 20, 60, 300, 36, `placeholderValue="0" value="${value}"`));
+  const phone = fakeIphone(hinted('0'));
+  phone.hooks.unshift((c) => (c.url.endsWith('/element/e1/rect') ? ok({ x: 20, y: 60, width: 300, height: 36 }) : undefined));
+  const out = await setup(t, { phone, platform: 'ios' }).call('type', { text: '0', into: 'Amount' });
+  assert.ok(!out.isError && !/does not hold/.test(out.text), out.text);
+});
+
+test('an iPhone that takes only the first part of a text: the answer says how much was typed', async (t) => {
+  const phone = fakeIphone(iosPage(SEARCH(300)));
+  let keys = 0;
+  phone.hooks.unshift((c) => (c.url.endsWith('/keys') && (keys += 1) === 2 ? { code: 500, value: { error: 'unknown error' } } : undefined), rect(300));
+  const out = await setup(t, { phone, platform: 'ios' }).call('type', { text: 'seeding', into: 'Search' });
+  assert.match(out.text, /Typed and confirmed: 1 of 7 characters/);
+});
+
+test('an iPhone that opens: a thing without a name is no sign that the app is there', async (t) => {
+  const phone = fakeIphone(BLANK.replace('</XCUIElementTypeApplication>', '<XCUIElementTypeOther accessible="true" x="145" y="372" width="100" height="100"/></XCUIElementTypeApplication>'));
+  assert.match(phone.ios, /accessible="true"/);
+  const x = setup(t, { phone, platform: 'ios' });
+  phone.hooks.unshift(() => { if (x.lab.skew >= 3000) phone.ios = appTree('com.ios.shop', 'Start'); });
+  assert.match((await x.call('app', { action: 'open', id: 'com.ios.shop' })).text, /Button "Start"/);
+});
+
+test('an iPhone is asked once for the invisible of a screen that stood still, and the answer serves one action', async (t) => {
+  const pay = (y) => iosPage(xc('Button', 'Pay', 20, y, 100, 40), xc('Button', 'Old', 20, 300, 100, 40));
+  const phone = fakeIphone(pay(100), [['Button', 'Old', 20, 300, 100, 40]]);
+  const x = setup(t, { phone, platform: 'ios' });
+  const asked = async (name, args) => {
+    phone.calls.length = 0;
+    const out = await x.call(name, args);
+    return [phone.reads().split(' ').filter((r) => r === 'unseen').length, out];
+  };
+  const tap = () => asked('tap', { text: 'Pay' });
+  assert.strictEqual((await tap())[0], 2, 'nothing is known yet');
+  assert.strictEqual((await tap())[0], 1, 'before the tap it is known');
+  // What cannot be seen is still not tapped, and a refusal used the answer up: then it is asked anew.
+  assert.deepStrictEqual((await asked('tap', { text: 'Old' })).map((v) => (v.isError === undefined ? v : v.isError)), [0, true]);
+  phone.unseen = [];
+  const [count, out] = await asked('tap', { text: 'Old' });
+  assert.deepStrictEqual([count, !!out.isError], [2, false], out.text);
+  // Waiting always asks: something may become visible while the tree stays the same.
+  assert.strictEqual((await asked('wait_for', { text: 'Pay' }))[0], 1);
+  // Nor do a look at the screen and a tap that waits use it. A type and a swipe do.
+  for (const [name, args, count] of [['screen', {}, 1], ['swipe', { direction: 'down' }, 1], ['tap', { text: 'Pay', wait: 1 }, 2]]) {
+    await tap();
+    const [n, res] = await asked(name, args);
+    assert.ok(!res.isError && (args.wait ? n >= count : n === count), `${name} ${n}: ${res.text}`);
+  }
+  // The user had the phone in between: the same tree proves nothing.
+  await tap();
+  x.lab.turn += 1;
+  assert.strictEqual((await tap())[0], 2, 'another turn of control');
+  phone.ios = pay(140);
+  assert.strictEqual((await tap())[0], 2, 'another tree');
+  x.lab.skew += 61000;
+  assert.strictEqual((await tap())[0], 2, 'too long ago');
+});
+
+test('an iPhone is swiped down a longer way and slowly, up and sideways as before', async (t) => {
+  const inner = (w, h) => `<XCUIElementTypeScrollView x="0" y="100" width="${w}" height="${h}">${xc('Button', 'Pay', 20, 120, 100, 40)}</XCUIElementTypeScrollView>`;
+  const gesture = async (direction, xml) => {
+    const phone = fakeIphone(iosPage(xml));
+    const out = await setup(t, { phone, platform: 'ios' }).call('swipe', { direction });
+    assert.ok(!out.isError, out.text);
+    const steps = phone.calls.find((c) => c.url.endsWith('/actions')).body.actions[0].actions;
+    const moves = steps.filter((s) => s.type === 'pointerMove');
+    return { way: [moves.at(-1).x - moves[0].x, moves.at(-1).y - moves[0].y], ms: moves.at(-1).duration, rest: steps.at(-2).duration };
+  };
+  const down = await gesture('down', inner(390, 650));
+  assert.deepStrictEqual([down.way[0], down.ms, down.rest], [0, 500, 250]);
+  // Over a half of the list and well under all of it: nothing is passed by.
+  assert.ok(down.way[1] < -650 * 0.5 && down.way[1] > -650 * 0.6, `${down.way}`);
+  const up = await gesture('up', inner(390, 650));
+  assert.deepStrictEqual([up.way[1] > 650 * 0.35 && up.way[1] < 650 * 0.41, up.ms, up.rest], [true, 300, 100]);
+  const right = await gesture('right', inner(390, 100));
+  assert.deepStrictEqual([right.way[1], right.ms, right.rest], [0, 300, 100]);
+});
+
+test('an answer about the invisible that arrives after the user had the phone is not kept', async (t) => {
+  const phone = fakeIphone(iosPage(xc('Button', 'Pay', 20, 100, 100, 40)));
+  const x = setup(t, { phone, platform: 'ios' });
+  let acted = false;
+  let held = false;
+  let go;
+  let reached;
+  const asked = new Promise((resolve) => { reached = resolve; });
+  const gate = new Promise((resolve) => { go = resolve; });
+  phone.hooks.unshift((c) => {
+    if (c.url.endsWith('/actions')) acted = true;
+    if (!acted || held || !c.url.endsWith('/elements')) return undefined;
+    held = true;
+    reached();
+    return gate.then(() => undefined);
+  });
+  const first = x.call('tap', { text: 'Pay' });
+  await asked;
+  x.lab.turn += 1; // taken and given back
+  await x.call('screen');
+  go();
+  await first;
+  phone.calls.length = 0;
+  assert.ok(!(await x.call('tap', { text: 'Pay' })).isError);
+  assert.strictEqual(phone.reads().split(' ').filter((r) => r === 'unseen').length, 2);
 });

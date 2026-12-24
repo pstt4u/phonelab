@@ -151,6 +151,23 @@ test('input: 0..1 become window points, text and buttons per platform', () => {
   assert.deepStrictEqual(command('ios', { type: 'button', name: 'home' }, size)[1], { script: 'mobile: pressButton', args: [{ name: 'home' }] });
 });
 
+test('input: an iPhone gets the first character of a whole text alone, a hand on the page types as before', async () => {
+  const parts = (body) => commands('ios', { type: 'text', ...body }, {}).map(([url, data]) => [url, data.value.join('|')]);
+  assert.deepStrictEqual(parts({ text: 'seed', whole: true }), [['/keys', 's'], ['/keys', 'e|e|d']]);
+  assert.deepStrictEqual(parts({ text: 'seed', paste: true }), [['/keys', 's'], ['/keys', 'e|e|d']]);
+  assert.deepStrictEqual(parts({ text: 'seed' }), [['/keys', 's|e|e|d']]);
+  assert.deepStrictEqual(parts({ text: 's', whole: true }), [['/keys', 's']]);
+  // A family, a flag, a letter with an accent of its own: one character, never cut.
+  for (const one of ['👨‍👩‍👧', '🇫🇷', 'e\u0301']) {
+    assert.deepStrictEqual(commands('ios', { type: 'text', text: `${one}ab`, whole: true }, {}).map(([, d]) => d.value.join('')), [one, 'ab']);
+  }
+  const typed = [];
+  const input = createInput({ lives: connected(), control: { owns: () => true, turn: () => 0 }, sessions: { current: () => ({ id: 's1' }) },
+    request: async () => ({ code: 200, value: null }), typed: (...args) => typed.push(args) });
+  assert.strictEqual(await input('ios', 'a', { type: 'text', text: 'seed', paste: true }), null);
+  assert.deepStrictEqual(typed, [[null, 'eed', { fragment: false }], ['ios', 'seed', { fragment: false }]]);
+});
+
 test('input: only the page in control, only valid bodies, one after another', async () => {
   let owner = 'a';
   const sent = [];
@@ -279,7 +296,7 @@ test('input: the typed text is told for the phone, before it is sent; a paste as
   await control.take('ios', 'a');
   await input('ios', 'a', { type: 'text', text: 'pw', paste: false });
   await input('ios', 'a', { type: 'text', text: 'clip', paste: true });
-  assert.deepStrictEqual(order, ['ios pw fragment', 'sent', 'ios clip', 'sent']);
+  assert.deepStrictEqual(order, ['ios pw fragment', 'sent', 'null lip', 'ios clip', 'sent', 'sent']);
 });
 
 // The table of what may happen between the headers of /api/input and its body.
@@ -318,4 +335,13 @@ test('R2: an input is judged by the turn, the page and the connection of when it
   const token = input.arrive('ios', 'a');
   lives.see('ios', 'UDID');
   assert.strictEqual(await input('ios', 'a', key, token), 'no-control');
+});
+
+test('input: the user of another page takes over between the two parts of a paste: the second one is not sent', async () => {
+  let owner = 'a';
+  const sent = [];
+  const input = createInput({ lives: connected(), control: { owns: (p, page) => page === owner, turn: () => 0 }, sessions: { current: () => ({ id: 's1' }) },
+    request: async (method, url, body) => { sent.push(body.value.join('')); owner = 'b'; return { code: 200 }; } });
+  assert.strictEqual(await input('ios', 'a', { type: 'text', text: 'seed', paste: true }), 'no-control');
+  assert.deepStrictEqual(sent, ['s']);
 });

@@ -903,3 +903,49 @@ test('S3: the depth of an iPhone tree counts from the application, whatever wrap
   assert.strictEqual(parse('ios', app(''), PHONE).depth, 1);
   assert.strictEqual(parse('android', hierarchy(droid('Button', '[0,0][100,100]', { text: 'a' })), DROID).depth, 0);
 });
+
+test('iPhone: what is scrolled out of its list covers nothing and is not tapped there', () => {
+  const card = (name, y) => ios('Button', { name, label: name, ...at(16, y, 358, 160) });
+  const icon = ios('Other', { name: 'searchIcon', label: 'searchIcon', accessible: 'true', ...at(310, 55, 24, 24) });
+  const screen = (inner) => parse('ios', app(ios('Window', at(0, 0, 390, 844), icon + ios('ScrollView', at(0, 100, 390, 650), inner))), PHONE);
+  // The card goes on under the header, in the tree and after it, but it is cut at the top of the list.
+  const under = screen(card('First', 20) + card('Second', 200));
+  const point = (elements, name) => reach(elements, find(elements, { text: name })[0]);
+  assert.deepStrictEqual(point(under, 'searchIcon'), { x: 322, y: 67 });
+  const first = point(under, 'First');
+  assert.ok(first.y >= 100 && first.y < 180, JSON.stringify(first));
+  // All of the points that could be tapped are above the list.
+  assert.match(String(point(screen(card('Gone', -70)), 'Gone').by), /its list/);
+  // Without a list the card does cover the icon.
+  const over = parse('ios', app(ios('Window', at(0, 0, 390, 844), icon + card('First', 20))), PHONE);
+  assert.strictEqual(point(over, 'searchIcon').by, 'First');
+  // A list in a list: both cut.
+  const nested = screen(ios('ScrollView', at(0, 40, 390, 200), card('Slide', 30)));
+  assert.deepStrictEqual(point(nested, 'searchIcon'), { x: 322, y: 67 });
+});
+
+test('iPhone: a thing without a name is listed by its place, when the phone counts it as one', () => {
+  const other = (attrs, inner) => ios('Other', { ...attrs }, inner);
+  const one = { accessible: 'true' };
+  const list = (inner) => format(parse('ios', app(ios('Window', at(0, 0, 390, 844), inner)), PHONE));
+  assert.deepStrictEqual(list(other({ ...one, ...at(340, 47, 34, 34) }, ios('Image', at(345, 52, 24, 24)))), ['Other @357,64']);
+  assert.deepStrictEqual(list(other({ ...one, ...at(16, 357, 358, 121) })), ['Other @195,418']);
+  // Only a wrapper; one that is not seen; the whole screen; one that something in it says more about; a part of a button.
+  assert.deepStrictEqual(list(other(at(340, 47, 34, 34))), []);
+  assert.deepStrictEqual(list(other({ ...one, visible: 'false', ...at(340, 47, 34, 34) })), []);
+  assert.deepStrictEqual(list(other({ ...one, ...at(0, 0, 390, 844) })), []);
+  assert.deepStrictEqual(list(other({ ...one, ...at(16, 357, 358, 121) }, ios('StaticText', { label: 'Hello', ...at(20, 360, 80, 20) }))), ['Text "Hello" @60,370']);
+  assert.deepStrictEqual(list(ios('Button', { label: 'Pay', ...at(16, 357, 358, 60) }, other({ ...one, ...at(20, 360, 30, 30) }))), ['Button "Pay" @195,387']);
+  // It covers nothing: that it takes touches is not known.
+  const under = parse('ios', app(ios('Window', at(0, 0, 390, 844), ios('Button', { label: 'Pay', ...at(16, 357, 358, 60) }) + other({ ...one, ...at(16, 357, 358, 60) }))), PHONE);
+  assert.deepStrictEqual(reach(under, find(under, { text: 'Pay' })[0]), { x: 195, y: 387 });
+});
+
+test('iPhone: a thing without a name that is scrolled out of its list is not listed, Android is not cut', () => {
+  const hide = (y) => ios('Other', { accessible: 'true', ...at(335, y, 34, 34) });
+  const list = (y) => format(parse('ios', app(ios('Window', at(0, 0, 390, 844), ios('ScrollView', at(0, 100, 390, 650), hide(y)))), PHONE));
+  assert.deepStrictEqual([list(55), list(200)], [[], ['Other @352,217']]);
+  const cut = parse('android', hierarchy(droid('ScrollView', '[0,300][1080,2000]', { scrollable: 'true' }, droid('Button', '[0,100][500,200]', { text: 'Up', clickable: 'true' }))), DROID);
+  assert.ok(cut.every((e) => !e.clip));
+  assert.deepStrictEqual(reach(cut, find(cut, { text: 'Up' })[0]), { x: 250, y: 150 });
+});

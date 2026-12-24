@@ -72,7 +72,7 @@ aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflo
 .foot{margin-top:auto!important;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
 .foot>button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.3rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:max(12px,.84rem)}
 .ico{width:1.3rem;height:1.3rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.foot>#help{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:.6rem;min-height:2.9rem;padding:0 .9rem;font-size:max(12px,.95rem)}#help span{flex:1;text-align:left}#help .chev{visibility:visible;transition:transform .25s ease}#help[aria-expanded=true] .chev{transform:rotate(180deg)}
+.foot>#help{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:.6rem;padding:0 .9rem;font-size:max(12px,.95rem)}#help span{flex:1;text-align:left}#help .chev{visibility:visible;transition:transform .25s ease}#help[aria-expanded=true] .chev{transform:rotate(180deg)}
 .foot>[aria-expanded=true]{color:var(--mark);box-shadow:0 0 0 2px var(--accent)}
 .pop{position:absolute;z-index:3;left:0;right:0;bottom:3.8rem;display:flex;flex-direction:column;gap:.55rem;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3);transform-origin:20% 100%;animation:pop .15s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(.5rem) scale(.97)}}
@@ -119,7 +119,10 @@ html[lang=en] #helptoc [data-l=ru],html[lang=ru] #helptoc [data-l=en]{display:no
    nothing moves when the text changes. Where the frame is too small for the text, it is a card over the frame. */
 .frame.off{background:none;border-color:color-mix(in srgb,var(--dim) 38%,transparent)}.frame.off .screen{visibility:hidden}
 .why{position:absolute;overflow:auto;padding:1.4rem 1.2rem calc(var(--rad)*.6 + .4rem);text-align:center;display:grid;grid-template-rows:minmax(max-content,38%) max-content minmax(1rem,1fr) max-content}
-.why h2,.why p{display:grid}.why h2{align-items:end;font-size:1.5rem;line-height:1.2;padding-bottom:.7rem}.why p{font-size:max(12px,1.05rem);color:var(--dim)}
+.why h2,.why p{display:grid}.why h2{align-items:end;font-size:1.5rem;line-height:1.2;padding-bottom:.7rem;white-space:pre-line}.why h2,.why p{text-wrap:balance}.why p{font-size:max(12px,1.05rem);color:var(--dim)}
+.why .steps{display:grid;justify-content:center;padding-top:.5rem}.why ol{grid-area:1/1;list-style:none;margin:0;padding:0;max-width:22rem;text-align:left;font-size:max(12px,1rem);line-height:1.4;color:var(--dim);counter-reset:step}.why ol.other{visibility:hidden}
+.why li{display:flex;gap:.7rem;margin:0 0 .75rem;counter-increment:step}.why li b{font-weight:600;color:var(--text)}
+.why li::before{content:counter(step);flex:none;width:1.6rem;height:1.6rem;margin-top:-.1rem;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--onaccent);font-weight:600;font-size:.9rem}
 .why .btns{grid-row:4;display:flex;flex-direction:column;gap:.5rem}.why .btns>*{width:100%;max-width:22rem;margin:0 auto}
 .why.card,.busy{left:50%;top:50%;transform:translate(-50%,-50%);width:min(24rem,calc(100% - 2rem));max-height:calc(100% - 1rem);background:var(--card);border-radius:1rem;padding:1.2rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.35)}
 .why.card h2{font-size:1.25rem}.why.card .btns{flex-flow:row wrap}.why.card .btns>*{width:auto;flex:1 1 auto;max-width:none}
@@ -372,15 +375,21 @@ ru: {
   e_on:'Ты взял управление', e_off:'Ты вернул управление'
 }};
 
-// Reasons shown in place of the screen: [title, what to do, help anchor, title RU, text RU].
+// Reasons shown in place of the screen: [title, what to do, help anchor, title RU, text RU]. What to do is a text or a
+// list of steps; **bold** is what to look for on the phone.
 const WHY = {
-  none_ios:['Connect your iPhone with a cable','Unlock it. If it asks “Trust This Computer?”, tap Trust.','not-seen','Подключи iPhone кабелем','Разблокируй его. Если iPhone спросит, доверять ли этому компьютеру, нажми «Доверять».'],
-  none_android:['Connect your Android phone with a cable','Turn on USB debugging. When the phone asks, tap Allow.','not-seen','Подключи Android-телефон кабелем','На телефоне должна быть включена отладка по USB. Когда он запросит разрешение, нажми «Разрешить».'],
+  none_ios:['Connect your iPhone\nwith a cable',
+    ['Plug it into this Mac and unlock it.', 'If it asks “Trust This Computer?”, tap **Trust**.', 'Turn on **Settings → Privacy & Security → Developer Mode**.', 'Keep the screen on: **Settings → Display & Brightness → Auto-Lock → Never**.'],
+    'not-seen','Подключи iPhone\nкабелем',
+    ['Подключи его к этому Mac и разблокируй.', 'Если он спросит, доверять ли компьютеру, нажми **Доверять**.', 'Включи **Настройки → Конфиденциальность и безопасность → Режим разработчика**.', 'Чтобы экран не гас, выбери **Настройки → Экран и яркость → Автоблокировка → Никогда**.']],
+  none_android:['Connect your Android phone\nwith a cable',
+    ['On the phone turn on **Developer options → USB debugging**.', 'Plug it into this Mac and unlock it.', 'When it asks about USB debugging, tap **Allow**.', 'Keep the screen on: **Developer options → Stay awake**.'],
+    'not-seen','Подключи Android-телефон\nкабелем',
+    ['Включи на телефоне **Для разработчиков → Отладка по USB**.', 'Подключи его к этому Mac и разблокируй.', 'Когда он спросит про отладку по USB, нажми **Разрешить**.', 'Чтобы экран не гас, включи **Для разработчиков → Не выключать экран**.']],
   connecting_ios:['Connecting…','If your iPhone asks for the passcode, enter it.','not-connecting','Подключение…','Если iPhone просит код-пароль, введи его.'],
   connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключение…','Это займёт несколько секунд. Телефон должен быть разблокирован.'],
   released_ios:['Disconnected','PhoneLab let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот iPhone. Чтобы продолжить работу, нажми «Подключить».'],
   released_android:['Disconnected','PhoneLab let your phone go. Press Connect to use it again.','not-connecting','Отключён','PhoneLab не использует этот телефон. Чтобы продолжить работу, нажми «Подключить».'],
-  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone кабелем','Сейчас он доступен только по Wi-Fi, а PhoneLab работает через кабель.'],
   'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open PhoneLab again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи идентификатор вспомогательного приложения и снова открой PhoneLab. Подробная инструкция есть в справке.'],
   locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. PhoneLab will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. PhoneLab подключится автоматически.'],
   'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него PhoneLab не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
@@ -398,6 +407,8 @@ const WHY = {
   busy_android:['Your phone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','Телефон не отвечает','Изображение на странице могло устареть. Разблокируй телефон или нажми «Повторить».'],
   unknown:['The phone is not ready','Press Retry. If it does not help, see Help.','nothing','Телефон не готов','Нажми «Повторить». Если это не поможет, открой справку.']
 };
+// After the cable is out, macOS may still report the iPhone over Wi-Fi for a while. The way out is the same: the cable.
+WHY.wifi = WHY.none_ios;
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props, ...kids) => { const n = document.createElement(tag); Object.assign(n, props || {}); for (const k of kids) if (k) n.append(k); return n; };
@@ -800,9 +811,15 @@ function reasonKey() {
 // title and text are pairs: English, Russian.
 function whyBox(title, text, buttons) {
   const both = (tag, [en, ru]) => { const n = el(tag, {}, el('span', { textContent: lang === 'ru' ? ru : en })); n.dataset.en = en; n.dataset.ru = ru; return n; };
+  const list = (steps, seen) => {
+    const ol = el('ol', {}, ...steps.map((step) => el('li', {}, el('span', {}, ...step.split('**').map((part, i) => (i % 2 ? el('b', { textContent: part }) : part))))));
+    if (!seen) { ol.className = 'other'; ol.setAttribute('aria-hidden', 'true'); }
+    return ol;
+  };
   const btns = el('div', { className: 'btns' });
   for (const b of buttons) btns.append(b);
-  return [both('h2', title), both('p', text), btns];
+  const what = Array.isArray(text[0]) ? el('div', { className: 'steps' }, list(text[0], lang !== 'ru'), list(text[1], lang === 'ru')) : both('p', text);
+  return [both('h2', title), what, btns];
 }
 const button = (key, main, onclick) => label(el('button', { className: main ? 'main' : '', onclick }), key);
 const helpLink = (anchor) => label(el('a', { className: 'btn', href: '/guide#' + anchor }), 'getHelp');

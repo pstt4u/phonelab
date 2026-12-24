@@ -382,3 +382,13 @@ test('server.js: the reader says whose an error is, and a filter gets its own co
   assert.doesNotMatch(server, /appLines\(p, used\[p\]/);
   assert.match(server, /hideWhole: \(value\) => typed\.hide\(value, \{ starts: false \}\),/);
 });
+
+test('the page: what to do to connect a phone is a list of steps in both languages, also when an iPhone is seen over Wi-Fi only', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const why = new Function(`${page.match(/const WHY = \{[\s\S]*?WHY\.wifi = [^\n]*/)[0]}; return WHY;`)();
+  assert.strictEqual(why.wifi, why.none_ios);
+  for (const [title, steps, , titleRu, stepsRu] of [why.none_ios, why.none_android]) {
+    assert.deepStrictEqual([title, titleRu].map((one) => one.split('\n').length), [2, 2]);
+    assert.deepStrictEqual([steps.length, stepsRu.length], [4, 4]);
+  }
+});
