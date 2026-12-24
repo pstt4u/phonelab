@@ -39,32 +39,42 @@ h1,h2,h3,p{margin:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .sm{min-height:2.2rem;padding:0 .85rem;font-size:max(12px,.92rem)}
 
-aside{width:19rem;flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
+:root{--aside:20rem}
+aside{width:var(--aside);flex:none;background:var(--side);padding:1.2rem .9rem;display:flex;flex-direction:column;gap:.35rem;overflow-y:auto;overflow-x:hidden}
 aside>*{flex:none}
 .brand{display:flex;align-self:flex-start;align-items:center;gap:.65rem;margin:0 .4rem .9rem;border-radius:.7rem;color:inherit;text-decoration:none}.brand img{width:2.8rem;height:2.8rem}
 .wordmark{display:block;height:1.15rem}.wordmark svg{display:block;height:100%;width:auto}
 /* Only the middle scrolls, the name and the footer stay. The padding keeps room for focus outlines. */
 aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:.35rem;margin:0 -6px;padding:6px}.mid>*{flex:none}
+.cap h2{font:inherit}div.cap{display:flex;align-items:center;gap:.4rem}
+.q{margin-left:auto;min-height:0;width:1.5rem;height:1.5rem;padding:0;border-radius:50%;background:var(--card);box-shadow:var(--shadow);color:var(--text);font-size:max(12px,.84rem);font-weight:600;line-height:1}
+.pick.folder{background:var(--card);box-shadow:var(--shadow);margin-bottom:.2rem;padding:.4rem .85rem}
+.card{position:fixed;inset:auto;margin:0;width:min(24rem,calc(100vw - 2rem));max-height:calc(100vh - 2rem);overflow:auto;padding:1rem 1.1rem;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3)}
+.card h3{font-size:1rem;margin:.9rem 0 .15rem}.card h3:first-child{margin-top:0}.card p{font-size:max(12px,.92rem)}.tip{width:20rem;padding:.7rem .9rem;pointer-events:none}
+.modes{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:.5rem}.modes legend{padding:0 0 .4rem;font-size:max(12px,.88rem)}
+.modes label{display:flex;align-items:flex-start;gap:.5rem;cursor:pointer}.modes input{flex:none;margin:.2rem 0 0;accent-color:var(--accent)}.modes b{font-weight:600;font-size:max(12px,.92rem)}.modes small{display:block;font-size:12px}
 .cap{margin:0 .8rem;color:var(--dim);font-size:max(12px,.88rem);font-weight:400}.cap.next{margin-top:1.4rem}
-.dev{border-radius:.85rem;padding:.2rem 0}
+/* Name, state and button in one row of one height: nothing moves when another phone is chosen or a state changes. */
+.dev{display:flex;align-items:center;gap:.3rem;border-radius:.85rem;padding:.2rem .55rem .2rem 0}.dev .pick{flex:1;min-width:0;padding-right:0}.dev .pick b{display:block;white-space:nowrap;text-overflow:ellipsis}
+.dev .act{flex:none;display:grid;place-items:center;width:2.2rem;height:2.2rem;min-height:0;padding:0;border-radius:50%;background:var(--card);box-shadow:var(--shadow)}.dev .act.ok{color:var(--ok)}.dev .act.released{color:var(--off)}.dev .act.none{visibility:hidden}.dev.on .act{background:var(--soft);box-shadow:none}
 .dev.on{background:var(--card);box-shadow:var(--shadow)}
 .pick{display:flex;align-items:center;gap:.6rem;width:100%;background:none;text-align:left;white-space:normal;padding:.55rem .85rem;border-radius:.85rem;min-height:2.7rem}
 .pick>span:not(.lamp){flex:1;min-width:0;overflow-wrap:anywhere}.pick b{font-weight:600;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.pick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dev>.acts{display:flex;flex-wrap:wrap;gap:.4rem;margin:.15rem .6rem .55rem 2.3rem}
-[data-theme=dark] .dev .act{background:var(--segon)}
+[data-theme=dark] .dev.on .act{background:var(--segon)}
 /* The colour never speaks alone: its text stands next to it. Hollow: off, nothing is wrong. */
 .lamp{width:.75rem;height:.75rem;margin:0 .05rem;flex:none;border-radius:50%;border:2px solid var(--off)}
 .lamp.ok{background:var(--ok);border-color:var(--ok)}.lamp.warn{background:var(--warn);border-color:var(--warn)}.lamp.bad{background:var(--bad);border-color:var(--bad)}
 .st{display:flex;align-items:center;gap:.6rem;padding:.35rem .3rem .35rem .85rem;min-height:2.9rem}
-.st>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .4rem}.st>div>span{flex:1 0 auto}
-.st b{display:block;font-weight:600}.st small{display:block}
+.st>div{flex:1;min-width:0;display:flex;align-items:center;gap:.4rem}.st>div>span{flex:1;min-width:0}.st button{flex:none}
+.st b,.st small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st b{font-weight:600}
 .st button{padding:0 .75rem;background:var(--card);box-shadow:var(--shadow)}
 .chev{width:.85rem;height:.85rem;flex:none;fill:none;stroke:var(--mark);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;visibility:hidden}
-.foot{margin-top:auto!important;position:relative;display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:.45rem}
-.foot>button,.foot>a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.3rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:max(12px,.84rem)}
+.foot{margin-top:auto!important;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:.45rem}
+.foot>button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;min-height:3.3rem;padding:0 .3rem;border-radius:.85rem;background:var(--card);box-shadow:var(--shadow);font-size:max(12px,.84rem)}
 .ico{width:1.3rem;height:1.3rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.foot>#help{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:.6rem;min-height:2.9rem;padding:0 .9rem;font-size:max(12px,.95rem)}#help span{flex:1;text-align:left}#help .chev{visibility:visible;transition:transform .25s ease}#help[aria-expanded=true] .chev{transform:rotate(180deg)}
 .foot>[aria-expanded=true]{color:var(--mark);box-shadow:0 0 0 2px var(--accent)}
-.pop{position:absolute;z-index:3;left:0;right:0;bottom:calc(100% + .6rem);display:flex;flex-direction:column;gap:.55rem;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3);transform-origin:20% 100%;animation:pop .15s ease-out}
+.pop{position:absolute;z-index:3;left:0;right:0;bottom:3.8rem;display:flex;flex-direction:column;gap:.55rem;padding:.7rem;background:var(--card);border:1px solid var(--line);border-radius:1rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.3);transform-origin:20% 100%;animation:pop .15s ease-out}
 @keyframes pop{from{opacity:0;transform:translateY(.5rem) scale(.97)}}
 .pop .set{display:flex;align-items:center;justify-content:space-between;gap:.35rem}.pop .set>span{display:flex;align-items:center;gap:.4rem;font-size:max(12px,.88rem)}.pop .ico{width:1.1rem;height:1.1rem}
 .seg{display:flex;background:var(--seg);border-radius:.8rem;padding:.2rem;flex:none}
@@ -77,13 +87,26 @@ aside>.mid{flex:1 1 0;scroll-padding:6px;min-height:8rem;overflow-y:auto;overflo
 
 main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.9rem 1.4rem;border-bottom:1px solid var(--line)}.bar i{flex:1}
-.strip{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;padding:.6rem 1.4rem;border-bottom:1px solid var(--line);background:var(--now)}
-.strip>span{flex:1;min-width:12rem;font-weight:600}
+/* Messages lie over the empty room above the phone, so the phone stays where it is when one comes or goes. */
+.strips{position:absolute;z-index:2;top:0;left:0;right:0;display:flex;flex-direction:column;gap:.3rem;padding:.35rem .6rem 0}.strips:not(:has(>:not([hidden]))){padding:0}
+.strip{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;padding:.25rem .4rem .25rem .9rem;border-radius:.8rem;box-shadow:var(--shadow);background:var(--now)}
+.strip>span{flex:1;min-width:11rem;line-height:1.25;font-weight:600}
 .strip button,.strip .btn{background:var(--card);box-shadow:var(--shadow)}.strip button.main{background:var(--accent)}
 [data-theme=dark] .strip button:not(.main),[data-theme=dark] .strip .btn{background:var(--segon)}
 .strip.warn{background:var(--errbg)}.strip.warn>span{color:var(--err)}
-.work{flex:1;min-height:0;display:flex}
-.stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:1.5rem 1.5rem 3.4rem;overflow:hidden;container-type:inline-size}
+.work{flex:1;min-height:0;display:flex;overflow:hidden}
+/* Help slides out between the sidebar and the phone: the contents, then the text. The phone moves aside and the
+   list of actions leaves to the right. What is inside keeps its width meanwhile. */
+:root{--help:min(62rem,calc(100vw - var(--aside) - max(24rem,30vw)))}
+.helppane{flex:none;width:0;overflow:hidden;background:var(--bg);transition:width .25s ease}.helppane.open{width:var(--help);border-right:1px solid var(--line)}
+#helpbox{width:var(--help);height:100%;display:grid;grid-template:auto minmax(0,1fr)/max-content minmax(0,1fr)}#helpbox iframe{width:100%;height:100%;border:0}
+#helpbox header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:.7rem 1.2rem .5rem 1.4rem;border-bottom:1px solid var(--line)}#helpbox h2{font-size:1.2rem}#helpshut{min-height:2.2rem;width:2.2rem;padding:0;font-size:1.1rem;line-height:1}
+/* As wide as its longest line in both languages. The mark changes no letters, so that no line ever breaks by it. */
+#helptoc{overflow-y:auto;scrollbar-gutter:stable;padding:.4rem .6rem 1rem;border-right:1px solid var(--line);scroll-padding:1rem}
+#helptoc h3{margin:.9rem .8rem .25rem;font-size:max(12px,.92rem);font-weight:600;color:var(--mark)}
+#helptoc a{display:block;padding:.3rem .8rem;border-radius:.6rem;color:inherit;text-decoration:none;font-size:max(12px,.92rem)}#helptoc a:hover{background:var(--now)}#helptoc a[aria-current]{background:var(--accent);color:var(--onaccent)}
+html[lang=en] #helptoc [data-l=ru],html[lang=ru] #helptoc [data-l=en]{display:none}
+.stage{flex:1;min-width:0;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;background:linear-gradient(var(--stage1),var(--stage2));padding:max(4rem,calc(var(--strips,0px) + .6rem)) 1.5rem 3.4rem;overflow:hidden;container-type:inline-size}
 .frame{position:relative;border:var(--bz,8px) solid var(--bezel);background:#000;border-radius:var(--rad,40px);flex:none}
 .frame.mine{outline:4px solid var(--accent);outline-offset:4px}
 .screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:calc(var(--rad,40px) - var(--bz,8px))}
@@ -92,22 +115,25 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;color:#e8e8ea}
 .dot{position:absolute;width:2.4rem;height:2.4rem;margin:-1.2rem 0 0 -1.2rem;border-radius:50%;border:3px solid var(--accent);background:rgba(255,154,38,.3);pointer-events:none;animation:dot .5s ease-out forwards}
 @keyframes dot{from{transform:scale(.4);opacity:1}to{transform:scale(1.3);opacity:0}}
-.busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(24rem,calc(100% - 2rem));max-height:calc(100% - 1rem);overflow:auto;background:var(--card);border-radius:1rem;padding:1.2rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.35)}
-/* One size for every state, so that nothing moves when the text changes: the title grows upwards, the buttons stay. */
-.why{flex:0 1 30rem;min-width:0;min-height:17rem;max-height:100%;overflow:auto;padding:4px}
-.why h2,.why p{display:grid}.why h2{min-height:2.4em;align-items:end}.why p{min-height:2.8em}
+/* No picture: the same frame at the same place, grey, with the reason inside. The buttons stay at the bottom of it, so that
+   nothing moves when the text changes. Where the frame is too small for the text, it is a card over the frame. */
+.frame.off{background:none;border-color:color-mix(in srgb,var(--dim) 38%,transparent)}.frame.off .screen{visibility:hidden}
+.why{position:absolute;overflow:auto;padding:1.4rem 1.2rem calc(var(--rad)*.6 + .4rem);text-align:center;display:grid;grid-template-rows:minmax(max-content,38%) max-content minmax(1rem,1fr) max-content}
+.why h2,.why p{display:grid}.why h2{align-items:end;font-size:1.5rem;line-height:1.2;padding-bottom:.7rem}.why p{font-size:max(12px,1.05rem);color:var(--dim)}
+.why .btns{grid-row:4;display:flex;flex-direction:column;gap:.5rem}.why .btns>*{width:100%;max-width:22rem;margin:0 auto}
+.why.card,.busy{left:50%;top:50%;transform:translate(-50%,-50%);width:min(24rem,calc(100% - 2rem));max-height:calc(100% - 1rem);background:var(--card);border-radius:1rem;padding:1.2rem;box-shadow:0 .6rem 2rem rgba(0,0,0,.35)}
+.why.card h2{font-size:1.25rem}.why.card .btns{flex-flow:row wrap}.why.card .btns>*{width:auto;flex:1 1 auto;max-width:none}
+.why.card{top:calc(50% + var(--strips,0px)/2);max-height:calc(100% - var(--strips,0px) - 1rem)}
 /* Both languages lie on each other, one of them seen: the taller one makes the room. */
 .why [data-en]>span,.why [data-en]::before,.why [data-en]::after{grid-area:1/1}.why [data-en]::before,.why [data-en]::after{visibility:hidden;pointer-events:none}
 .why [data-en]::before{content:attr(data-en)}.why [data-en]::after{content:attr(data-ru)}
-.why h2,.busy h2{font-size:1.75rem;line-height:1.2;margin:0 0 .7rem}.busy h2{font-size:1.25rem}
-.why p,.busy p{font-size:1.1rem;margin:0 0 1.5rem;color:var(--dim)}.busy p{font-size:1rem;margin-bottom:1rem;color:var(--text)}
-.why .btns,.busy .btns{display:flex;flex-wrap:wrap;gap:.6rem}
-[data-theme=dark] .busy button:not(.main),[data-theme=dark] .busy .btn{background:var(--segon)}
-.ghost{height:min(100%,34rem);aspect-ratio:318/655;border:.5rem solid var(--dim);opacity:.35;border-radius:2.6rem;margin-right:3.5rem;flex:none}
-@container (max-width:44rem){.ghost{display:none}}
-.insp{position:absolute;inset:0;width:100%;height:calc(100% - 2.4rem);border:0;background:#fff}
+.busy{position:absolute;overflow:auto}.busy h2{font-size:1.25rem;line-height:1.2;margin:0 0 .7rem}.busy p{font-size:1rem;margin:0 0 1rem;color:var(--text)}
+.busy .btns{display:flex;flex-wrap:wrap;gap:.6rem}
+[data-theme=dark] .busy button:not(.main),[data-theme=dark] .busy .btn,[data-theme=dark] .why.card button:not(.main),[data-theme=dark] .why.card .btn{background:var(--segon)}
+.insp{position:absolute;inset:var(--strips,0px) 0 0;width:100%;height:calc(100% - 2.4rem - var(--strips,0px));border:0;background:#fff}
 
-.feed{width:26rem;flex:none;border-left:1px solid var(--line);padding:1.4rem 0 1rem;display:flex;flex-direction:column;gap:1rem;min-height:0}
+.feed{--feed:26rem;width:var(--feed);transition:margin-right .25s ease,visibility 0s;flex:none;border-left:1px solid var(--line);padding:1.4rem 0 1rem;display:flex;flex-direction:column;gap:1rem;min-height:0}
+.feed.away{margin-right:calc(-1*var(--feed));visibility:hidden;transition:margin-right .25s ease,visibility 0s .25s}
 .feed h2{font-size:1.2rem;padding:0 1.4rem}
 .list{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:2px 1.4rem;display:flex;flex-direction:column;gap:1rem}
 .list>*{flex:none;overflow-wrap:anywhere}
@@ -128,6 +154,7 @@ code,pre{font-family:ui-monospace,Menlo,monospace;font-size:max(12px,.88rem)}
 .drawer.moves,.drawer.moves .tab svg{transition:height .25s ease,transform .25s ease}
 .clip{height:100%;overflow:hidden}.logs{height:var(--logs);display:flex}
 .tab{position:absolute;z-index:1;left:50%;bottom:100%;transform:translateX(-50%);display:grid;align-content:center;justify-items:center;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:.8rem .8rem 0 0;padding:0 1.2rem;min-height:2.3rem;font-size:max(12px,.92rem);font-weight:600}
+.tab{transition:left .25s ease}.beside .tab{left:calc(50% + var(--help)/2)} /* under the phone, not over the text of help */
 .tab>span{display:flex;align-items:center;gap:.5rem}.tab[data-all]::after{padding-left:1.35rem}
 .tab .chev{visibility:visible;stroke:var(--accent);transform:rotate(-90deg)}.drawer.open .tab .chev{transform:rotate(90deg)}
 .log{flex:1;min-width:0;display:flex;flex-direction:column;container-type:inline-size}.log+.log{border-left:1px solid var(--line)}
@@ -151,13 +178,13 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 .cover img{width:4.5rem}.cover h1{font-size:1.6rem}.cover p{color:var(--dim)}
 
 @media (max-width:1150px){
-  aside{width:16rem;padding:1rem .6rem}
-  .dev>.acts{flex-wrap:nowrap;margin-left:.6rem}.dev .act{padding:0 .5rem}
-  .foot{gap:.3rem;grid-template-columns:1.4fr 1.15fr 1fr}.foot>button,.foot>a{padding:0 .1rem;font-size:max(12px,.76rem)}.pop{padding:.55rem}.pop .seg{width:6rem}.pop .set>span{gap:.3rem;font-size:max(12px,.84rem)}
-  .feed{width:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}
+  :root{--aside:17.5rem}aside{padding:1rem .6rem}
+  .st button{padding:0 .45rem}.dev{padding-right:.35rem}.st{padding-right:.1rem}
+  .foot{gap:.3rem;}.foot>button{padding:0 .1rem;font-size:max(12px,.76rem)}.pop{padding:.55rem}.pop .seg{width:6rem}.pop .set>span{gap:.3rem;font-size:max(12px,.84rem)}
+  :root{--help:calc(100vw - var(--aside) - max(18rem,30vw))}#helpbox{grid-template-columns:11rem minmax(0,1fr)}#helptoc{padding:.2rem .3rem 1rem}#helptoc h3,#helptoc a{margin-left:0;margin-right:0;padding-left:.5rem;padding-right:.3rem}
+  .feed{--feed:18rem}.feed h2,.list{padding-left:1rem;padding-right:1rem}
   .bar{padding:.7rem .8rem;gap:.45rem}.bar button{padding:0 .8rem}.bar .seg button{padding:0 .7rem}
-  .strip{padding:.5rem .8rem}.stage{padding:1rem 1rem 3rem}
-  .why h2{font-size:1.4rem}.why p{font-size:1rem}
+  .stage{padding-left:1rem;padding-right:1rem}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dot{display:none}}
 </style>
@@ -168,43 +195,47 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   <div class="mid">
   <h2 class="cap" data-t="devices"></h2>
   <div id="devs"></div>
-  <h2 class="cap next" data-t="todayFiles"></h2>
-  <button class="pick" data-folder="screenshots"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="screenshots"></b><small id="n-screenshots"></small></span></button>
-  <button class="pick" data-folder="logs"><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg><span><b data-t="logsWord"></b><small id="n-logs"></small></span></button>
-  <h2 class="cap next" data-t="health"></h2>
-  <div class="st"><span class="lamp" id="lamp-sign" aria-hidden="true"></span><div><span><b data-t="signature"></b><small id="st-sign"></small></span><button class="sm" id="sign-renew" data-t="renew"></button></div></div>
+  <div class="cap next"><h2 data-t="todayFiles"></h2><button class="q" data-about="files" data-al="aboutFiles" aria-haspopup="dialog">?</button></div>
+  <button class="pick folder" id="folder"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.6 15.4V5a1 1 0 0 1 1-1h4l1.7 2h7.1a1 1 0 0 1 1 1v8.4a1 1 0 0 1-1 1H3.6a1 1 0 0 1-1-1z"/></svg><span><b id="folder-name"></b><small id="folder-count"></small></span></button>
+  <div class="cap next"><h2 data-t="health"></h2><button class="q" data-about="state" data-al="aboutState" aria-haspopup="dialog">?</button></div>
   <div class="st"><span class="lamp" id="lamp-appium" aria-hidden="true"></span><div><span><b>Appium</b><small id="st-appium"></small></span><button class="sm" id="appium-restart" data-t="restart" hidden></button></div></div>
   <div class="st"><span class="lamp" id="lamp-ai" aria-hidden="true"></span><div><span><b data-t="aiMcp"></b><small id="st-ai"></small></span></div></div>
+  <div class="st" id="row-sign"><span class="lamp" id="lamp-sign" aria-hidden="true"></span><div><span><b data-t="signature"></b><small id="st-sign"></small></span><button class="sm" id="sign-renew" data-t="renew"></button></div></div>
   </div>
   <div class="foot">
     <div class="pop" id="settings" role="group" data-al="settings" hidden>
+      <fieldset class="modes"><legend data-t="saveWhat"></legend>
+        <label><input type="radio" name="savemode" value="errors"><span><b data-t="m_errors"></b><small data-t="m_errorsText"></small></span></label>
+        <label><input type="radio" name="savemode" value="full"><span><b data-t="m_full"></b><small data-t="m_fullText"></small></span></label></fieldset>
       <div class="set"><span><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.4"/><path d="M2.6 10h14.8M10 2.6c4 4.4 4 10.4 0 14.8M10 2.6c-4 4.4-4 10.4 0 14.8"/></svg><span data-t="language"></span></span>
         <div class="seg" role="group" data-al="language"><button data-setlang="en" lang="en">EN</button><button data-setlang="ru" lang="ru">RU</button></div></div>
       <div class="set"><span><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6a7.4 7.4 0 0 0 0 14.8c1.4 0 1.9-.9 1.6-1.9-.4-1.4.4-2.3 1.7-2.3h1.5a2.6 2.6 0 0 0 2.6-2.8c-.2-4.4-3.4-7.8-7.4-7.8z"/><path d="M6.3 9.8v.1M8.4 6.4v.1M12.2 6.4v.1"/></svg><span data-t="theme"></span></span>
         <div class="seg" role="group" data-al="theme"><button data-settheme="auto" data-ti="auto" data-al="auto"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button><button data-settheme="light" data-ti="light" data-al="light"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v1.9M10 15.9v1.9M2.2 10h1.9M15.9 10h1.9M4.5 4.5l1.3 1.3M14.2 14.2l1.3 1.3M15.5 4.5l-1.3 1.3M5.8 14.2l-1.3 1.3"/></svg></button><button data-settheme="dark" data-ti="dark" data-al="dark"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 11.8A7 7 0 0 1 8.2 3.5a7 7 0 1 0 8.3 8.3z"/></svg></button></div></div>
     </div>
+    <button id="help" aria-expanded="false" aria-controls="helppane"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M10 14.2v.1"/></svg><span data-t="help"></span><svg class="chev" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg></button>
     <button id="settingsbtn" aria-expanded="false" aria-controls="settings"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.4"/><circle cx="10" cy="10" r="5.3"/><path d="M10 2.4v2.3M10 15.3v2.3M2.4 10h2.3M15.3 10h2.3M4.6 4.6l1.7 1.7M13.7 13.7l1.7 1.7M15.4 4.6l-1.7 1.7M6.3 13.7l-1.7 1.7"/></svg><span data-t="settings"></span></button>
-    <a class="btn" id="help" href="/guide" target="_blank"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.6"/><path d="M7.8 7.8a2.3 2.3 0 1 1 3.3 2.1c-.8.4-1.1.8-1.1 1.6M10 14.2v.1"/></svg><span data-t="help"></span></a>
-    <button id="quit"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6v7M5.8 5a7 7 0 1 0 8.4 0"/></svg><span data-t="quit"></span></button>
+    <button id="quit" data-tip="h_quit"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6v7M5.8 5a7 7 0 1 0 8.4 0"/></svg><span data-t="quit"></span></button>
   </div>
 </aside>
 <main>
   <div class="bar">
     <div class="seg" role="group" data-al="view"><button id="tab-screen" data-t="screen"></button><button id="tab-elements" data-t="elements"></button></div><i></i>
-    <button id="shot" data-t="screenshot" hidden></button><button id="save" data-t="saveLog"></button><button id="control" class="main" hidden></button>
+    <button id="shot" data-t="screenshot" data-tip="h_shot"></button><button id="save" data-t="saveLog" data-tip="h_save"></button><button id="control" class="main"></button>
   </div>
-  <div class="strip" id="strip-control" hidden><span id="control-text"></span><button class="sm main" id="btn-takeback" data-t="takeControl"></button><button class="sm" id="btn-home" data-t="home"></button><button class="sm" id="btn-back" data-t="back"></button></div>
-  <div class="strip warn" id="strip-wda" hidden><span id="wda-text"></span><button class="sm main" id="wda-renew" data-t="renew"></button><button class="sm" id="wda-open" data-t="openXcode" hidden></button><a class="btn sm" id="wda-help" href="/guide#expired" target="_blank" data-t="getHelp"></a></div>
-  <div class="strip" id="strip-engine" hidden><span id="engine-text"></span><a class="btn sm" target="_blank" href="/guide#ai-not-see" data-t="getHelp"></a></div>
   <div class="work">
+    <section class="helppane" id="helppane" data-al="help"><div id="helpbox" hidden><header><h2 data-t="help"></h2><button id="helpshut" data-al="close">✕</button></header><nav id="helptoc" data-al="contents"></nav><iframe id="helpframe" data-ti="help"></iframe></div></section>
     <div class="stage" id="stage">
+      <div class="strips" id="strips">
+  <div class="strip" id="strip-control" hidden><span id="control-text"></span><button class="sm main" id="btn-takeback" data-t="takeControl"></button><button class="sm" id="btn-home" data-t="home"></button><button class="sm" id="btn-back" data-t="back"></button></div>
+  <div class="strip warn" id="strip-wda" hidden><span id="wda-text"></span><button class="sm main" id="wda-renew" data-t="renew"></button><button class="sm" id="wda-open" data-t="openXcode" hidden></button><a class="btn sm" id="wda-help" href="/guide#expired" data-t="getHelp"></a></div>
+  <div class="strip" id="strip-engine" hidden><span id="engine-text"></span><a class="btn sm" href="/guide#ai-not-see" data-t="getHelp"></a></div>
+      </div>
       <div class="frame" id="frame" hidden><div class="screen" id="screen"><div class="wait" id="waitpic" data-t="waitPicture"></div></div></div>
-      <div class="ghost" id="ghost" hidden aria-hidden="true"></div>
       <div class="why" id="why" hidden></div>
       <div class="busy" id="busy" hidden></div>
       <iframe class="insp" id="insp" data-ti="elements" hidden></iframe>
     </div>
-    <section class="feed" data-al="feed">
+    <section class="feed" id="feed" data-al="feed">
       <h2 id="feed-title"></h2>
       <div class="list" id="list" role="log" aria-live="off" tabindex="0" data-al="feed"></div>
     </section>
@@ -225,6 +256,9 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   </div></div>
   </div>
 </main>
+<div class="card about" id="about-files" popover role="dialog" data-al="aboutFiles"></div>
+<div class="card about" id="about-state" popover role="dialog" data-al="aboutState"></div>
+<div class="card tip" id="tip" popover="manual" role="tooltip"></div>
 <div class="toast" id="toast" hidden></div>
 <dialog id="quitdlg" aria-labelledby="quit-h"><h2 id="quit-h" data-t="quitTitle"></h2><p data-t="quitText"></p><div class="btns"><button id="quit-no" data-t="cancel"></button><button id="quit-yes" class="main" data-t="quit"></button></div></dialog>
 <div class="cover" id="cover" hidden role="alertdialog" aria-labelledby="cover-h"><img src="/icon.png" alt=""><h1 id="cover-h" tabindex="-1"></h1><p id="cover-p"></p></div>
@@ -234,17 +268,17 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
 'use strict';
 const T = {
 en: {
-  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Quit', auto:'Like the Mac', light:'Light', dark:'Dark',
+  devices:'Devices', todayFiles:'Today’s files', screenshots:'Screenshots', logsWord:'Logs', settings:'Settings', help:'Help', quit:'Turn off', h_quit:'Turns off realtap and disconnects all phones from it. The phones themselves stay on.', h_off:'Disconnect {name} from realtap. The phone itself stays on.', h_on:'Connect {name}', auto:'Like the Mac', light:'Light', dark:'Dark',
   theme:'Theme', language:'Lang', view:'View', screen:'Screen', elements:'Elements', screenshot:'Screenshot', saveLog:'Save log', saving:'Saving…',
   takeControl:'Take control', taking:'Taking control…', giveBack:'Give back', home:'Home', back:'Back', inControl:'You are in control. The AI is waiting.',
-  otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', disconnect:'Disconnect', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
+  otherControl:'Another window is in control of this phone. The AI is waiting.', tookControl:'Another window took control of this phone.', connect:'Connect', retry:'Retry', getHelp:'Get help', renew:'Renew', openXcode:'Open in Xcode',
   feed:'What happened', testing:'AI is testing', notConnected:'Not connected', feedEmpty:'What the AI does on the phone will show up here.',
   showLogs:'Show logs', hideLogs:'Hide logs', clear:'Clear', errors:'Errors', wholeApp:'Whole app', whichLog:'Which log', logFilter:'What to show', phoneLog:'Phone log',
-  iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'iPhone renewal log', appiumLog:'Appium log',
+  iphoneLog:'iPhone log', androidLog:'Android log', linkLog:'iPhone connection log', wdaLog:'Signature renewal log', appiumLog:'Appium log',
   waitPicture:'Waiting for the picture…', screenOf:'Screen of {n}', screenControl:'Phone screen. Click to tap, drag or scroll to swipe, type on the keyboard.',
-  quitTitle:'Quit realtap?', quitText:'The AI will lose the phones until you open realtap again.', cancel:'Cancel',
+  quitTitle:'Turn off realtap?', quitText:'The AI will lose the phones until you open realtap again.', cancel:'Cancel',
   closedTitle:'You can close this tab', closedText:'realtap has stopped.', goneTitle:'realtap is not running', goneText:'Open realtap again. This page reconnects by itself.',
-  files:{one:'{n} file',other:'{n} files'}, iphone:'iPhone', android:'Android phone',
+  folder_ios:'iPhone folder', folder_android:'Android folder', inFolder:'Screenshots: {s}, logs: {l}', iphone:'iPhone', android:'Android phone',
   s_none:'not found', s_connected:'connected', s_ready:'ready', s_connecting:'connecting…', s_released:'disconnected', s_busy:'not answering',
   r_wifi:'no cable', 'r_no-wda':'setup needed', r_locked:'locked', 'r_not-installed':'helper missing', r_untrusted:'not trusted', r_expired:'helper expired', r_other:'did not connect', r_timeout:'no answer', 'r_port-busy':'did not connect', 'r_no-iproxy':'setup needed', 'r_iproxy-broken':'setup needed', r_unauthorized:'waiting for Allow', r_offline:'not ready', 'r_no-adb':'setup needed',
   saved:'Log saved', shotSaved:'Screenshot saved', openFolder:'Open folder', close:'Close',
@@ -257,90 +291,112 @@ en: {
   controlFailed:'Could not take control. Check the phone and try again.',
   noAnswer:'realtap did not answer. Try again.', failedGeneric:'That did not work. Try again.',
   notReady:'The phone is not ready for this yet. Try again in a few seconds.', lostControl:'Control was given back. Press Take control again.',
-  engineWait:'Take control and Elements are getting ready…', engineBad:'Take control and Elements are not available right now.',
+  engineWait:'Appium is starting. Take control and Elements will be available in a few seconds.', engineBad:'Appium is not running, so Take control and Elements are not available.',
   elWait:'Opening elements…', elFail:'Could not open elements', elFailText:'Check the phone and try again.', elGone:'The session has ended', elGoneText:'Press Retry to look at the elements again.',
   wdaSoon:{one:'The helper app on your iPhone stops working in {n} day.',other:'The helper app on your iPhone stops working in {n} days.'},
   wdaToday:'The helper app on your iPhone stops working in less than a day.', wdaExpired:'The helper app on your iPhone has expired.',
-  wdaRenewing:'Renewing the helper app. It takes 1–3 minutes. Keep the iPhone unlocked and on the cable.', wdaNoIphone:'Connect the iPhone with a cable first.', wdaBusy:'Renewal is already running.',
+  wdaRenewing:'Renewing the helper app. It can take up to 3 minutes. Keep the iPhone unlocked and on the cable.', wdaNoIphone:'Connect the iPhone with a cable first.', wdaBusy:'Renewal is already running.',
   wdaSame:'The date did not move. Apple may keep it until it runs out: renew again after that.',
   wdaFailed:'Renewing did not work. Unlock the iPhone, check the cable and the internet and try again. If it does not help, sign the project in Xcode.',
   errApp:'Error in the app', bugReport:'Save for a bug report',
   e_connected:'Connected to {name}', e_session:'Started working with {app}', e_session0:'Started working', e_opened:'Opened {app}', e_closed:'Closed {app}', e_tapped:'Tapped “{target}”', e_tappedXY:'Tapped the screen',
   e_typed:{one:'Typed {n} character',other:'Typed {n} characters'}, e_into:' into “{target}”', e_swiped:'Swiped {dir}', d_up:'up', d_down:'down', d_left:'left', d_right:'right', e_swiped0:'Swiped',
   e_back:'Went back', e_home:'Went to the home screen', e_key:'Pressed {key}', e_looked:'Looked at the screen', e_waited:'Waited', e_notFound:'Did not find “{target}”', e_failed:'A step failed: {command}',
-  health:'State', signature:'iPhone signature', aiMcp:'AI (MCP)', restart:'Restart',
+  h_files:'Screenshots and logs are saved to your Downloads folder, in a separate folder for each phone and each day. The button opens today’s folder of the phone that is chosen above.',
+  h_shots:'Pictures of the phone screen saved today, by hand or by the AI.',
+  h_logs:'Records of what the phone and the app were doing, saved today by hand or by the AI. A developer uses them to find the cause of an error.',
+  h_sign:'To control an iPhone, realtap installs a helper app on it. With a free Apple ID the app works for 7 days, and then its signature has to be renewed. If the app has been set up before, the Renew button does it automatically. The iPhone must be unlocked and connected with a cable.',
+  h_appium:'The program that passes the commands of the AI and your actions to the phone. The indicator should be green while realtap is working.',
+  h_ai:'Shows whether the AI is working or idle. The lamp is green if the AI has sent this phone a command over MCP within the last minute.',
+  h_shot:'Saves a picture of the phone screen to your Downloads folder.',
+  h_save:'Saves a folder to Downloads with the logs of the phone and Appium, the list of actions and a picture of the screen. You can choose what goes into the log in the settings.',
+  contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn realtap off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
+  m_errorsText:'Saves what was recorded from 2 minutes before to 1 minute after each error in the list of actions. If there were no errors, it saves the last 3 minutes. Such a log is easy to send to a developer.',
+  m_fullText:'Saves everything the phone has recorded recently. The phone log alone can take up to 250 MB.',
+  health:'State', signature:'iPhone signature', aiMcp:'AI', restart:'Restart',
   g_days:{one:'{n} day left',other:'{n} days left'}, g_today:'less than a day left', g_over:'expired', g_renewing:'renewing…', g_unknown:'no data',
   a_ok:'running', a_wait:'starting…', a_bad:'not running', a_silent:'not answering', a_off:'off',
-  i_never:'no calls since the start', i_now:'just now', i_min:'{n} min ago', i_hour:'{n} h ago',
+  i_busy:'working', i_idle:'idle',
   e_on:'You took control', e_off:'You gave control back'
 },
 ru: {
-  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выйти', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
-  theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохраняю…',
-  takeControl:'Взять управление', taking:'Беру управление…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Управляешь ты. ИИ ждёт.',
-  otherControl:'Телефоном управляют из другого окна. ИИ ждёт.', tookControl:'Управление телефоном забрали в другом окне.', disconnect:'Отключить', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
-  feed:'Что происходило', testing:'ИИ тестирует', notConnected:'Не подключён', feedEmpty:'Здесь появится всё, что ИИ делает на телефоне.',
+  devices:'Устройства', todayFiles:'Файлы за сегодня', screenshots:'Скриншоты', logsWord:'Логи', settings:'Настройки', help:'Помощь', quit:'Выключить', h_quit:'realtap выключится полностью и отключится от всех телефонов. Сами телефоны останутся включёнными.', h_off:'Отключить {name} от realtap. Сам телефон останется включённым.', h_on:'Подключить {name}', auto:'Как на Mac', light:'Светлая', dark:'Тёмная',
+  theme:'Тема', language:'Язык', view:'Вид', screen:'Экран', elements:'Элементы', screenshot:'Скриншот', saveLog:'Сохранить лог', saving:'Сохранение…',
+  takeControl:'Взять управление', taking:'Подключение…', giveBack:'Вернуть управление', home:'Домой', back:'Назад', inControl:'Сейчас телефоном управляешь ты. ИИ ждёт.',
+  otherControl:'Телефоном управляют из другого окна браузера. ИИ ждёт.', tookControl:'Управление телефоном перешло к другому окну браузера.', connect:'Подключить', retry:'Повторить', getHelp:'Помощь', renew:'Продлить', openXcode:'Открыть в Xcode',
+  feed:'Что происходило', testing:'ИИ тестирует', notConnected:'Не подключён', feedEmpty:'Здесь будут видны все действия ИИ на телефоне.',
   showLogs:'Показать логи', hideLogs:'Скрыть логи', clear:'Очистить', errors:'Ошибки', wholeApp:'Всё приложение', whichLog:'Какой лог', logFilter:'Что показывать', phoneLog:'Лог телефона',
-  iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления iPhone', appiumLog:'Лог Appium',
-  waitPicture:'Жду картинку…', screenOf:'Экран: {n}', screenControl:'Экран телефона. Клик — нажатие, протянуть или прокрутить — свайп, печатай на клавиатуре.',
-  quitTitle:'Выйти из realtap?', quitText:'ИИ не сможет работать с телефонами, пока ты снова не откроешь realtap.', cancel:'Отмена',
-  closedTitle:'Вкладку можно закрыть', closedText:'realtap выключен.', goneTitle:'realtap не запущен', goneText:'Открой realtap снова. Страница переподключится сама.',
-  files:{one:'{n} файл',few:'{n} файла',many:'{n} файлов',other:'{n} файла'}, iphone:'iPhone', android:'Android-телефон',
-  s_none:'не найден', s_connected:'подключён', s_ready:'готов', s_connecting:'подключаюсь…', s_released:'отключён', s_busy:'не отвечает',
-  r_wifi:'нет провода', 'r_no-wda':'нужна настройка', r_locked:'заблокирован', 'r_not-installed':'нет помощника', r_untrusted:'нет доверия', r_expired:'помощник истёк', r_other:'не подключился', r_timeout:'нет ответа', 'r_port-busy':'не подключился', 'r_no-iproxy':'нужна настройка', 'r_iproxy-broken':'нужна настройка', r_unauthorized:'ждёт «Разрешить»', r_offline:'не готов', 'r_no-adb':'нужна настройка',
+  iphoneLog:'Лог iPhone', androidLog:'Лог Android', linkLog:'Лог связи с iPhone', wdaLog:'Лог продления подписи', appiumLog:'Лог Appium',
+  waitPicture:'Загрузка изображения…', screenOf:'Экран: {n}', screenControl:'Экран телефона. Щелчок работает как нажатие, перетаскивание и прокрутка пролистывают экран, текст вводится с клавиатуры.',
+  quitTitle:'Выключить realtap?', quitText:'ИИ потеряет доступ к телефонам, пока realtap не будет запущен снова.', cancel:'Отмена',
+  closedTitle:'Вкладку можно закрыть', closedText:'realtap выключен.', goneTitle:'realtap не запущен', goneText:'Запусти realtap снова, и страница подключится автоматически.',
+  folder_ios:'Папка iPhone', folder_android:'Папка Android', inFolder:'Скриншоты: {s}, логи: {l}', iphone:'iPhone', android:'Android-телефон',
+  s_none:'не найден', s_connected:'подключён', s_ready:'готов', s_connecting:'подключается…', s_released:'отключён', s_busy:'не отвечает',
+  r_wifi:'нет кабеля', 'r_no-wda':'нужна настройка', r_locked:'заблокирован', 'r_not-installed':'нет приложения', r_untrusted:'нет доверия', r_expired:'подпись истекла', r_other:'не подключился', r_timeout:'нет ответа', 'r_port-busy':'не подключился', 'r_no-iproxy':'нужна настройка', 'r_iproxy-broken':'нужна настройка', r_unauthorized:'ждёт «Разрешить»', r_offline:'не готов', 'r_no-adb':'нужна настройка',
   saved:'Лог сохранён', shotSaved:'Скриншот сохранён', openFolder:'Открыть папку', close:'Закрыть',
-  privacy:'В логе могут быть личные данные с телефона, а тестируемое приложение может записать туда введённые пароли. Проверь, прежде чем делиться.',
-  noPicture:'Телефон не отдал картинку. Проверь, что он разблокирован, и попробуй ещё раз.',
-  notSaved:'Файл не записался. Проверь, что у realtap есть доступ к папке «Загрузки» и что на диске есть место.',
-  otherPhone:'Эта ошибка была на другом телефоне. Отчёт по ней теперь не собрать: логи и снимок были бы от нынешнего.',
-  noSession:'Сначала нужна сессия. Нажми «Взять управление» или открой «Элементы» и повтори.',
-  shotFailed:'Не получилось сделать скриншот. Попробуй ещё раз.', saveFailed:'Не получилось сохранить лог. Попробуй ещё раз.', folderFailed:'Не получилось открыть папку. Попробуй ещё раз.',
-  controlFailed:'Не получилось взять управление. Проверь телефон и попробуй ещё раз.',
-  noAnswer:'realtap не ответил. Попробуй ещё раз.', failedGeneric:'Не получилось. Попробуй ещё раз.',
-  notReady:'Телефон ещё не готов. Попробуй через несколько секунд.', lostControl:'Управление вернулось к ИИ. Нажми «Взять управление» ещё раз.',
-  engineWait:'«Взять управление» и «Элементы» ещё готовятся…', engineBad:'«Взять управление» и «Элементы» сейчас недоступны.',
-  elWait:'Открываю элементы…', elFail:'Не получилось открыть элементы', elFailText:'Проверь телефон и попробуй ещё раз.', elGone:'Сессия закончилась', elGoneText:'Нажми «Повторить», чтобы снова посмотреть элементы.',
-  wdaSoon:{one:'Помощник на iPhone перестанет работать через {n} день.',few:'Помощник на iPhone перестанет работать через {n} дня.',many:'Помощник на iPhone перестанет работать через {n} дней.',other:'Помощник на iPhone перестанет работать через {n} дня.'},
-  wdaToday:'Помощник на iPhone перестанет работать меньше чем через день.', wdaExpired:'Срок помощника на iPhone истёк.',
-  wdaRenewing:'Продлеваю помощника. Это 1–3 минуты. iPhone разблокирован и на проводе.', wdaNoIphone:'Сначала подключи iPhone проводом.', wdaBusy:'Уже продлеваю.',
-  wdaSame:'Дата не сдвинулась. Apple может держать её до конца срока: продли ещё раз после этого.',
-  wdaFailed:'Продлить не получилось. Разблокируй iPhone, проверь провод и интернет и попробуй ещё раз. Не поможет — подпиши проект в Xcode.',
+  privacy:'В логе могут быть личные данные, а тестируемое приложение могло записать в него введённые пароли. Проверь файлы, прежде чем передавать их кому-то.',
+  noPicture:'Не удалось получить изображение с телефона. Проверь, что он разблокирован, и попробуй ещё раз.',
+  notSaved:'Не удалось сохранить файл. Проверь, что realtap разрешён доступ к папке «Загрузки» и что на диске есть свободное место.',
+  otherPhone:'Эта ошибка произошла на другом телефоне. Сохранить отчёт о ней уже нельзя: в него попали бы логи и снимок экрана телефона, который подключён сейчас.',
+  noSession:'Для этого действия нужна сессия Appium. Чтобы её начать, нажми «Взять управление» или открой «Элементы», затем попробуй ещё раз.',
+  shotFailed:'Не удалось сделать скриншот. Попробуй ещё раз.', saveFailed:'Не удалось сохранить лог. Попробуй ещё раз.', folderFailed:'Не удалось открыть папку. Попробуй ещё раз.',
+  controlFailed:'Не удалось взять управление. Проверь, что телефон подключён и разблокирован, и попробуй ещё раз.',
+  noAnswer:'realtap не ответил. Попробуй ещё раз.', failedGeneric:'Действие не выполнено. Попробуй ещё раз.',
+  notReady:'Телефон ещё не готов. Попробуй через несколько секунд.', lostControl:'Управление вернулось к ИИ. Чтобы продолжить, снова нажми «Взять управление».',
+  engineWait:'Appium запускается. «Взять управление» и «Элементы» станут доступны через несколько секунд.', engineBad:'Appium не работает, поэтому «Взять управление» и «Элементы» недоступны.',
+  elWait:'Загрузка элементов…', elFail:'Не удалось открыть элементы', elFailText:'Проверь, что телефон подключён и разблокирован, и попробуй ещё раз.', elGone:'Сессия закончилась', elGoneText:'Чтобы снова увидеть элементы, нажми «Повторить».',
+  wdaSoon:{one:'Подпись iPhone закончится через {n} день.',few:'Подпись iPhone закончится через {n} дня.',many:'Подпись iPhone закончится через {n} дней.',other:'Подпись iPhone закончится через {n} дня.'},
+  wdaToday:'Подпись iPhone закончится меньше чем через день.', wdaExpired:'Подпись iPhone закончилась. Чтобы снова управлять телефоном, её нужно продлить.',
+  wdaRenewing:'Подпись iPhone продлевается. Это может занять до 3 минут. Не отключай кабель и не блокируй iPhone.', wdaNoIphone:'Чтобы продлить подпись, подключи iPhone кабелем.', wdaBusy:'Подпись уже продлевается.',
+  wdaSame:'Срок подписи не изменился: Apple пока не выдала новую. Продли её ещё раз, когда закончится старая.',
+  wdaFailed:'Не удалось продлить подпись. Разблокируй iPhone, проверь кабель и интернет и попробуй ещё раз. Если это не поможет, подпиши приложение в Xcode.',
   errApp:'Ошибка в приложении', bugReport:'Сохранить для баг-репорта',
   e_connected:'Подключён {name}', e_session:'Начал работу с {app}', e_session0:'Начал работу', e_opened:'Открыл {app}', e_closed:'Закрыл {app}', e_tapped:'Нажал «{target}»', e_tappedXY:'Нажал на экран',
   e_typed:{one:'Ввёл {n} символ',few:'Ввёл {n} символа',many:'Ввёл {n} символов',other:'Ввёл {n} символа'}, e_into:' в «{target}»', e_swiped:'Свайпнул {dir}', d_up:'вверх', d_down:'вниз', d_left:'влево', d_right:'вправо', e_swiped0:'Свайпнул',
   e_back:'Вернулся назад', e_home:'Перешёл на домашний экран', e_key:'Нажал клавишу {key}', e_looked:'Посмотрел на экран', e_waited:'Подождал', e_notFound:'Не нашёл «{target}»', e_failed:'Шаг не выполнился: {command}',
-  health:'Состояние', signature:'Подпись iPhone', aiMcp:'ИИ (MCP)', restart:'Перезапустить',
-  g_days:{one:'ещё {n} день',few:'ещё {n} дня',many:'ещё {n} дней',other:'ещё {n} дня'}, g_today:'меньше дня', g_over:'истекла', g_renewing:'продлеваю…', g_unknown:'нет данных',
+  h_files:'Скриншоты и логи сохраняются в «Загрузки», в отдельную папку для каждого телефона и каждого дня. Кнопка открывает сегодняшнюю папку телефона, выбранного выше.',
+  h_shots:'Снимки экрана телефона, сохранённые за сегодня вручную или ИИ.',
+  h_logs:'Записи о работе телефона и приложения, сохранённые за сегодня вручную или ИИ. По ним разработчик находит причину ошибки.',
+  h_sign:'Чтобы управлять iPhone, realtap устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает 7 дней, после этого подпись нужно продлить. Если приложение уже было настроено, кнопка «Продлить» сделает это автоматически. iPhone должен быть разблокирован и подключён кабелем.',
+  h_appium:'Программа, которая передаёт телефону команды ИИ и твои действия. Во время работы realtap индикатор должен быть зелёным.',
+  h_ai:'Показывает, работает ИИ или простаивает. Индикатор зелёный, если за последнюю минуту ИИ отправлял этому телефону команды через MCP.',
+  h_shot:'Сохраняет снимок экрана телефона в «Загрузки».',
+  h_save:'Сохраняет в «Загрузки» папку с логами телефона и Appium, списком действий и снимком экрана. Что попадёт в лог, можно выбрать в настройках.',
+  contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь realtap.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
+  m_errorsText:'Сохраняются записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё. Если ошибок не было, сохраняются последние 3 минуты. Такой лог удобно отправить разработчику.',
+  m_fullText:'Сохраняются все записи телефона за последнее время. Один только лог телефона может занять до 250 МБ.',
+  health:'Состояние', signature:'Подпись iPhone', aiMcp:'ИИ', restart:'Перезапустить',
+  g_days:{one:'ещё {n} день',few:'ещё {n} дня',many:'ещё {n} дней',other:'ещё {n} дня'}, g_today:'меньше дня', g_over:'истекла', g_renewing:'продлевается…', g_unknown:'нет данных',
   a_ok:'работает', a_wait:'запускается…', a_bad:'не работает', a_silent:'не отвечает', a_off:'выключен',
-  i_never:'с запуска не было', i_now:'только что', i_min:'{n} мин назад', i_hour:'{n} ч назад',
+  i_busy:'работает', i_idle:'простаивает',
   e_on:'Ты взял управление', e_off:'Ты вернул управление'
 }};
 
 // Reasons shown in place of the screen: [title, what to do, help anchor, title RU, text RU].
 const WHY = {
-  none_ios:['Connect your iPhone with a cable','Unlock it. If it asks “Trust This Computer?”, tap Trust.','not-seen','Подключи iPhone проводом','Разблокируй его. Если спросит «Доверять этому компьютеру?», нажми «Доверять».'],
-  none_android:['Connect your Android phone with a cable','Turn on USB debugging. When the phone asks, tap Allow.','not-seen','Подключи Android-телефон проводом','Включи отладку по USB. Когда телефон спросит, нажми «Разрешить».'],
-  connecting_ios:['Connecting…','If your iPhone asks for the passcode, enter it.','not-connecting','Подключаюсь…','Если iPhone просит код-пароль, введи его.'],
-  connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключаюсь…','Это несколько секунд. Не блокируй телефон.'],
-  released_ios:['Disconnected','realtap let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','realtap отпустил iPhone. Нажми «Подключить», чтобы вернуть его.'],
-  released_android:['Disconnected','realtap let your phone go. Press Connect to use it again.','not-connecting','Отключён','realtap отпустил телефон. Нажми «Подключить», чтобы вернуть его.'],
-  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone проводом','Сейчас он виден только по Wi-Fi, этого мало.'],
-  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open realtap again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи ID приложения-помощника и снова открой realtap. В помощи есть как.'],
-  locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. realtap will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код, если спросит. realtap подключится сам.'],
-  'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет приложения-помощника','Не блокируй iPhone и нажми «Продлить». Помощник установится заново.'],
-  untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone пока не доверяет помощнику','На iPhone открой «Настройки», «Основные», «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
-  expired:['The helper app on your iPhone has expired','With a free Apple ID it lasts 7 days. Keep the iPhone unlocked and press Renew.','expired','Срок помощника на iPhone истёк','С бесплатным Apple ID он работает 7 дней. Не блокируй iPhone и нажми «Продлить».'],
-  other:['Your iPhone did not connect','Unlock it, check that Developer Mode is on, then press Retry.','not-connecting','iPhone не подключился','Разблокируй его, проверь, что включён режим разработчика, и нажми «Повторить».'],
-  timeout:['Your iPhone did not answer','Look at its screen: it may be asking for the passcode. Then press Retry.','not-connecting','iPhone не ответил','Посмотри на экран: возможно, он просит код-пароль. Потом нажми «Повторить».'],
-  'port-busy':['Another program is in the way','It uses the connection realtap needs. Close other phone tools or restart the Mac, then press Retry.','not-connecting','Мешает другая программа','Она занимает соединение, нужное realtap. Закрой другие программы для телефонов или перезагрузи Mac и нажми «Повторить».'],
-  'no-iproxy':['A part needed for iPhone is missing','Run install.command again, then open realtap again.','not-connecting','Не хватает детали для iPhone','Запусти install.command ещё раз и снова открой realtap.'],
-  'iproxy-broken':['A part needed for iPhone does not work','Run install.command again, then open realtap again.','not-connecting','Деталь для iPhone не работает','Запусти install.command ещё раз и снова открой realtap.'],
-  busy:['Your iPhone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','iPhone не отвечает','Картинка может быть старой. Разблокируй телефон или нажми «Повторить».'],
-  unauthorized:['Allow this Mac on your phone','Unlock the phone, tick “Always allow from this computer” and tap Allow.','not-seen','Разреши этот Mac на телефоне','Разблокируй телефон, отметь «Всегда разрешать с этого компьютера» и нажми «Разрешить».'],
-  offline:['Your phone is not ready','Unplug the cable, plug it in again and unlock the phone.','not-seen','Телефон не готов','Отключи провод, подключи снова и разблокируй телефон.'],
-  'no-adb':['Android tools are not installed','Run install.command again, answer y when it asks about Android, then open realtap again.','not-connecting','Нет инструментов для Android','Запусти install.command ещё раз, ответь y на вопрос про Android и снова открой realtap.'],
-  busy_android:['Your phone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','Телефон не отвечает','Картинка может быть старой. Разблокируй телефон или нажми «Повторить».'],
-  unknown:['The phone is not ready','Press Retry. If it does not help, see Help.','nothing','Телефон не готов','Нажми «Повторить». Не поможет — открой помощь.']
+  none_ios:['Connect your iPhone with a cable','Unlock it. If it asks “Trust This Computer?”, tap Trust.','not-seen','Подключи iPhone кабелем','Разблокируй его. Если iPhone спросит, доверять ли этому компьютеру, нажми «Доверять».'],
+  none_android:['Connect your Android phone with a cable','Turn on USB debugging. When the phone asks, tap Allow.','not-seen','Подключи Android-телефон кабелем','На телефоне должна быть включена отладка по USB. Когда он запросит разрешение, нажми «Разрешить».'],
+  connecting_ios:['Connecting…','If your iPhone asks for the passcode, enter it.','not-connecting','Подключение…','Если iPhone просит код-пароль, введи его.'],
+  connecting_android:['Connecting…','This takes a few seconds. Keep the phone unlocked.','not-connecting','Подключение…','Это займёт несколько секунд. Телефон должен быть разблокирован.'],
+  released_ios:['Disconnected','realtap let your iPhone go. Press Connect to use it again.','not-connecting','Отключён','realtap не использует этот iPhone. Чтобы продолжить работу, нажми «Подключить».'],
+  released_android:['Disconnected','realtap let your phone go. Press Connect to use it again.','not-connecting','Отключён','realtap не использует этот телефон. Чтобы продолжить работу, нажми «Подключить».'],
+  wifi:['Connect your iPhone with a cable','It is visible over Wi-Fi only, and that is not enough.','not-seen','Подключи iPhone кабелем','Сейчас он доступен только по Wi-Fi, а realtap работает через кабель.'],
+  'no-wda':['The iPhone setup is not finished','Run install.command again and give it the ID of the helper app, then open realtap again. Help shows how.','not-connecting','Настройка iPhone не закончена','Запусти install.command ещё раз, введи идентификатор вспомогательного приложения и снова открой realtap. Подробная инструкция есть в справке.'],
+  locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. realtap will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. realtap подключится автоматически.'],
+  'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него realtap не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
+  untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone не доверяет вспомогательному приложению','Чтобы разрешить его запуск, открой на iPhone «Настройки» → «Основные» → «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
+  expired:['The helper app on your iPhone has expired','With a free Apple ID it lasts 7 days. Keep the iPhone unlocked and press Renew.','expired','Подпись iPhone закончилась','С бесплатным Apple ID она действует 7 дней. Чтобы получить новую, разблокируй iPhone и нажми «Продлить».'],
+  other:['Your iPhone did not connect','It may be locked, or Developer Mode may be off. Check both and press Retry.','not-connecting','iPhone не подключился','Возможно, он заблокирован или на нём выключен режим разработчика. Проверь это и нажми «Повторить».'],
+  timeout:['Your iPhone did not answer','Look at its screen: it may be asking for the passcode. Then press Retry.','not-connecting','iPhone не ответил','Возможно, на его экране есть запрос кода-пароля. Введи код и нажми «Повторить».'],
+  'port-busy':['Another program is in the way','It uses the connection realtap needs. Close other phone tools or restart the Mac, then press Retry.','not-connecting','Мешает другая программа','Она занимает порт, который нужен realtap. Закрой другие программы для работы с телефонами или перезагрузи Mac, затем нажми «Повторить».'],
+  'no-iproxy':['A part needed for iPhone is missing','Run install.command again, then open realtap again.','not-connecting','Не установлена программа для связи с iPhone','Чтобы установить её, запусти install.command и снова открой realtap.'],
+  'iproxy-broken':['A part needed for iPhone does not work','Run install.command again, then open realtap again.','not-connecting','Не работает программа для связи с iPhone','Чтобы переустановить её, запусти install.command и снова открой realtap.'],
+  busy:['Your iPhone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','iPhone не отвечает','Изображение на странице могло устареть. Разблокируй телефон или нажми «Повторить».'],
+  unauthorized:['Allow this Mac on your phone','Unlock the phone, tick “Always allow from this computer” and tap Allow.','not-seen','Телефон ждёт разрешения для этого Mac','Разблокируй телефон, отметь «Всегда разрешать с этого компьютера» и нажми «Разрешить».'],
+  offline:['Your phone is not ready','The Mac sees the phone but cannot talk to it. Unplug the cable, plug it in again and unlock the phone.','not-seen','Телефон не готов','Mac видит телефон, но не может с ним связаться. Отсоедини кабель, подключи его снова и разблокируй телефон.'],
+  'no-adb':['Android tools are not installed','Run install.command again, answer y when it asks about Android, then open realtap again.','not-connecting','Не установлены инструменты для Android','Чтобы установить их, запусти install.command, на вопрос про Android ответь y и снова открой realtap.'],
+  busy_android:['Your phone does not answer','The picture may be old. Unlock the phone or press Retry.','frozen','Телефон не отвечает','Изображение на странице могло устареть. Разблокируй телефон или нажми «Повторить».'],
+  unknown:['The phone is not ready','Press Retry. If it does not help, see Help.','nothing','Телефон не готов','Нажми «Повторить». Если это не поможет, открой справку.']
 };
 
 const $ = (id) => document.getElementById(id);
@@ -364,6 +420,7 @@ let quitted = false;
 let failures = 0;
 let taking = false;
 let saving = false;
+let shooting = false;
 let leaving = false;
 
 const t = (k, v) => {
@@ -420,6 +477,9 @@ function applyLang() {
   document.querySelectorAll('[data-ti]').forEach((n) => { n.title = t(n.dataset.ti); });
   document.querySelectorAll('[data-setlang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setlang === lang)));
   whyKey = busyKey = null;
+  document.querySelectorAll('[data-tip]').forEach((n) => { $('tip-' + n.id).textContent = t(n.dataset.tip); });
+  hideAbout();
+  hideTip();
   buildLogPick();
   renderLogs();
   $('toast').hidden = true;
@@ -456,33 +516,164 @@ document.addEventListener('keydown', (e) => {
   showSettings(false);
   $('settingsbtn').focus();
 });
+
+/* ---------- help ---------- */
+let helpOpen = false, helpTimer = null;
+// anchor: the section to show. Without it help opens where it was left.
+function showHelp(open, anchor) {
+  const frame = $('helpframe');
+  helpOpen = open;
+  clearTimeout(helpTimer);
+  if (open) {
+    // First: a hidden frame does not scroll to a section.
+    $('helpbox').hidden = false;
+    // No document of ours in it: not loaded yet, or realtap did not answer then.
+    if (!frame.src || !frame.contentDocument) frame.src = '/guide?in' + (anchor ? '#' + anchor : '');
+    else if (anchor) frame.contentWindow.location.replace('/guide?in#' + anchor);
+  } else {
+    // Seen until the panel is out of sight, then out of reach of the keyboard.
+    if ($('helppane').contains(document.activeElement)) $('help').focus();
+    helpTimer = setTimeout(() => { $('helpbox').hidden = true; }, 260);
+  }
+  $('helppane').classList.toggle('open', open);
+  $('feed').classList.toggle('away', open);
+  $('drawer').classList.toggle('beside', open);
+  $('help').setAttribute('aria-expanded', String(open));
+}
+$('help').onclick = () => showHelp(!helpOpen);
+$('helpshut').onclick = () => showHelp(false);
+// "Get help" next to a problem opens its section here; with Cmd or Shift it is a link like any other.
+document.addEventListener('click', (e) => {
+  const link = e.target.closest('a[href^="/guide"]');
+  if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  showHelp(true, link.hash.slice(1));
+});
+// Its text is as large as that of this page.
+function sizeHelp() {
+  const doc = $('helpframe').contentDocument;
+  if (doc) doc.documentElement.style.fontSize = Math.max(14, parseFloat(getComputedStyle(document.documentElement).fontSize)) + 'px';
+}
+window.addEventListener('resize', sizeHelp);
+// Only from its own buttons: elsewhere Escape is of the phone, of the settings or of a card.
+['help', 'helpshut', 'helptoc'].forEach((id) => $(id).addEventListener('keydown', (e) => { if (e.key === 'Escape' && helpOpen) showHelp(false); }));
+$('helpframe').addEventListener('load', () => {
+  sizeHelp();
+  const nav = $('helpframe').contentDocument && $('helpframe').contentDocument.querySelector('nav');
+  if (!nav) return;
+  // The contents are those of the guide itself, all of them open.
+  $('helptoc').replaceChildren(...[...nav.children].flatMap((n) => {
+    if (n.matches('h2')) return [el('h3', {}, ...[...n.querySelectorAll('span')].map((x) => document.importNode(x, true)))];
+    return [...n.querySelectorAll('a')].map((a) => { const copy = document.importNode(a, true); copy.href = '/guide' + a.hash; copy.removeAttribute('aria-current'); copy.dataset.all = [...a.querySelectorAll('span')].map((x) => x.textContent).join('\n'); return copy; });
+  }));
+  helpAt(readNow || nav.querySelector('a').hash.slice(1));
+});
+let readNow = null;
+// The section that is read now is marked.
+function helpAt(id) {
+  readNow = id;
+  const links = [...$('helptoc').querySelectorAll('a')];
+  const link = links.find((a) => a.hash === '#' + id), before = links.find((a) => a.hasAttribute('aria-current'));
+  if (!link || link === before) return;
+  if (before) before.removeAttribute('aria-current');
+  link.setAttribute('aria-current', 'location');
+  link.scrollIntoView({ block: 'nearest' });
+}
+window.addEventListener('message', (e) => {
+  const what = e.origin === location.origin && e.source === $('helpframe').contentWindow && e.data && e.data.help;
+  if (!what) return;
+  if (what.close) showHelp(false);
+  if (helpOpen && typeof what.at === 'string') helpAt(what.at);
+});
 document.querySelectorAll('[data-setlang]').forEach((b) => { b.onclick = () => { lang = b.dataset.setlang; store.set('phonelab-lang', lang); applyLang(); }; });
+
+/* ---------- what is this? ---------- */
+const ABOUT = {
+  files: [['todayFiles', 'h_files'], ['screenshots', 'h_shots'], ['logsWord', 'h_logs']],
+  state: [['Appium', 'h_appium'], ['aiMcp', 'h_ai'], ['signature', 'h_sign', 'ios']],
+};
+// Next to its button, but never over the edge of the window.
+function placeCard(card, left, top) {
+  card.style.left = Math.max(8, Math.min(left, innerWidth - card.offsetWidth - 8)) + 'px';
+  card.style.top = Math.max(8, Math.min(top, innerHeight - card.offsetHeight - 8)) + 'px';
+}
+document.querySelectorAll('[data-about]').forEach((b) => {
+  const card = $('about-' + b.dataset.about);
+  b.popoverTargetElement = card; // a second press closes it
+  b.addEventListener('click', () => {
+    card.replaceChildren(...ABOUT[b.dataset.about].filter(([, , only]) => !only || only === platform).flatMap(([name, text]) => [el('h3', { textContent: t(name) }), el('p', { textContent: t(text) })]));
+    requestAnimationFrame(() => { const r = b.getBoundingClientRect(); placeCard(card, document.querySelector('aside').offsetWidth + 10, r.top - 10); });
+  });
+});
+function hideAbout() { document.querySelectorAll('.about').forEach((card) => card.hidePopover()); }
+window.addEventListener('blur', hideAbout);
+// A disabled button loses the focus. Call the answer when it is enabled again.
+let returning = false;
+function holdFocus(b) {
+  const had = document.activeElement === b;
+  return () => {
+    if (!had || document.activeElement !== document.body) return;
+    returning = true; // no tooltip: nobody came to the button
+    b.focus({ preventScroll: true });
+    returning = false;
+  };
+}
+let tipTimer = null;
+let tipNow = null; // draws the open tooltip again
+function hideTip() { clearTimeout(tipTimer); tipNow = null; $('tip').hidePopover(); }
+// `text` is asked each time: the words can depend on the language and on the phone.
+function addTip(b, text, beside) {
+  const open = () => {
+    if (b.disabled || !b.checkVisibility({ visibilityProperty: true })) return hideTip();
+    const words = text();
+    if (tipNow === open && $('tip').textContent === words) return;
+    tipNow = open;
+    $('tip').textContent = words;
+    $('tip').showPopover();
+    const r = b.getBoundingClientRect();
+    if (beside) placeCard($('tip'), r.right + 12, r.top + (r.height - $('tip').offsetHeight) / 2);
+    else placeCard($('tip'), r.right - $('tip').offsetWidth, r.bottom + 8);
+  };
+  b.addEventListener('mouseenter', () => { hideTip(); tipTimer = setTimeout(open, 400); });
+  b.addEventListener('mouseleave', hideTip);
+  b.addEventListener('focus', () => { if (!returning && b.matches(':focus-visible')) { hideTip(); open(); } });
+  b.addEventListener('blur', hideTip);
+  b.addEventListener('click', hideTip);
+}
+document.querySelectorAll('[data-tip]').forEach((b) => {
+  b.setAttribute('aria-describedby', 'tip-' + b.id);
+  document.body.append(el('span', { id: 'tip-' + b.id, hidden: true }));
+  addTip(b, () => t(b.dataset.tip), b.id === 'quit'); // there is no room below it
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+document.querySelectorAll('[name=savemode]').forEach((i) => {
+  i.onchange = async () => {
+    const r = await api('/api/save-mode?mode=' + i.value);
+    if (r.error) toast(errorText(r.error));
+    else if (r.kept === false) toast(t('notKept'), { stay: true });
+    poll();
+  };
+});
 
 /* ---------- sidebar ---------- */
 const devs = {};
 for (const p of PLATFORMS) {
   const b = el('b'), small = el('small'), lamp = el('span', { className: 'lamp' });
   const pick = el('button', { className: 'pick', onclick: () => select(p) }, lamp, el('span', {}, b, small));
-  const act = el('button', { className: 'act sm' });
-  const again = el('button', { className: 'act sm' });
-  const acts = el('div', { className: 'acts' }, act, again);
-  const box = el('div', { className: 'dev' }, pick, acts);
-  again.onclick = async () => {
-    again.disabled = true;
-    const r = await api(`/api/retry?p=${p}`);
-    again.disabled = false;
-    if (r.error) toast(errorText(r.error));
-    poll();
-  };
+  const act = el('button', { className: 'act' }, svg('ico', '0 0 20 20', 'M10 2.6v7M5.8 5a7 7 0 1 0 8.4 0'));
+  const actText = () => t(phone(p).state === 'released' ? 'h_on' : 'h_off', { name: phoneName(p) });
+  addTip(act, actText, true); // beside the button: below it is the other phone
+  const box = el('div', { className: 'dev' }, pick, act);
   act.onclick = async () => {
     const released = phone(p).state === 'released';
+    const back = holdFocus(act);
     act.disabled = true;
     const r = await api(`/api/${released ? 'connect' : 'disconnect'}?p=${p}`);
-    act.disabled = false;
+    act.disabled = false; back();
     if (r.error) toast(errorText(r.error));
     poll();
   };
-  devs[p] = { box, b, small, pick, acts, act, again, lamp };
+  devs[p] = { box, b, small, pick, act, actText, lamp };
   $('devs').append(box);
 }
 function show(p) {
@@ -538,12 +729,8 @@ function appiumState(a) {
   if (a.silent) return ['warn', 'a_silent'];
   return a.running ? ['warn', 'a_wait'] : ['', 'a_off'];
 }
-function aiState(ai) {
-  if (!ai || typeof ai.ago !== 'number') return ['', 'i_never'];
-  const min = Math.floor(ai.ago / 60);
-  if (min < 1) return ['ok', 'i_now'];
-  return [min < 10 ? 'ok' : '', min < 60 ? 'i_min' : 'i_hour', min < 60 ? min : Math.floor(min / 60)];
-}
+// A call takes up to 50 s: within a minute of its start the AI is at work.
+const aiState = (ai) => (ai && typeof ai.ago === 'number' && ai.ago < 60 ? ['ok', 'i_busy'] : ['', 'i_idle']);
 function renderState() {
   const put = (name, [lamp, key, n]) => {
     $('lamp-' + name).className = 'lamp ' + lamp;
@@ -552,10 +739,12 @@ function renderState() {
   const w = (status && status.wda) || {}, a = (status && status.appium) || {};
   put('sign', signState(w, phone('ios').reason));
   put('appium', appiumState(a));
-  put('ai', aiState(status && status.ai));
+  put('ai', aiState(status && status.ai && status.ai[platform]));
+  $('row-sign').hidden = platform !== 'ios'; // an Android phone needs none
   $('st-appium').title = a.problem || '';
   $('sign-renew').disabled = !status || !!w.renewing;
   $('appium-restart').hidden = a.ready || !a.problem;
+  if (status) document.querySelectorAll('[name=savemode]').forEach((i) => { i.checked = i.value === status.saveMode; });
 }
 let spoken = '';
 function renderSide() {
@@ -566,22 +755,26 @@ function renderSide() {
     v.pick.setAttribute('aria-current', p === platform ? 'true' : 'false');
     v.b.textContent = phoneName(p);
     v.pick.title = phoneName(p);
-    const os = d.os ? `${p === 'ios' ? 'iOS' : 'Android'} ${d.os}, ` : '';
-    v.small.textContent = v.small.title = status ? os + stateWord(p) : '…';
+    // The state comes first: where there is little room, the version is what gets cut.
+    const os = d.os && d.state === 'ready' ? `, ${p === 'ios' ? 'iOS' : 'Android'} ${d.os}` : '';
+    v.small.textContent = v.small.title = status ? stateWord(p) + os : '…';
     v.lamp.className = 'lamp ' + (status ? phoneLamp(d) : '');
-    v.acts.hidden = p !== platform || !status || d.state === 'none' || d.state === 'attention';
-    v.again.hidden = d.state !== 'failed';
-    label(v.again, 'retry');
-    label(v.act, ...(d.state === 'released' ? ['connect', 'disconnect'] : ['disconnect', 'connect']));
+    // It keeps its place while there is nothing to turn off, so the name beside it does not move.
+    const noPower = !status || d.state === 'none' || d.state === 'attention';
+    if (noPower && document.activeElement === v.act) v.pick.focus();
+    v.act.className = 'act ' + (noPower ? 'none' : d.state === 'released' ? 'released' : phoneLamp(d));
+    v.act.setAttribute('aria-label', v.actText());
   }
-  if (!status) return;
+  $('folder-name').textContent = t('folder_' + platform);
+  if (!status) { $('folder-count').textContent = '…'; return; }
   const now = `${phoneName()}: ${stateWord(platform)}`;
   if (spoken && now !== spoken) say(now);
   spoken = now;
-  for (const kind of ['screenshots', 'logs']) $('n-' + kind).textContent = t('files', { n: (status.files && status.files[kind]) || 0 });
+  const files = (status.files && status.files[platform]) || {};
+  $('folder-count').textContent = t('inFolder', { s: files.screenshots || 0, l: files.logs || 0 });
 }
-async function openFolder(kind) {
-  const r = await api('/api/open-folder?kind=' + kind);
+async function openFolder(p) {
+  const r = await api('/api/open-folder?p=' + p);
   if (!r.error) return;
   const text = errorText(r.error, 'folderFailed');
   // Keep the path on the screen when the button was in the "saved" card.
@@ -591,7 +784,7 @@ async function openFolder(kind) {
   line.textContent = text;
   say(text);
 }
-document.querySelectorAll('[data-folder]').forEach((b) => { b.onclick = () => { $('toast').hidden = true; openFolder(b.dataset.folder); }; });
+$('folder').onclick = () => { $('toast').hidden = true; openFolder(platform); };
 
 /* ---------- centre: the picture, or why there is none ---------- */
 let whyKey = null;
@@ -612,7 +805,7 @@ function whyBox(title, text, buttons) {
   return [both('h2', title), both('p', text), btns];
 }
 const button = (key, main, onclick) => label(el('button', { className: main ? 'main' : '', onclick }), key);
-const helpLink = (anchor) => label(el('a', { className: 'btn', href: '/guide#' + anchor, target: '_blank' }), 'getHelp');
+const helpLink = (anchor) => label(el('a', { className: 'btn', href: '/guide#' + anchor }), 'getHelp');
 function reasonNodes(key) {
   const w = WHY[key];
   const p = platform, buttons = [];
@@ -627,7 +820,7 @@ function reasonNodes(key) {
   return whyBox([w[0], w[3]], [w[1], w[4]], buttons);
 }
 function showWhy(key, nodes) {
-  if (whyKey !== key) { const had = $('why').contains(document.activeElement); $('why').replaceChildren(...nodes()); whyKey = key; if (had) { const b = $('why').querySelector('button'); if (b) b.focus(); } }
+  if (whyKey !== key) { const had = $('why').contains(document.activeElement); $('why').replaceChildren(...nodes()); whyKey = key; if (had) { const b = $('why').querySelector('button,a'); if (b) b.focus(); } }
 }
 
 function renderStage() {
@@ -638,7 +831,7 @@ function renderStage() {
   $('tab-screen').setAttribute('aria-pressed', String(tab === 'screen'));
   $('tab-elements').setAttribute('aria-pressed', String(tab === 'elements'));
   if (!ready) elements.key = null;
-  let frame = false, ghost = false, why = false, insp = false;
+  let frame = false, why = false, insp = false;
   if (!status) { /* nothing yet */ }
   else if (onElements) {
     syncElements();
@@ -654,12 +847,13 @@ function renderStage() {
   } else if (ready && (!busy || (stream.img && stream.p === platform))) {
     frame = true;
   } else {
-    why = true; ghost = true;
+    why = true;
     const key = reasonKey();
     showWhy(key + lang + platform, () => reasonNodes(key));
   }
-  $('frame').hidden = !frame;
-  $('ghost').hidden = !ghost;
+  // Without a picture the frame stays where it is and turns grey.
+  $('frame').hidden = insp;
+  $('frame').classList.toggle('off', !frame);
   $('why').hidden = !why;
   $('insp').hidden = !insp;
   if (!why) whyKey = null;
@@ -668,15 +862,12 @@ function renderStage() {
   if (showBusy && busyKey !== lang + platform) { $('busy').replaceChildren(...reasonNodes(reasonKey())); busyKey = lang + platform; }
   if (!showBusy) busyKey = null;
   $('busy').hidden = !showBusy;
-  if (frame) {
-    const me = mine() && !busy;
-    const f = $('frame');
-    f.classList.toggle('mine', me);
-    if (me) { f.tabIndex = 0; f.setAttribute('role', 'application'); f.setAttribute('aria-label', t('screenControl')); }
-    else { f.removeAttribute('tabindex'); f.removeAttribute('role'); f.removeAttribute('aria-label'); }
-    if (stream.img) stream.img.alt = t('screenOf', { n: phoneName() });
-    fit();
-  }
+  const f = $('frame'), me = frame && mine() && !busy;
+  f.classList.toggle('mine', me);
+  if (me) { f.tabIndex = 0; f.setAttribute('role', 'application'); f.setAttribute('aria-label', t('screenControl')); }
+  else { f.removeAttribute('tabindex'); f.removeAttribute('role'); f.removeAttribute('aria-label'); }
+  if (stream.img) stream.img.alt = t('screenOf', { n: phoneName() });
+  fit();
 }
 
 /* The stream. A new <img> replaces the old one only when its first frame is in, so nothing blinks. */
@@ -719,7 +910,7 @@ function drop(img) { if (img) { img.onload = img.onerror = null; img.removeAttri
 function stopStream() {
   clearTimeout(stream.timer);
   drop(stream.img); drop(stream.next);
-  stream.p = stream.img = stream.next = stream.timer = stream.ratio = null;
+  stream.p = stream.img = stream.next = stream.timer = null;
   $('waitpic').hidden = false;
 }
 // A stream that ends without an error shows up only here.
@@ -729,7 +920,24 @@ try {
   }).observe({ type: 'resource' });
 } catch {}
 
-// Size the frame to the real proportions of the picture.
+// Size the frame to the real proportions of the picture. Without one, to those of the last picture of this phone.
+let placed = '';
+function placeWhy() {
+  const why = $('why'), f = $('frame');
+  if (why.hidden) { placed = ''; return; }
+  const box = [f.offsetLeft + f.clientLeft, f.offsetTop + f.clientTop, f.clientWidth, f.clientHeight];
+  const now = whyKey + box;
+  if (placed === now) return;
+  placed = now;
+  why.classList.remove('card');
+  ['left', 'top', 'width', 'height'].forEach((k, i) => { why.style[k] = box[i] + 'px'; });
+  why.style.setProperty('--rad', f.style.getPropertyValue('--rad'));
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+  if (f.clientWidth >= 15 * rem && why.scrollHeight <= why.clientHeight && why.scrollWidth <= why.clientWidth) return;
+  why.classList.add('card');
+  why.removeAttribute('style');
+}
+document.fonts.ready.then(() => { placed = ''; placeWhy(); });
 function fit() {
   if ($('frame').hidden) return;
   const stage = $('stage'), cs = getComputedStyle(stage);
@@ -737,7 +945,11 @@ function fit() {
   const W = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const H = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   const img = stream.img;
-  const r = img && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 9 / 19.5;
+  const kept = 'realtap-ratio-' + platform;
+  const seen = img && stream.p === platform && img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : null;
+  if (seen && seen !== stream.ratio) store.set(kept, seen);
+  const last = Number(store.get(kept));
+  const r = seen || (last > 0.2 && last < 5 ? last : 9 / 19.5);
   stream.ratio = r;
   const bz = Math.max(5, Math.round(Math.min(60 * rem, r < 1 ? H : W) * 0.011));
   let w = Math.min(W - 2 * bz, (H - 2 * bz) * r, r < 1 ? 60 * rem * r : 60 * rem);
@@ -748,8 +960,10 @@ function fit() {
   f.setProperty('--rad', Math.round(Math.min(w, h) * 0.13) + bz + 'px');
   f.width = w + 2 * bz + 'px';
   f.height = h + 2 * bz + 'px';
+  placeWhy();
 }
 new ResizeObserver(fit).observe($('stage'));
+new ResizeObserver(() => { $('stage').style.setProperty('--strips', $('strips').offsetHeight + 'px'); fit(); }).observe($('strips'));
 setInterval(() => {
   const img = stream.img;
   if (img && img.naturalWidth && Math.abs(img.naturalWidth / img.naturalHeight - stream.ratio) > 0.001) fit();
@@ -802,19 +1016,23 @@ let wasMine = false;
 // Counts control changes made here: a status asked for before one of them is out of date.
 let controlSeq = 0;
 const takenFrom = {};
-let gaveBack = false;
+let gaveBack = null; // the phone that is being given back
 let giving = false; // Give back is pressed and not answered yet
 async function toggleControl() {
-  const p = platform, on = mine() ? 0 : 1;
+  const p = platform, on = mine() ? 0 : 1, back = holdFocus($('control'));
   if (on) { taking = true; tab = 'screen'; elements.key = null; }
-  else { flushText(); gaveBack = giving = true; $('control').disabled = true; await queue; }
+  else { flushText(); gaveBack = p; giving = true; $('control').disabled = true; await queue; }
   render();
   const r = await api(`/api/control?p=${p}&on=${on}&page=${PAGE}`);
   taking = giving = false;
-  if (r.error) { gaveBack = false; toast(r.error === 'offline' ? t('noAnswer') : t(on ? 'controlFailed' : 'failedGeneric'), { stay: true }); }
+  if (r.error) { gaveBack = null; toast(r.error === 'offline' ? t('noAnswer') : t(on ? 'controlFailed' : 'failedGeneric'), { stay: true }); }
   else if (status) { status.phones[p].control = on ? 'me' : null; controlSeq += 1; }
   render();
-  if (on && !r.error && mine()) $('frame').focus({ preventScroll: true });
+  gaveBack = null;
+  // Whoever moved to another button meanwhile stays there: the next key is meant for it.
+  const moved = ![document.body, $('control'), $('btn-takeback')].includes(document.activeElement);
+  if (on && !r.error && mine() && !moved) $('frame').focus({ preventScroll: true });
+  else back();
   poll();
 }
 $('control').onclick = toggleControl;
@@ -854,11 +1072,13 @@ function typeText(s) {
 function press(name) { flushText(); send({ type: 'button', name }); }
 $('btn-home').onclick = () => press('home');
 $('btn-back').onclick = () => press('back');
-function typingHere(e) {
-  return mine() && tab === 'screen' && !$('quitdlg').open && (e.target === document.body || $('frame').contains(e.target));
+// Only while the phone's screen has the focus: taking control and a click on the screen give it.
+// The focus is also on the body after a button was disabled or hidden: such keys are not for the phone.
+function typingHere() {
+  return mine() && tab === 'screen' && !$('quitdlg').open && $('frame').contains(document.activeElement);
 }
 document.addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey || e.isComposing || !typingHere(e)) return;
+  if (e.metaKey || e.ctrlKey || e.isComposing || !typingHere()) return;
   if (e.key === 'Backspace') press('delete');
   else if (e.key === 'Enter') press('enter');
   else if ([...e.key].length === 1) typeText(e.key);
@@ -866,7 +1086,7 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 document.addEventListener('paste', (e) => {
-  if (!typingHere(e)) return;
+  if (!typingHere()) return;
   const s = e.clipboardData.getData('text');
   if (s) { flushText(); sendText(s, true); e.preventDefault(); }
 });
@@ -959,12 +1179,11 @@ $('screen').addEventListener('wheel', (e) => {
 let wdaSeen; // the end of the last renewal that this page knows of
 function renderBar() {
   const d = phone(), ready = d.state === 'ready', me = mine();
-  $('shot').hidden = !ready;
-  $('control').hidden = !ready;
+  $('shot').disabled = !ready || shooting;
   $('save').disabled = saving || !status;
   label($('save'), ...(saving ? ['saving', 'saveLog'] : ['saveLog', 'saving']));
   label($('control'), taking ? 'taking' : (me ? 'giveBack' : 'takeControl'), 'taking', 'giveBack', 'takeControl');
-  $('control').disabled = taking || giving || (!me && (!engine().ready || d.reason === 'busy'));
+  $('control').disabled = !ready || taking || giving || (!me && (!engine().ready || d.reason === 'busy'));
   const other = ready && d.control === 'other';
   $('strip-control').hidden = !me && !other;
   if (!other) takenFrom[platform] = false;
@@ -978,9 +1197,11 @@ function renderBar() {
   if (me !== wasMine) {
     if (me) say(t('inControl'));
     else if (other) say($('control-text').textContent);
-    else if (gaveBack) say(t('e_off'));
-    else toast(t('lostControl'), { stay: true });
-    wasMine = me; gaveBack = false;
+    else if (gaveBack === platform) say(t('e_off'));
+    // Without a phone the middle of the page says what happened.
+    else if (ready) toast(t('lostControl'), { stay: true });
+    wasMine = me;
+    if (gaveBack === platform) gaveBack = null;
   }
   const e = engine();
   $('strip-engine').hidden = !(status && ready && !e.ready);
@@ -994,7 +1215,7 @@ function renderWda() {
   const low = days !== null && days <= 2;
   const trouble = !w.renewing && w.last ? { failed: 'wdaFailed', same: 'wdaSame' }[w.last.result] : undefined;
   // That it ends soon, the lamp says.
-  const show = (platform === 'ios' || phone('ios').state !== 'none') && (w.renewing || (low && (days <= 0 || !!trouble)));
+  const show = platform === 'ios' && (w.renewing || (low && (days <= 0 || !!trouble)));
   // What ended before this page was opened is not news.
   const at = w.last ? w.last.at : null;
   if (status && at !== wdaSeen) {
@@ -1020,9 +1241,10 @@ async function renew() {
 }
 $('wda-renew').onclick = $('sign-renew').onclick = renew;
 $('appium-restart').onclick = async () => {
+  const back = holdFocus($('appium-restart'));
   $('appium-restart').disabled = true;
   const r = await api('/api/appium/restart');
-  $('appium-restart').disabled = false;
+  $('appium-restart').disabled = false; back();
   if (r.error) toast(errorText(r.error));
   poll();
 };
@@ -1034,7 +1256,7 @@ let toastTimer = null;
 function toast(text, opts = {}) {
   clearTimeout(toastTimer);
   const btns = el('div', { className: 'btns' });
-  if (opts.kind) btns.append(label(el('button', { className: 'sm main', onclick: () => openFolder(opts.kind) }), 'openFolder'));
+  if (opts.folder) btns.append(label(el('button', { className: 'sm main', onclick: () => openFolder(opts.folder) }), 'openFolder'));
   if (opts.xcode) btns.append(label(el('button', { className: 'sm', onclick: openXcode }), 'openXcode'));
   btns.append(label(el('button', { className: 'sm', onclick: () => { $('toast').hidden = true; } }), 'close'));
   $('toast').replaceChildren(el('b', { textContent: text }), ...[opts.path && el('code', { textContent: opts.path }), opts.note && el('p', { textContent: opts.note })].filter(Boolean), btns);
@@ -1044,19 +1266,23 @@ function toast(text, opts = {}) {
 }
 async function saveLog(around, btn) {
   if (saving) return;
+  const back = holdFocus(btn || $('save'));
   saving = true; if (btn) btn.disabled = true; renderBar();
-  const r = await api(`/api/save-logs?p=${platform}${around === undefined ? '' : '&around=' + encodeURIComponent(around)}`);
-  saving = false; if (btn) btn.disabled = false; renderBar();
-  if (r.dir) toast(t('saved'), { path: r.dir, note: t('privacy'), kind: 'logs', stay: true });
+  const p = platform; // another may be chosen meanwhile
+  const r = await api(`/api/save-logs?p=${p}${around === undefined ? '' : '&around=' + encodeURIComponent(around)}`);
+  saving = false; if (btn) btn.disabled = false; renderBar(); back();
+  if (r.dir) toast(t('saved'), { path: r.dir, note: t('privacy'), folder: p, stay: true });
   else toast(errorText(r.error, 'saveFailed'), { stay: true });
   poll();
 }
 $('save').onclick = () => saveLog();
 $('shot').onclick = async () => {
-  $('shot').disabled = true;
-  const r = await api('/api/screenshot?p=' + platform);
-  $('shot').disabled = false;
-  if (r.file) toast(t('shotSaved'), { path: r.file, kind: 'screenshots' });
+  const back = holdFocus($('shot'));
+  shooting = true; renderBar();
+  const p = platform;
+  const r = await api('/api/screenshot?p=' + p);
+  shooting = false; renderBar(); back();
+  if (r.file) toast(t('shotSaved'), { path: r.file, folder: p });
   else toast(errorText(r.error, 'shotFailed'), { stay: true });
   poll();
 };
@@ -1350,6 +1576,7 @@ function render() {
   renderStage();
   renderLogMode();
   feedHead();
+  if (tipNow) tipNow(); // what the button does may have changed under the mouse
   offerSaves();
 }
 let polling = false;

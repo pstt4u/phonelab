@@ -203,7 +203,7 @@ async function until(check, what, limit = 30000) {
   }
 }
 
-async function lab(t, { devices = [phone('UDID-A', 'wired')], config = {} } = {}) {
+async function lab(t, { devices = [phone('UDID-A', 'wired')], config = {}, errorsOnly = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-test-'));
   const app = path.join(dir, 'app');
   for (const d of ['app', 'bin', 'home']) fs.mkdirSync(path.join(dir, d));
@@ -211,6 +211,9 @@ async function lab(t, { devices = [phone('UDID-A', 'wired')], config = {} } = {}
   for (const [name, body] of Object.entries(FAKES)) fs.writeFileSync(path.join(dir, name), HEAD + body, { mode: 0o755 });
   fs.writeFileSync(path.join(app, 'wda-renew.sh'), 'xcodebuild | cat\ninstall-wda\n');
   fs.symlinkSync(process.execPath, path.join(dir, 'bin/node'));
+  // Most tests look at the full log.
+  fs.mkdirSync(path.join(app, 'run'));
+  if (!errorsOnly) fs.writeFileSync(path.join(app, 'run/settings.json'), '{"saveMode":"full"}');
   fs.writeFileSync(path.join(dir, 'devices.json'), JSON.stringify(devices));
   const port = await freePort();
   const appiumPort = await freePort();
@@ -454,7 +457,7 @@ test.describe('the server', { concurrency: 6, timeout: 300000 }, () => {
     const server = await r.open();
     fs.writeFileSync(path.join(r.dir, 'home/Downloads'), 'not a folder');
     for (const name of ['save-logs', 'open-folder']) {
-      const res = await r.request(r.port, `/api/${name}`, { method: 'POST', headers: { 'X-Phone-Lab': '1' } });
+      const res = await r.request(r.port, `/api/${name}?p=ios`, { method: 'POST', headers: { 'X-Phone-Lab': '1' } });
       assert.strictEqual(JSON.parse(res.text).error, 'not-saved', name);
     }
     await r.quit(server);
@@ -615,7 +618,7 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     assert.deepStrictEqual(ios, { name: 'UDID-A', os: '27', state: 'ready', reason: null, app: null, session: null, control: null, logMode: 'errors' });
     assert.strictEqual(status.phones.android.name, 'Test Phone');
     assert.deepStrictEqual(status.inspector, { port: r.appiumPort, path: '/inspector' });
-    assert.deepStrictEqual(status.files, { screenshots: 0, logs: 0 });
+    assert.deepStrictEqual(status.files, { ios: { screenshots: 0, logs: 0 }, android: { screenshots: 0, logs: 0 } });
     assert.strictEqual(status.version, require('../package.json').version);
     assert.strictEqual(r.calls('appium POST /session').length, 0);
     await r.sees((e) => e.kind === 'connected' && e.p === 'ios' && e.text.name === 'UDID-A', 'connected');
@@ -869,7 +872,7 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     assert.match(shot.file, /realtap Android \d{4}-\d\d-\d\d\/\d\d-\d\d-\d\d Android\.png$/);
     assert.strictEqual(fs.readFileSync(shot.file).subarray(0, 4).toString('latin1'), '\x89PNG');
     assert.ok((await r.api('screenshot?p=ios')).ok);
-    await r.phones((p, s) => s.files.screenshots === 2 && s.files.logs === 2, 'the counts');
+    await r.phones((p, s) => s.files.ios.screenshots === 1 && s.files.ios.logs === 2 && s.files.android.screenshots === 1 && s.files.android.logs === 0, 'the counts');
     assert.strictEqual(r.calls('appium POST /session').length, 0, 'pictures need no session');
     await r.quit(r.server);
   });
@@ -959,15 +962,13 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     await r.quit(server);
   });
 
-  test('the status says when an AI last called a tool over MCP', async (t) => {
+  test('listing the phones is no work with one: the AI lamp stays off', async (t) => {
     const r = await lab(t);
     const server = await r.open();
     const ask = (method, params) => r.request(r.port, '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
     await ask('tools/list', {});
-    assert.deepStrictEqual((await r.status()).ai, { ago: null });
     await ask('tools/call', { name: 'phones', arguments: {} });
-    const { ago } = (await r.status()).ai;
-    assert.ok(Number.isInteger(ago) && ago < 10, String(ago));
+    assert.deepStrictEqual((await r.status()).ai, { ios: { ago: null }, android: { ago: null } });
     await r.quit(server);
   });
 
@@ -1007,6 +1008,40 @@ test.describe('the new page', { concurrency: 4, timeout: 300000 }, () => {
     process.kill(pid, 'SIGCONT');
     await r.until((s) => s.appium.ready && !s.appium.silent, 'answers again');
     await r.quit(server);
+  });
+
+  test('what Save log keeps is a setting: errors only at first, and it outlives the server', async (t) => {
+    const r = await lab(t, { errorsOnly: true });
+    let server = await r.open();
+    await r.ready();
+    r.set('syslog.in', 'Dec 22 10:00:00 iPhone A[1] <Notice>: plain\n');
+    await until(() => { try { return fs.readFileSync(path.join(r.dir, 'app/logs/iphone-full.log'), 'utf8').includes('plain'); } catch { return false; } }, 'the log');
+    const files = async () => fs.readdirSync(JSON.parse((await r.request(r.port, '/api/save-logs?p=ios', { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).text).dir);
+    assert.strictEqual((await r.status()).saveMode, 'errors');
+    assert.ok(!(await files()).includes('phone-full.log'));
+    const bad = await r.request(r.port, '/api/save-mode?mode=x', { method: 'POST', headers: { 'X-Phone-Lab': '1' } });
+    assert.match(bad.text, /mode must be/);
+    const forbidden = await r.request(r.port, '/api/save-mode?mode=full', { method: 'POST' });
+    assert.strictEqual(forbidden.code, 403);
+    // A setting that cannot be written holds until Quit, and the answer says so.
+    const file = path.join(r.dir, 'app/run/settings.json');
+    fs.rmSync(file, { force: true });
+    fs.mkdirSync(file);
+    const set = async (mode) => JSON.parse((await r.request(r.port, `/api/save-mode?mode=${mode}`, { method: 'POST', headers: { 'X-Phone-Lab': '1' } })).text);
+    assert.deepStrictEqual(await set('full'), { ok: true, saveMode: 'full', kept: false });
+    fs.rmdirSync(file);
+    assert.deepStrictEqual(await set('full'), { ok: true, saveMode: 'full', kept: true });
+    assert.ok((await files()).includes('phone-full.log'));
+    await r.quit(server);
+    server = await r.open();
+    assert.strictEqual((await r.status()).saveMode, 'full');
+    await r.quit(server);
+    for (const bad of ['{"saveMode":"fu', 'null', '{"saveMode":"x"}']) {
+      fs.writeFileSync(file, bad);
+      server = await r.open();
+      assert.strictEqual((await r.status()).saveMode, 'errors', bad);
+      await r.quit(server);
+    }
   });
 
   test('putting the profiles back cannot hold the start', async (t) => {
@@ -1912,7 +1947,7 @@ test.describe('the life of a connection', { concurrency: 4, timeout: 300000 }, (
     t.after(() => blocker.close());
     const server = await r.open();
     await r.until((s) => s.appium.problem && s.android.state === 'device', 'the port is taken');
-    assert.match((await r.status()).appium.problem, /press Disconnect and Connect/);
+    assert.match((await r.status()).appium.problem, /press Restart/);
     await until(() => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} /.test(read(path.join(r.dir, 'app/logs/link.log'))), 'a dated line');
     assert.deepStrictEqual(fs.readdirSync(history).filter((f) => f.startsWith('old-')).sort(), ['old-2.log', 'old-3.log', 'old-4.log']);
     const res = await r.request(r.port, '/api/screenshot?p=android', { method: 'POST', headers: { 'X-Phone-Lab': '1' } });
@@ -1963,7 +1998,10 @@ test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () 
 
   test('a screen and a tap go to the phone on our own session, the feed gets one line each, the user can stop it', async (t) => {
     const r = await mcpLab(t);
+    assert.deepStrictEqual((await r.status()).ai, { ios: { ago: null }, android: { ago: null } });
     assert.match((await r.tool('screen')).text, /Button "Log in" @200,130/);
+    const { ai } = await r.status();
+    assert.ok(ai.ios.ago === null && ai.android.ago < 60, 'the lamp is of the phone the AI works with');
     const tapped = await r.tool('tap', { text: 'Log in' });
     assert.ok(!tapped.isError, tapped.text);
     assert.strictEqual(r.events().filter((l) => /^appium POST \/session\/ours-1\/actions sensitive$/.test(l)).length, 1);

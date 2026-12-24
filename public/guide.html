@@ -12,6 +12,8 @@
   if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
   document.documentElement.lang = (l || ((navigator.language || '').indexOf('ru') === 0 ? 'ru' : 'en')) === 'ru' ? 'ru' : 'en';
+  // Shown inside the page of realtap, which has the name, the language and the theme itself.
+  if (window.parent !== window) document.documentElement.classList.add('in');
 })();
 </script>
 <style>
@@ -38,7 +40,7 @@ aside>nav{flex:1 1 0;min-height:8rem;overflow-y:auto;scroll-padding:6px;margin:.
 aside a{display:block;text-decoration:none;padding:.3rem .8rem;border-radius:.6rem;font-size:.95rem}
 aside a:hover{background:var(--hover)}
 aside nav a+a{margin-top:.25rem}
-aside nav a[aria-current]{background:var(--accent);color:var(--onaccent);font-weight:600}
+aside nav a[aria-current]{background:var(--accent);color:var(--onaccent)}
 nav h2{margin:.5rem 0 .1rem}
 nav h2 button{display:flex;align-items:center;justify-content:space-between;gap:.5rem;width:100%;min-height:2.4rem;padding:.2rem .8rem;background:none;text-align:left;font-size:1.02rem;font-weight:600;line-height:1.3;color:var(--group)}
 nav h2 button:hover{background:var(--hover)}
@@ -70,13 +72,17 @@ section:target .note{background:var(--card)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:1150px){aside{width:14rem;padding:1rem .6rem}article{padding:1.5rem 1.5rem 5rem}}
 @media (max-width:640px){body{display:block}aside{position:static;width:auto;height:auto}aside>nav{flex:none;overflow:visible}}
+/* Inside the page of realtap: only the text. The page shows the contents in its own sidebar. */
+.in{scroll-behavior:auto}.in aside,.in h1{display:none}.in article{max-width:none;padding:1rem 1.6rem 0}
+/* A chosen section stands at the top, with nothing of the one before it; also the last ones, so there is room below. */
+.in{scroll-padding-top:.7rem}.in section,.in section:target{margin:1.5rem -.8rem 0;padding:.1rem .8rem .6rem}.in section h3{margin-top:.8rem}.in section:last-of-type{margin-bottom:calc(100vh - 8rem)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <aside>
 <a class="brand" id="home" href="/" aria-label="realtap, back to phones"><img src="/icon.png" alt=""><span class="wordmark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="29 -770 4433 935" role="img" aria-label="realtap"><defs><linearGradient id="wm-tap" gradientUnits="userSpaceOnUse" x1="2316" y1="-770" x2="4462" y2="165"><stop stop-color="#ffa60d"/><stop offset="1" stop-color="#f9552b"/></linearGradient></defs><path fill="currentColor" d="M29.4 -571.4H237.4L271.4 -367.2V0H67V-379ZM538.6 -580.2V-405.6Q509.4 -411.6 482.8 -414.3Q456.2 -417 434.4 -417Q389.6 -417 352.6 -399.3Q315.6 -381.6 293.5 -341.6Q271.4 -301.6 271.4 -235L232.4 -283.4Q240 -344.6 255.9 -399.5Q271.8 -454.4 299.2 -496.7Q326.6 -539 367.8 -563.4Q409 -587.8 467.8 -587.8Q484.8 -587.8 502.8 -585.9Q520.8 -584 538.6 -580.2ZM913.6 16.4Q809.8 16.4 728.3 -21.7Q646.8 -59.8 599.8 -128.3Q552.8 -196.8 552.8 -287.6Q552.8 -377.4 597.9 -444.8Q643 -512.2 721.6 -550Q800.2 -587.8 899.4 -587.8Q1001.6 -587.8 1074.4 -543.5Q1147.2 -499.2 1186.4 -418.3Q1225.6 -337.4 1225.6 -227.4H718.4V-350.4H1110.8L1044 -307.4Q1040.4 -350.8 1022.3 -381.2Q1004.2 -411.6 974.6 -427.7Q945 -443.8 904.2 -443.8Q859.2 -443.8 826.9 -425.9Q794.6 -408 776.9 -376.4Q759.2 -344.8 759.2 -303.4Q759.2 -249.4 783.5 -211.5Q807.8 -173.6 855.2 -153.6Q902.6 -133.6 971.6 -133.6Q1034.8 -133.6 1097.4 -150.2Q1160 -166.8 1210.8 -197.2V-67.2Q1151.6 -27.2 1076.5 -5.4Q1001.4 16.4 913.6 16.4ZM1798.8 0 1772.6 -205.8 1800.4 -285.4 1772.6 -364 1798.8 -571.4H2010.8L1974.8 -286L2010.8 0ZM1846.6 -285.4Q1833 -194.6 1791.7 -126.7Q1750.4 -58.8 1686.5 -21.2Q1622.6 16.4 1541.8 16.4Q1458.2 16.4 1394.5 -21.4Q1330.8 -59.2 1295.1 -127.4Q1259.4 -195.6 1259.4 -285.4Q1259.4 -376.2 1295.1 -444.2Q1330.8 -512.2 1394.5 -550Q1458.2 -587.8 1541.8 -587.8Q1622.6 -587.8 1686.5 -550.5Q1750.4 -513.2 1792.2 -445.5Q1834 -377.8 1846.6 -285.4ZM1465.8 -285.4Q1465.8 -242.8 1483.3 -210.1Q1500.8 -177.4 1531.9 -158.6Q1563 -139.8 1603.4 -139.8Q1644.8 -139.8 1681.8 -158.6Q1718.8 -177.4 1747.1 -210.1Q1775.4 -242.8 1789.2 -285.4Q1775.4 -328 1747.1 -361Q1718.8 -394 1681.8 -412.8Q1644.8 -431.6 1603.4 -431.6Q1563 -431.6 1531.9 -412.8Q1500.8 -394 1483.3 -361Q1465.8 -328 1465.8 -285.4ZM2079.4 -770H2283.8V0H2079.4Z"/><path fill="url(#wm-tap)" d="M2315.6 -420.4V-509.4L2431.8 -556L2520 -724.8H2636.2V-571.4H2876.4V-420.4H2636.2V-251.6Q2636.2 -190.2 2661 -165.3Q2685.8 -140.4 2752.4 -140.4Q2794 -140.4 2826.5 -147.5Q2859 -154.6 2886.4 -166.6V-13.4Q2855.6 -2.2 2806.9 7.1Q2758.2 16.4 2705.8 16.4Q2611.4 16.4 2550.8 -12.9Q2490.2 -42.2 2461 -96.4Q2431.8 -150.6 2431.8 -223.8V-420.4ZM3454.8 0 3428.6 -205.8 3456.4 -285.4 3428.6 -364 3454.8 -571.4H3666.8L3630.8 -286L3666.8 0ZM3502.6 -285.4Q3489 -194.6 3447.7 -126.7Q3406.4 -58.8 3342.5 -21.2Q3278.6 16.4 3197.8 16.4Q3114.2 16.4 3050.5 -21.4Q2986.8 -59.2 2951.1 -127.4Q2915.4 -195.6 2915.4 -285.4Q2915.4 -376.2 2951.1 -444.2Q2986.8 -512.2 3050.5 -550Q3114.2 -587.8 3197.8 -587.8Q3278.6 -587.8 3342.5 -550.5Q3406.4 -513.2 3448.2 -445.5Q3490 -377.8 3502.6 -285.4ZM3121.8 -285.4Q3121.8 -242.8 3139.3 -210.1Q3156.8 -177.4 3187.9 -158.6Q3219 -139.8 3259.4 -139.8Q3300.8 -139.8 3337.8 -158.6Q3374.8 -177.4 3403.1 -210.1Q3431.4 -242.8 3445.2 -285.4Q3431.4 -328 3403.1 -361Q3374.8 -394 3337.8 -412.8Q3300.8 -431.6 3259.4 -431.6Q3219 -431.6 3187.9 -412.8Q3156.8 -394 3139.3 -361Q3121.8 -328 3121.8 -285.4ZM3735.4 -571.4H3939.8V-407.4L3931.4 -382.6V-223L3939.8 -176V165H3735.4ZM3874.8 -285.4Q3888.4 -377.8 3929.7 -445.5Q3971 -513.2 4035.2 -550.5Q4099.4 -587.8 4179.6 -587.8Q4263.8 -587.8 4327.2 -550Q4390.6 -512.2 4426.3 -444.2Q4462 -376.2 4462 -285.4Q4462 -195.6 4426.3 -127.4Q4390.6 -59.2 4327.2 -21.4Q4263.8 16.4 4179.6 16.4Q4098.8 16.4 4035.1 -21.2Q3971.4 -58.8 3930.2 -126.7Q3889 -194.6 3874.8 -285.4ZM4255.6 -285.4Q4255.6 -328 4238.1 -361Q4220.6 -394 4189.5 -412.8Q4158.4 -431.6 4118 -431.6Q4077 -431.6 4039.8 -412.8Q4002.6 -394 3974.8 -361Q3947 -328 3932.2 -285.4Q3947 -242.8 3974.8 -210.1Q4002.6 -177.4 4039.8 -158.6Q4077 -139.8 4118 -139.8Q4158.4 -139.8 4189.5 -158.6Q4220.6 -177.4 4238.1 -210.1Q4255.6 -242.8 4255.6 -285.4Z"/></svg></span></a>
-<a href="/"><span data-l="en">← Back to the phones</span><span data-l="ru" lang="ru">← К телефонам</span></a>
+<a class="home" href="/"><span data-l="en">← Back to the phones</span><span data-l="ru" lang="ru">← К телефонам</span></a>
 <nav>
 <h2><button type="button" data-group="setup" aria-expanded="true" aria-controls="g-setup"><span data-l="en">First setup</span><span data-l="ru" lang="ru">Первая настройка</span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg></button></h2>
 <div id="g-setup">
@@ -84,12 +90,12 @@ section:target .note{background:var(--card)}
 <a href="#mac"><span data-l="en">1. Check the Mac</span><span data-l="ru" lang="ru">1. Проверить Mac</span></a>
 <a href="#iphone"><span data-l="en">2. Prepare the iPhone</span><span data-l="ru" lang="ru">2. Подготовить iPhone</span></a>
 <a href="#install"><span data-l="en">3. Install</span><span data-l="ru" lang="ru">3. Установить</span></a>
-<a href="#wda"><span data-l="en">4. The iPhone helper app</span><span data-l="ru" lang="ru">4. Помощник на iPhone</span></a>
+<a href="#wda"><span data-l="en">4. The iPhone helper app</span><span data-l="ru" lang="ru">4. Приложение для iPhone</span></a>
 <a href="#android"><span data-l="en">Android</span><span data-l="ru" lang="ru">Android</span></a>
 </div>
 <h2><button type="button" data-group="use" aria-expanded="true" aria-controls="g-use"><span data-l="en">Using realtap</span><span data-l="ru" lang="ru">Как пользоваться</span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2l6 5-6 5"/></svg></button></h2>
 <div id="g-use">
-<a href="#session"><span data-l="en">A session, step by step</span><span data-l="ru" lang="ru">Сеанс по шагам</span></a>
+<a href="#session"><span data-l="en">A session, step by step</span><span data-l="ru" lang="ru">Работа по шагам</span></a>
 <a href="#ai"><span data-l="en">Connect an AI</span><span data-l="ru" lang="ru">Подключить ИИ</span></a>
 <a href="#logs"><span data-l="en">Logs</span><span data-l="ru" lang="ru">Логи</span></a>
 </div>
@@ -97,12 +103,12 @@ section:target .note{background:var(--card)}
 <div id="g-problems">
 <a href="#not-seen"><span data-l="en">The phone is not seen</span><span data-l="ru" lang="ru">Телефон не виден</span></a>
 <a href="#not-connecting"><span data-l="en">Seen, but does not connect</span><span data-l="ru" lang="ru">Виден, но не подключается</span></a>
-<a href="#expired"><span data-l="en">Worked yesterday, not today</span><span data-l="ru" lang="ru">Вчера работало, сегодня нет</span></a>
+<a href="#expired"><span data-l="en">The iPhone signature expired</span><span data-l="ru" lang="ru">Закончилась подпись iPhone</span></a>
 <a href="#untrusted"><span data-l="en">“Untrusted Developer”</span><span data-l="ru" lang="ru">«Ненадёжный разработчик»</span></a>
 <a href="#dev-mode"><span data-l="en">No Developer Mode</span><span data-l="ru" lang="ru">Нет режима разработчика</span></a>
-<a href="#screen-off"><span data-l="en">The screen turns off</span><span data-l="ru" lang="ru">Экран гаснет</span></a>
-<a href="#frozen"><span data-l="en">Frozen or black picture</span><span data-l="ru" lang="ru">Картинка зависла или чёрная</span></a>
-<a href="#tap"><span data-l="en">I tap and nothing happens</span><span data-l="ru" lang="ru">Нажимаю, а ничего не происходит</span></a>
+<a href="#screen-off"><span data-l="en">The screen turns off</span><span data-l="ru" lang="ru">Экран телефона гаснет</span></a>
+<a href="#frozen"><span data-l="en">Frozen or black picture</span><span data-l="ru" lang="ru">Изображение зависло или чёрное</span></a>
+<a href="#tap"><span data-l="en">I tap and nothing happens</span><span data-l="ru" lang="ru">Телефон не реагирует на нажатия</span></a>
 <a href="#ai-not-see"><span data-l="en">The AI does not see the phone</span><span data-l="ru" lang="ru">ИИ не видит телефон</span></a>
 <a href="#empty-log"><span data-l="en">The log is empty</span><span data-l="ru" lang="ru">Лог пустой</span></a>
 <a href="#nothing"><span data-l="en">Nothing helped</span><span data-l="ru" lang="ru">Ничего не помогло</span></a>
@@ -117,37 +123,39 @@ section:target .note{background:var(--card)}
 <h1 data-l="en">realtap help</h1>
 <h1 data-l="ru" lang="ru">Помощь по realtap</h1>
 <p class="muted" data-l="en">realtap lets an AI, and you, work with a real iPhone or Android phone on a cable, and shows it all in the browser.</p>
-<p class="muted" data-l="ru" lang="ru">realtap даёт ИИ и тебе работать с настоящим iPhone или Android-телефоном по проводу и показывает всё в браузере.</p>
+<p class="muted" data-l="ru" lang="ru">realtap позволяет ИИ и тебе управлять настоящим iPhone или Android-телефоном, подключённым кабелем. Всё, что происходит на телефоне, видно в браузере.</p>
 <h2 data-l="en">First setup</h2>
 <h2 data-l="ru" lang="ru">Первая настройка</h2>
 <p data-l="en">Done once per Mac and phone, about an hour. Commands in the boxes go into the <b>Terminal</b> app: press <b>Cmd + Space</b>, type Terminal, press Enter. Copy, paste, press Enter, wait. With <code>sudo</code> Terminal asks for your Mac password; nothing shows while you type.</p>
-<p data-l="ru" lang="ru">Делается один раз на Mac и телефон, около часа. Команды из блоков вводятся в программе <b>Terminal</b>: <b>Cmd + Пробел</b>, набери Terminal, Enter. Скопируй, вставь, нажми Enter, дождись. С <code>sudo</code> Terminal спросит пароль от Mac; при вводе символы не видны.</p>
+<p data-l="ru" lang="ru">Настройка нужна один раз для каждого Mac и телефона и занимает около часа. Команды из серых блоков выполняются в программе <b>Терминал</b>. Чтобы открыть её, нажми <b>Cmd + Пробел</b>, введи «Терминал» и нажми Enter. Каждую команду нужно скопировать, вставить в окно Терминала и запустить клавишей Enter. Следующую можно вводить, когда закончится предыдущая. Если команда начинается с <code>sudo</code>, Терминал попросит пароль от Mac. При вводе пароля символы не отображаются.</p>
 <section id="need">
 <h3 data-l="en">What you need</h3>
 <h3 data-l="ru" lang="ru">Что нужно</h3>
 <ul data-l="en"><li>A Mac with <b>Google Chrome</b>. For iPhone also <b>Xcode</b> (free in the App Store).</li><li>An iPhone or an Android phone with the app you test, and a USB cable.</li><li>For iPhone: an Apple ID (a free one is enough).</li></ul>
-<ul data-l="ru" lang="ru"><li>Mac с <b>Google Chrome</b>. Для iPhone ещё <b>Xcode</b> (бесплатно в App Store).</li><li>iPhone или Android-телефон с приложением, которое тестируешь, и USB-провод.</li><li>Для iPhone: Apple ID (подойдёт бесплатный).</li></ul>
+<ul data-l="ru" lang="ru"><li>Mac с браузером <b>Google Chrome</b>. Для работы с iPhone нужен ещё <b>Xcode</b>, он бесплатный в App Store.</li><li>iPhone или Android-телефон с приложением, которое ты тестируешь, и USB-кабель.</li><li>Для iPhone нужен Apple ID. Подойдёт и бесплатный.</li></ul>
 </section>
 <section id="mac">
 <h3 data-l="en">1. Check the Mac</h3>
 <h3 data-l="ru" lang="ru">1. Проверить Mac</h3>
-<p data-l="en">Xcode tools. This should print a path like /Applications/Xcode.app/…</p>
-<p data-l="ru" lang="ru">Инструменты Xcode. Должен показаться путь вроде /Applications/Xcode.app/…</p>
+<p data-l="en">iPhone work needs the Xcode tools. This command shows whether they are installed. It should print a path like /Applications/Xcode.app/…</p>
+<p data-l="ru" lang="ru">Для работы с iPhone нужны инструменты Xcode. Эта команда показывает, установлены ли они. Она должна вывести путь вида /Applications/Xcode.app/…</p>
 <div class="cmd"><pre tabindex="0">xcode-select -p</pre><button type="button" class="copy"></button></div>
 <p data-l="en">If not, open Xcode once, accept the license, then run:</p>
-<p data-l="ru" lang="ru">Если нет, открой Xcode один раз, прими лицензию и выполни:</p>
+<p data-l="ru" lang="ru">Если путь другой или появилась ошибка, открой Xcode, прими лицензию и выполни команду:</p>
 <div class="cmd"><pre tabindex="0">sudo xcode-select -s /Applications/Xcode.app/Contents/Developer</pre><button type="button" class="copy"></button></div>
-<p data-l="en">Node.js. This should print a version number:</p>
-<p data-l="ru" lang="ru">Node.js. Должен показаться номер версии:</p>
+<p data-l="en">realtap runs on Node.js. If it is installed, this command prints a version number:</p>
+<p data-l="ru" lang="ru">realtap работает на Node.js. Если он установлен, эта команда выведет номер версии:</p>
 <div class="cmd"><pre tabindex="0">node -v</pre><button type="button" class="copy"></button></div>
-<p data-l="en">“command not found”: install the <b>LTS</b> version from <a href="https://nodejs.org" target="_blank" rel="noreferrer">nodejs.org</a>, then reopen Terminal. Then add your Apple ID in <b>Xcode → Settings → Accounts</b>.</p>
-<p data-l="ru" lang="ru">«command not found»: поставь версию <b>LTS</b> с <a href="https://nodejs.org" target="_blank" rel="noreferrer">nodejs.org</a> и открой Terminal заново. Затем добавь Apple ID в <b>Xcode → Settings → Accounts</b>.</p>
+<p data-l="en">“command not found”: install the <b>LTS</b> version from <a href="https://nodejs.org" target="_blank" rel="noreferrer">nodejs.org</a>, then reopen Terminal.</p>
+<p data-l="en">For iPhone you also need an Apple ID: the helper app is signed with it. Add it in <b>Xcode → Settings → Accounts</b>.</p>
+<p data-l="ru" lang="ru">Сообщение «command not found» означает, что Node.js не установлен. Установи версию <b>LTS</b> с сайта <a href="https://nodejs.org" target="_blank" rel="noreferrer">nodejs.org</a> и открой Терминал заново.</p>
+<p data-l="ru" lang="ru">Для iPhone понадобится ещё Apple ID: им подписывается вспомогательное приложение. Добавь его в <b>Xcode → Settings → Accounts</b>.</p>
 </section>
 <section id="iphone">
 <h3 data-l="en">2. Prepare the iPhone</h3>
 <h3 data-l="ru" lang="ru">2. Подготовить iPhone</h3>
-<ol data-l="en"><li>Connect the iPhone with the cable, unlock it, tap <b>Trust</b> on “Trust This Computer?”.</li><li>Open <b>Xcode</b>. If it offers to pair the phone, accept on both. If nothing appears, pair from Terminal with the two commands below (take the Identifier from the first).</li><li>Turn on <b>Settings → Privacy &amp; Security → Developer Mode</b>. The phone restarts; confirm <b>Turn On</b>.</li></ol>
-<ol data-l="ru" lang="ru"><li>Подключи iPhone проводом, разблокируй, на «Доверять этому компьютеру?» нажми <b>Доверять</b>.</li><li>Открой <b>Xcode</b>. Если предложит сопряжение, подтверди там и на телефоне. Если ничего не появилось, сделай сопряжение двумя командами ниже (Identifier — из первой).</li><li>Включи <b>Настройки → Конфиденциальность и безопасность → Режим разработчика</b>. Телефон перезагрузится, подтверди включение.</li></ol>
+<ol data-l="en"><li>Connect the iPhone with the cable, unlock it, tap <b>Trust</b> on “Trust This Computer?”.</li><li>Open <b>Xcode</b>. If it offers to pair the phone, accept on both. If nothing appears, pair from Terminal with the two commands below (take the Identifier from the first).</li><li>Turn on <b>Settings → Privacy &amp; Security → Developer Mode</b>. Without it the iPhone does not run apps installed from Xcode. The phone restarts; confirm <b>Turn On</b>.</li></ol>
+<ol data-l="ru" lang="ru"><li>Подключи iPhone кабелем и разблокируй его. iPhone спросит, доверять ли этому компьютеру. Нажми <b>Доверять</b>, иначе Mac не получит доступ к телефону.</li><li>Открой <b>Xcode</b>. Если он предложит создать пару с iPhone, подтверди это на Mac и на телефоне. Если предложения нет, создай пару двумя командами ниже. Значение Identifier для второй команды возьми из вывода первой.</li><li>Включи <b>Настройки → Конфиденциальность и безопасность → Режим разработчика</b>. Без него iPhone не запускает приложения, установленные из Xcode. Телефон перезагрузится и попросит подтвердить включение.</li></ol>
 <div class="cmd"><pre tabindex="0">xcrun devicectl list devices</pre><button type="button" class="copy"></button></div>
 <div class="cmd"><pre tabindex="0">xcrun devicectl manage pair --device PASTE-IDENTIFIER</pre><button type="button" class="copy"></button></div>
 </section>
@@ -155,39 +163,43 @@ section:target .note{background:var(--card)}
 <h3 data-l="en">3. Install</h3>
 <h3 data-l="ru" lang="ru">3. Установить</h3>
 <ol data-l="en"><li>Open the <b>phone-lab</b> folder in Finder and double-click <b>install.command</b>. If macOS refuses, right-click it, then <b>Open</b>.</li><li>It checks Node.js and installs what is missing: Appium, its drivers, Appium Inspector and the iPhone tools (with Homebrew).</li><li>It asks for the <b>WebDriverAgent bundle ID</b> (the ID of the iPhone helper app). The first time just press <b>Enter</b>, do <a href="#wda">step 4</a>, run install.command again and type the ID.</li><li>At the end <b>Phone Lab</b> appears in the Applications folder in your home folder. That is the app that opens realtap.</li></ol>
-<ol data-l="ru" lang="ru"><li>Открой папку <b>phone-lab</b> в Finder и дважды щёлкни <b>install.command</b>. Если macOS не даёт, нажми правой кнопкой и <b>Открыть</b>.</li><li>Он проверит Node.js и доставит недостающее: Appium, драйверы, Appium Inspector и инструменты для iPhone (через Homebrew).</li><li>Он спросит <b>bundle ID WebDriverAgent</b> (ID приложения-помощника). В первый раз просто нажми <b>Enter</b>, сделай <a href="#wda">шаг 4</a>, запусти install.command снова и введи ID.</li><li>В конце в папке «Программы» в домашней папке появится <b>Phone Lab</b>. Это приложение и открывает realtap.</li></ol>
+<ol data-l="ru" lang="ru"><li>Открой папку <b>phone-lab</b> в Finder и дважды щёлкни файл <b>install.command</b>. Если macOS не разрешает его открыть, щёлкни файл правой кнопкой и выбери <b>Открыть</b>.</li><li>Установщик проверит Node.js и установит всё, чего не хватает: Appium и его драйверы, Appium Inspector и инструменты для iPhone (через Homebrew).</li><li>Установщик попросит <b>bundle ID WebDriverAgent</b>. Это идентификатор вспомогательного приложения для iPhone. При первом запуске его ещё нет, поэтому нажми <b>Enter</b> и выполни <a href="#wda">шаг 4</a>. Затем запусти install.command снова и введи идентификатор.</li><li>Когда установка закончится, в папке «Программы» внутри твоей домашней папки появится приложение <b>Phone Lab</b>. Оно запускает realtap.</li></ol>
 <p data-l="en">Appium install fails with <b>EACCES</b>: run this and start install.command again.</p>
-<p data-l="ru" lang="ru">Установка Appium падает с <b>EACCES</b>: выполни это и снова запусти install.command.</p>
+<p data-l="ru" lang="ru">Если установка Appium завершилась ошибкой <b>EACCES</b>, выполни эту команду и запусти install.command снова.</p>
 <div class="cmd"><pre tabindex="0">sudo chown -R $(whoami) ~/.npm</pre><button type="button" class="copy"></button></div>
 </section>
 <section id="wda">
 <h3 data-l="en">4. The iPhone helper app (WebDriverAgent)</h3>
-<h3 data-l="ru" lang="ru">4. Помощник на iPhone (WebDriverAgent)</h3>
+<h3 data-l="ru" lang="ru">4. Вспомогательное приложение для iPhone (WebDriverAgent)</h3>
 <p data-l="en">It is signed with your Apple ID once. While it works, the phone shows “Automation Running”. Open its project (the installer does this for you):</p>
-<p data-l="ru" lang="ru">Его один раз подписывают своим Apple ID. Пока он работает, на телефоне написано «Automation Running». Открой его проект (установщик делает это сам):</p>
+<p data-l="ru" lang="ru">Через это приложение realtap управляет iPhone. Его нужно один раз подписать своим Apple ID в Xcode. Пока приложение работает, на экране iPhone видна надпись «Automation Running». Установщик открывает проект сам. Открыть его вручную можно командой:</p>
 <div class="cmd"><pre tabindex="0">appium driver run xcuitest open-wda</pre><button type="button" class="copy"></button></div>
 <ol data-l="en"><li>In Xcode click the blue <b>WebDriverAgent</b> project, pick the target <b>WebDriverAgentRunner</b>, open <b>Signing &amp; Capabilities</b>.</li><li>Tick <b>Automatically manage signing</b> and choose your Apple ID as <b>Team</b>.</li><li>Change <b>Bundle Identifier</b> to your own, e.g. <code>com.yourname.WebDriverAgentRunner</code>, and write it down.</li><li>If <b>WebDriverAgentLib</b> shows a signing error, choose the same Team there.</li><li>At the top pick your iPhone as the device and <b>WebDriverAgentRunner</b> as the scheme.</li><li><b>Product → Test</b> (Cmd + U). If the Mac asks for your password for the signing key, enter it and click <b>Always Allow</b>.</li><li>The phone says “Untrusted Developer”: <a href="#untrusted">trust it</a> and run Product → Test again.</li><li>When the phone shows “Automation Running”, click <b>Stop</b> in Xcode. The app stays on the phone.</li></ol>
-<ol data-l="ru" lang="ru"><li>В Xcode нажми синий проект <b>WebDriverAgent</b>, цель <b>WebDriverAgentRunner</b>, вкладку <b>Signing &amp; Capabilities</b>.</li><li>Поставь <b>Automatically manage signing</b>, в <b>Team</b> выбери свой Apple ID.</li><li>Замени <b>Bundle Identifier</b> на свой, например <code>com.yourname.WebDriverAgentRunner</code>, и запиши его.</li><li>Если у <b>WebDriverAgentLib</b> ошибка подписи, выбери там тот же Team.</li><li>Вверху выбери устройством свой iPhone, а схемой <b>WebDriverAgentRunner</b>.</li><li><b>Product → Test</b> (Cmd + U). Если Mac спросит пароль для ключа подписи, введи и нажми <b>Always Allow</b>.</li><li>Телефон пишет «Ненадёжный разработчик»: <a href="#untrusted">доверь</a> и снова Product → Test.</li><li>Когда на телефоне «Automation Running», нажми <b>Stop</b> в Xcode. Приложение останется на телефоне.</li></ol>
+<ol data-l="ru" lang="ru"><li>В Xcode выбери слева синий значок проекта <b>WebDriverAgent</b>, затем цель <b>WebDriverAgentRunner</b> и вкладку <b>Signing &amp; Capabilities</b>.</li><li>Включи <b>Automatically manage signing</b> и выбери свой Apple ID в поле <b>Team</b>.</li><li>Замени <b>Bundle Identifier</b> на свой, например <code>com.yourname.WebDriverAgentRunner</code>, и запиши его: он понадобится установщику.</li><li>Если у цели <b>WebDriverAgentLib</b> показана ошибка подписи, выбери для неё тот же Team.</li><li>Вверху окна выбери схему <b>WebDriverAgentRunner</b> и свой iPhone.</li><li>Запусти <b>Product → Test</b> (Cmd + U). Если Mac попросит пароль для доступа к ключу подписи, введи его и нажми <b>Always Allow</b>.</li><li>На iPhone появится сообщение «Ненадёжный разработчик». <a href="#untrusted">Разреши запуск приложения</a> и снова выбери Product → Test.</li><li>Когда на iPhone появится надпись «Automation Running», нажми <b>Stop</b> в Xcode. Приложение останется на телефоне.</li></ol>
 </section>
 <section id="android">
 <h3 data-l="en">Android</h3>
 <h3 data-l="ru" lang="ru">Android</h3>
 <p data-l="en">No helper app to sign and no 7-day limit.</p>
-<p data-l="ru" lang="ru">Здесь не нужно подписывать помощника и нет срока в 7 дней.</p>
+<p data-l="ru" lang="ru">Для Android не нужно подписывать вспомогательное приложение, и срок его работы не ограничен.</p>
 <ol data-l="en"><li>If install.command asks <b>Set up Android too?</b>, type <code>y</code>.</li><li>On the phone: <b>Settings → About phone</b>, tap <b>Build number</b> 7 times.</li><li>Turn on <b>USB debugging</b> in <b>Developer options</b>. Menu names differ a little between phones.</li><li>Plug in the cable and tap <b>Allow</b> (tick “Always allow from this computer”).</li></ol>
-<ol data-l="ru" lang="ru"><li>Если install.command спросит <b>Set up Android too?</b>, введи <code>y</code>.</li><li>На телефоне: <b>Настройки → О телефоне</b>, 7 раз нажми <b>Номер сборки</b>.</li><li>В разделе <b>Для разработчиков</b> включи <b>Отладку по USB</b>. На разных телефонах пункты называются чуть по-разному.</li><li>Подключи провод и нажми <b>Разрешить</b> (отметь «Всегда разрешать с этого компьютера»).</li></ol>
+<ol data-l="ru" lang="ru"><li>Если install.command спросит <b>Set up Android too?</b>, введи <code>y</code>.</li><li>На телефоне открой <b>Настройки → О телефоне</b> и 7 раз нажми <b>Номер сборки</b>. Так на Android включаются настройки для разработчиков.</li><li>Появится раздел <b>Для разработчиков</b>. Включи в нём <b>Отладку по USB</b>: через неё Mac управляет телефоном. На разных телефонах названия пунктов могут немного отличаться.</li><li>Подключи телефон кабелем, отметь «Всегда разрешать с этого компьютера» и нажми <b>Разрешить</b>.</li></ol>
 </section>
 <h2 data-l="en">Using realtap</h2>
 <h2 data-l="ru" lang="ru">Как пользоваться</h2>
 <section id="session">
 <h3 data-l="en">A session, step by step</h3>
-<h3 data-l="ru" lang="ru">Сеанс по шагам</h3>
-<ol data-l="en"><li>Open the app. It is still called <b>Phone Lab</b> in your Applications folder. Chrome opens the realtap page. There is no Start button.</li><li>Plug in the phone with a cable and unlock it. On the left pick the phone. Wait until its screen shows up.</li><li>Let the AI work. On the right you see what it does; errors of the app are shown in red.</li><li>Need to do something yourself, for example enter a password? Press <b>Take control</b>. The AI waits. Click to tap; drag, or scroll with the wheel or two fingers, to swipe; hold the button still for a moment and then move to drag an icon or a slider; type on your keyboard; <b>Home</b> and, on Android, <b>Back</b> are above the screen. Then press <b>Give back</b>. On Android, pasted text and anything but English letters, digits and common symbols go through the phone’s clipboard and stay there: do not paste passwords, type them.</li><li>Done with a phone? Press <b>Disconnect</b>. This also ends the AI’s session on that phone. <b>Connect</b>, or plugging the cable in again, brings it back.</li><li>Done for the day? Press <b>Quit</b>. Closing the tab alone does not stop realtap.</li></ol>
-<ol data-l="ru" lang="ru"><li>Открой приложение. В папке «Программы» оно пока называется <b>Phone Lab</b>. Chrome откроет страницу realtap. Кнопки «Старт» нет.</li><li>Подключи телефон проводом и разблокируй. Слева выбери телефон. Дождись его экрана.</li><li>Пусть ИИ работает. Справа видно, что он делает; ошибки приложения выделены красным.</li><li>Нужно что-то сделать самому, например ввести пароль? Нажми <b>Взять управление</b>. ИИ подождёт. Клик нажимает; протягивание, колесо или два пальца листают; чтобы перетащить значок или ползунок, нажми, подержи на месте и веди; печатать можно на клавиатуре; <b>Домой</b> и, на Android, <b>Назад</b> — над экраном. Потом нажми <b>Вернуть управление</b>. На Android вставленный текст и всё, кроме английских букв, цифр и обычных знаков, проходит через буфер обмена телефона и остаётся в нём: пароли не вставляй, а набирай.</li><li>Закончил с телефоном? Нажми <b>Отключить</b>. Сессия ИИ на этом телефоне тоже закроется. <b>Подключить</b> или повторное подключение провода вернёт его.</li><li>Всё на сегодня? Нажми <b>Выйти</b>. Если просто закрыть вкладку, realtap продолжит работать.</li></ol>
+<h3 data-l="ru" lang="ru">Работа по шагам</h3>
+<ol data-l="en"><li>Open the app. It is still called <b>Phone Lab</b> in your Applications folder. Chrome opens the realtap page. There is no Start button.</li><li>Plug in the phone with a cable and unlock it. On the left pick the phone. Wait until its screen shows up.</li><li>Let the AI work. On the right you see what it does; errors of the app are shown in red.</li><li>If you need to do something yourself, for example enter a password, press <b>Take control</b>. The AI waits. When you are done, press <b>Give back</b>.</li><li>When you are done with one phone, press the round power button next to its name. realtap lets this phone go, and the AI’s session on it ends. The phone itself stays on. To connect it again, press the same button.</li><li>At the end of the day press <b>Turn off</b> at the bottom left. It lets all phones go. If you only close the tab, realtap keeps running.</li></ol>
+<ol data-l="ru" lang="ru"><li>Открой приложение <b>Phone Lab</b> из папки «Программы» (пока оно называется так). В Chrome откроется страница realtap. Отдельно ничего запускать не нужно.</li><li>Подключи телефон кабелем, разблокируй его и выбери в списке слева. Через несколько секунд появится его экран.</li><li>Дай задание ИИ. Справа видно каждое его действие. Ошибки приложения выделены красным.</li><li>Если нужно сделать что-то самому, например ввести пароль, нажми <b>Взять управление</b>. ИИ будет ждать. Когда закончишь, нажми <b>Вернуть управление</b>.</li><li>Чтобы закончить работу с одним телефоном, нажми круглую кнопку питания рядом с его названием. realtap отключится от этого телефона, и сессия ИИ на нём завершится. Сам телефон останется включённым. Чтобы подключить его снова, нажми ту же кнопку.</li><li>В конце работы нажми <b>Выключить</b> внизу слева. Тогда отключатся все телефоны. Если просто закрыть вкладку, realtap продолжит работать.</li></ol>
+<h4 data-l="en">How to control the phone</h4>
+<h4 data-l="ru" lang="ru">Как управлять телефоном</h4>
+<ul data-l="en"><li>Click to tap.</li><li>Drag with the mouse, turn the wheel or use two fingers on the trackpad to swipe.</li><li>To move an icon or a slider, press the mouse button, hold it still for a moment and then drag.</li><li>Type on the keyboard of the Mac.</li><li>The buttons <b>Home</b> and, on Android, <b>Back</b> are above the screen.</li><li>Do not paste passwords on Android, type them. Pasted text, and any characters except English letters, digits and common symbols, go through the clipboard of the phone and stay there.</li></ul>
+<ul data-l="ru" lang="ru"><li>Щелчок мышью работает как нажатие.</li><li>Чтобы пролистать экран, проведи по нему мышью с нажатой кнопкой, покрути колесо или проведи двумя пальцами по трекпаду.</li><li>Чтобы передвинуть значок или ползунок, нажми на него, задержи мышь на мгновение и затем веди.</li><li>Текст можно набирать на клавиатуре Mac.</li><li>Кнопка <b>Домой</b> находится над экраном телефона. Для Android там есть и кнопка <b>Назад</b>.</li><li>На Android вставленный текст проходит через буфер обмена телефона и остаётся в нём. То же происходит с любыми символами, кроме английских букв, цифр и обычных знаков. Поэтому пароль безопаснее набрать вручную, чем вставить.</li></ul>
 <p data-l="en"><b>Elements</b> (next to <b>Screen</b>) opens Appium Inspector for the current session: the tree of buttons and fields on the screen.</p>
-<p data-l="ru" lang="ru"><b>Элементы</b> (рядом с <b>Экраном</b>) открывает Appium Inspector для текущей сессии: дерево кнопок и полей на экране.</p>
-<p class="note" data-l="en"><b>Safety.</b> While realtap runs, the phone can be controlled from this Mac. Quit it when you are done. On a work phone, stay inside the app you test.</p>
-<p class="note" data-l="ru" lang="ru"><b>Безопасность.</b> Пока realtap работает, телефоном можно управлять с этого Mac. Выходи после работы. На рабочем телефоне не уходи из тестируемого приложения.</p>
+<p data-l="ru" lang="ru">Вкладка <b>Элементы</b> рядом с вкладкой <b>Экран</b> открывает Appium Inspector. В нём видно, из каких кнопок, полей и текстов состоит экран приложения.</p>
+<p class="note" data-l="en"><b>Safety.</b> While realtap is running, programs on this Mac, including the AI, can control the connected phone. To close this access after work, press <b>Turn off</b>. The AI sees everything that is open on the screen, so on a work phone it is better to give it tasks only in the app you test.</p>
+<p class="note" data-l="ru" lang="ru"><b>Безопасность.</b> Пока realtap запущен, программы на этом Mac, в том числе ИИ, могут управлять подключённым телефоном. Чтобы закрыть этот доступ после работы, нажми <b>Выключить</b>. ИИ видит всё, что открыто на экране, поэтому на рабочем телефоне лучше давать ему задания только в тестируемом приложении.</p>
 </section>
 <section id="ai">
 <h3 data-l="en">Connect an AI</h3>
@@ -195,10 +207,10 @@ section:target .note{background:var(--card)}
 <h4 data-l="en">Connect an AI with MCP</h4>
 <h4 data-l="ru" lang="ru">Подключить ИИ через MCP</h4>
 <p data-l="en">The easiest way: the AI gets ready tools (look at the screen, tap, type, swipe, read logs, save evidence). For Claude Code, run this once:</p>
-<p data-l="ru" lang="ru">Самый простой способ: ИИ получает готовые инструменты (посмотреть экран, нажать, напечатать, пролистать, прочитать логи, сохранить находку). Для Claude Code выполни один раз:</p>
+<p data-l="ru" lang="ru">Это самый простой способ. ИИ получает готовые команды: посмотреть на экран, нажать, ввести текст, пролистать, прочитать логи, сохранить скриншот и логи. Чтобы подключить Claude Code, один раз выполни команду:</p>
 <div class="cmd"><pre tabindex="0">claude mcp add --transport http --scope user realtap http://localhost:4800/mcp</pre><button type="button" class="copy"></button></div>
 <p data-l="en">Other apps that take a server address (Cursor, Codex and so on) need the URL <code>http://localhost:4800/mcp</code>. In JSON settings:</p>
-<p data-l="ru" lang="ru">Другим программам, которые принимают адрес сервера (Cursor, Codex и другие), нужен URL <code>http://localhost:4800/mcp</code>. В настройках в формате JSON:</p>
+<p data-l="ru" lang="ru">В других программах, например Cursor или Codex, укажи адрес MCP-сервера <code>http://localhost:4800/mcp</code>. Если настройки хранятся в формате JSON, добавь в них:</p>
 <div class="cmd"><pre tabindex="0">{
   "mcpServers": {
     "realtap": {
@@ -208,20 +220,20 @@ section:target .note{background:var(--card)}
   }
 }</pre><button type="button" class="copy"></button></div>
 <p data-l="en">realtap must be running. While you have the control, the AI can look but not touch.</p>
-<p data-l="ru" lang="ru">realtap должен быть запущен. Пока управление у тебя, ИИ может смотреть, но не трогать.</p>
-<ul data-l="en"><li>The AI taps and types only into an element whose whole name it gives. With a part of a name it gets the list of candidates.</li><li>The AI sees what ordinary fields hold (the first 60 characters) and every text on the screen. Of a password field it sees only the length. realtap does not write down what was typed: in the feed, in its notes and errors, and in the logs that the AI reads, a typed text is shown as …. The app under test may write it into the log of the phone itself. Those lines stay in the log files as the app wrote them, and in the answers to the AI a text is replaced only where it is found whole: that is not a promise. A screenshot shows the screen as it is.</li><li>If the phone did not answer an action, the AI is told that it may have been done and to look before it repeats it.</li></ul>
-<ul data-l="ru" lang="ru"><li>ИИ нажимает и печатает только в элемент, чьё имя назвал целиком. На часть имени он получает список кандидатов.</li><li>ИИ видит содержимое обычных полей (первые 60 символов) и все тексты на экране. У поля пароля видна только длина. realtap не записывает то, что печатали: в ленте действий, в своих заметках и ошибках и в логах, которые читает ИИ, напечатанный текст заменяется на …. Само тестируемое приложение может записать его в лог телефона. В файлах лога такие строки остаются так, как их написало приложение, а в ответах ИИ текст заменяется только там, где найден целиком: это не гарантия. Скриншот показывает экран как есть.</li><li>Если телефон не ответил на действие, ИИ получает сообщение, что оно могло выполниться и перед повтором надо посмотреть на экран.</li></ul>
+<p data-l="ru" lang="ru">Во время работы ИИ realtap должен быть запущен. Пока телефоном управляешь ты, ИИ видит экран, но не может ничего нажать или ввести.</p>
+<ul data-l="en"><li>When the AI taps an element by its name, it must give the whole name. With a part of a name realtap taps nothing and returns the list of candidates. The AI can also tap a point of the screen.</li><li>The AI sees what ordinary fields hold (the first 60 characters) and every text on the screen. Of a password field it sees only the length. realtap does not write down what was typed: in the feed, in its notes and errors, and in the logs that the AI reads, a typed text is shown as …. The app under test may write it into the log of the phone itself. Those lines stay in the log files as the app wrote them, and in the answers to the AI a text is replaced only where it is found whole: that is not a promise. A screenshot shows the screen as it is.</li><li>If the phone did not answer an action, the AI is told that it may have been done and to look before it repeats it.</li></ul>
+<ul data-l="ru" lang="ru"><li>Когда ИИ нажимает на элемент по названию, он должен указать его полностью. Если указана лишь часть, realtap ничего не нажимает и возвращает список подходящих элементов. Ещё ИИ может нажать на любую точку экрана.</li><li>ИИ видит все тексты на экране и первые 60 символов в обычных полях. У поля с паролем ему видна только длина.</li><li>realtap не записывает введённый текст. В списке действий, в сообщениях realtap и в логах, которые читает ИИ, вместо него стоит «…».</li><li>Тестируемое приложение может само записать введённый текст в лог телефона. В файлах лога такие строки сохраняются без изменений. В ответах ИИ realtap скрывает введённый текст, если находит его целиком, но полностью это не гарантируется.</li><li>На скриншоте экран виден как есть, со всеми данными.</li><li>Если телефон не ответил на команду, ИИ получает предупреждение: действие могло выполниться, поэтому перед повтором нужно проверить экран.</li></ul>
 <h4 data-l="en">Appium, without MCP</h4>
-<h4 data-l="ru" lang="ru">Appium, без MCP</h4>
+<h4 data-l="ru" lang="ru">Подключить через Appium, без MCP</h4>
 <p data-l="en">The AI (or any test script) talks to realtap as to a normal Appium server on this Mac:</p>
-<p data-l="ru" lang="ru">ИИ (или любой тестовый скрипт) работает с realtap как с обычным сервером Appium на этом Mac:</p>
+<p data-l="ru" lang="ru">ИИ или тестовый скрипт может работать с realtap как с обычным сервером Appium. Адрес сервера:</p>
 <div class="cmd"><pre tabindex="0">http://127.0.0.1:4723</pre><button type="button" class="copy"></button></div>
 <p data-l="en">Give it this address and the capabilities of your phone. Replace the <code>PASTE-…</code> value with your phone’s ID.</p>
-<p data-l="ru" lang="ru">Дай ему этот адрес и capabilities своего телефона. Вместо <code>PASTE-…</code> подставь ID телефона.</p>
+<p data-l="ru" lang="ru">Укажи этот адрес и параметры запуска (capabilities) для своего телефона. Вместо значения <code>PASTE-…</code> подставь идентификатор телефона.</p>
 <h4 data-l="en">iPhone</h4>
 <h4 data-l="ru" lang="ru">iPhone</h4>
 <p data-l="en">ID of the iPhone:</p>
-<p data-l="ru" lang="ru">ID айфона:</p>
+<p data-l="ru" lang="ru">Узнать идентификатор iPhone:</p>
 <div class="cmd"><pre tabindex="0">idevice_id -l</pre><button type="button" class="copy"></button></div>
 <div class="cmd"><pre tabindex="0">{
   "platformName": "iOS",
@@ -236,7 +248,7 @@ section:target .note{background:var(--card)}
 <h4 data-l="en">Android</h4>
 <h4 data-l="ru" lang="ru">Android</h4>
 <p data-l="en">ID (serial) of the phone:</p>
-<p data-l="ru" lang="ru">ID (серийный номер) телефона:</p>
+<p data-l="ru" lang="ru">Узнать идентификатор (серийный номер) телефона:</p>
 <div class="cmd"><pre tabindex="0">adb devices</pre><button type="button" class="copy"></button></div>
 <div class="cmd"><pre tabindex="0">{
   "platformName": "Android",
@@ -248,92 +260,94 @@ section:target .note{background:var(--card)}
   "appium:uiautomator2ServerInstallTimeout": 120000
 }</pre><button type="button" class="copy"></button></div>
 <p data-l="en">While you are in control, the AI’s actions get the answer “The user took control of the phone. Wait and try again.” It can still look at the screen.</p>
-<p data-l="ru" lang="ru">Пока управляешь ты, на действия ИИ приходит ответ «The user took control of the phone. Wait and try again.». Смотреть на экран он может.</p>
+<p data-l="ru" lang="ru">Пока телефоном управляешь ты, на каждое действие ИИ получает ответ «The user took control of the phone. Wait and try again.». Смотреть на экран он может.</p>
 <p data-l="en">The AI may also say what it is doing; the line is highlighted on the right (plain text, up to 200 characters):</p>
-<p data-l="ru" lang="ru">ИИ может и писать, чем занят: строка подсветится справа (обычный текст, до 200 символов):</p>
+<p data-l="ru" lang="ru">ИИ может сообщать, чем он сейчас занят. Сообщение появится в списке действий справа. Это обычный текст длиной до 200 символов:</p>
 <div class="cmd"><pre tabindex="0">curl -X POST -H "X-Phone-Lab: 1" -d '{"text":"Checking the order screen"}' http://127.0.0.1:4800/api/note</pre><button type="button" class="copy"></button></div>
 </section>
 <section id="logs">
 <h3 data-l="en">Logs</h3>
 <h3 data-l="ru" lang="ru">Логи</h3>
-<ul data-l="en"><li><b>Show logs</b> at the bottom of the page opens two panels: the phone log and the Appium log. <b>Hide logs</b> closes them.</li><li><b>Errors</b> shows crashes and errors from the whole phone, not only from your app. <b>Whole app</b> shows everything the app on the screen writes, and on iPhone also crash reports.</li><li>For iPhone the list at the top of the left panel also has the connection log and the renewal log.</li><li><b>Save log</b> puts the full technical log into a folder in Downloads: a short summary, what the AI did, the log of the apps that were open (<code>phone-app.log</code>), Appium and connection logs, a picture of the screen if possible, and the very big full phone log. You can give the folder to an AI to analyse: the summary says in which order to read.</li><li><b>Save for a bug report</b> under an error does the same for the time around it: 2 minutes before and 1 minute after.</li><li><b>Screenshot</b> saves a picture of the screen. <b>Today’s files</b> on the left open the folders.</li></ul>
-<ul data-l="ru" lang="ru"><li><b>Показать логи</b> внизу страницы открывает две панели: лог телефона и лог Appium. <b>Скрыть логи</b> закрывает их.</li><li><b>Ошибки</b> — падения и ошибки со всего телефона, не только твоего приложения. <b>Всё приложение</b> — всё, что пишет приложение на экране, а на iPhone ещё и отчёты о падениях.</li><li>Для iPhone в списке вверху левой панели есть ещё лог связи и лог продления.</li><li><b>Сохранить лог</b> кладёт в «Загрузки» папку с полным техническим логом: краткая сводка, действия ИИ, лог открытых приложений (<code>phone-app.log</code>), логи Appium и связи, если получится, снимок экрана и очень большой полный лог телефона. Папку можно отдать ИИ на разбор: в сводке сказано, в каком порядке читать.</li><li><b>Сохранить для баг-репорта</b> под ошибкой делает то же для времени вокруг неё: 2 минуты до и 1 минута после.</li><li><b>Скриншот</b> сохраняет картинку экрана. <b>Файлы за сегодня</b> слева открывают папки.</li></ul>
+<ul data-l="en"><li><b>Show logs</b> at the bottom of the page opens two panels: the phone log and the Appium log. <b>Hide logs</b> closes them.</li><li><b>Errors</b> shows crashes and errors from the whole phone, not only from your app. <b>Whole app</b> shows everything the app on the screen writes, and on iPhone also crash reports.</li><li>For iPhone the list at the top of the left panel also has the connection log and the renewal log.</li><li><b>Save log</b> makes a folder in Downloads with the logs, the list of actions and a picture of the screen. The file <code>summary.md</code> says what is in the folder and in which order to read it. You can give the folder to a developer or an AI.</li><li>What goes into that folder is chosen in <b>Settings</b>. <b>Errors only</b>: the records from 2 minutes before each error in the list of actions to 1 minute after it, or of the last 3 minutes if there were no errors. <b>Full log</b>: also everything the phone has recorded recently, up to 250 MB.</li><li>The phone log on the Mac takes up to 250 MB. When there is no more room, the oldest records are deleted, so those around an old error may be gone. With <b>Errors only</b>, <code>summary.md</code> says from what time the phone log is kept.</li><li><b>Save for a bug report</b> next to an error saves the records around that error only.</li><li><b>Screenshot</b> saves a picture of the screen. The button under <b>Today’s files</b> on the left opens the folder of the phone you have chosen. Everything saved from it today is there.</li></ul>
+<ul data-l="ru" lang="ru"><li>Кнопка <b>Показать логи</b> внизу страницы открывает две панели: лог телефона и лог Appium. Закрыть их можно кнопкой <b>Скрыть логи</b>.</li><li>В логе телефона можно выбрать, что показывать. <b>Ошибки</b>: сбои и ошибки всех программ телефона. <b>Всё приложение</b>: все записи приложения, которое открыто на экране, а на iPhone ещё и отчёты о сбоях.</li><li>Для iPhone в списке над левой панелью есть ещё два лога: связи с телефоном и продления подписи.</li><li>Кнопка <b>Сохранить лог</b> создаёт в «Загрузках» папку с логами, списком действий и снимком экрана. Файл <code>summary.md</code> описывает содержимое папки и порядок чтения. Папку можно передать разработчику или ИИ.</li><li>Что попадёт в эту папку, выбирается в <b>Настройках</b>. <b>Только ошибки</b>: записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё, а если ошибок не было, за последние 3 минуты. <b>Полный лог</b>: ещё и все записи телефона за последнее время, до 250 МБ.</li><li>Лог телефона занимает на Mac не больше 250 МБ. Когда место заканчивается, самые старые записи удаляются, поэтому записи вокруг давней ошибки могли не сохраниться. В режиме <b>Только ошибки</b> файл <code>summary.md</code> показывает, с какого времени есть лог телефона.</li><li>Кнопка <b>Сохранить для баг-репорта</b> рядом с ошибкой сохраняет записи только вокруг этой ошибки.</li><li>Кнопка <b>Скриншот</b> сохраняет снимок экрана.</li><li>Кнопка в разделе <b>Файлы за сегодня</b> слева открывает папку выбранного телефона. В ней лежит всё, что сохранено с него за сегодня.</li></ul>
 <p class="note" data-l="en">Logs can contain personal data from the phone: names, messages, addresses. realtap does not write down what was typed, but the app under test may. Look through the files, also for passwords, before you give them to anyone.</p>
-<p class="note" data-l="ru" lang="ru">В логах могут быть личные данные с телефона: имена, сообщения, адреса. realtap не записывает то, что печатали, но тестируемое приложение может. Просмотри файлы, в том числе на пароли, прежде чем кому-то отдавать.</p>
+<p class="note" data-l="ru" lang="ru">В логах могут быть личные данные с телефона: имена, сообщения, адреса. realtap не записывает введённый текст, но это может сделать тестируемое приложение. Прежде чем передавать файлы, проверь, нет ли в них личных данных и паролей.</p>
 </section>
 <h2 data-l="en">Problems and fixes</h2>
 <h2 data-l="ru" lang="ru">Проблемы и решения</h2>
 <section id="not-seen">
 <h3 data-l="en">The phone is not seen</h3>
 <h3 data-l="ru" lang="ru">Телефон не виден</h3>
-<ul data-l="en"><li>Unplug the cable and plug it in again. Unlock the phone.</li><li>Try another cable or port. A charge-only cable does not work.</li><li>iPhone: on “Trust This Computer?” tap <b>Trust</b> and enter the passcode.</li><li>Android: turn on USB debugging (see <a href="#android">Android</a>) and tap <b>Allow</b> on the phone.</li><li>Wait about 10 seconds: the list on the left updates by itself.</li></ul>
-<ul data-l="ru" lang="ru"><li>Вынь провод и вставь снова. Разблокируй телефон.</li><li>Попробуй другой провод или порт. Провод «только для зарядки» не подойдёт.</li><li>iPhone: на вопрос «Доверять этому компьютеру?» нажми <b>Доверять</b> и введи код.</li><li>Android: включи отладку по USB (см. <a href="#android">Android</a>) и нажми на телефоне <b>Разрешить</b>.</li><li>Подожди секунд 10: список слева обновляется сам.</li></ul>
+<ul data-l="en"><li>Most often it is the cable. Unplug it, plug it in again and unlock the phone. The list on the left updates by itself in about 10 seconds.</li><li>Some cables only charge the phone and carry no data. Try another cable or port.</li><li>An iPhone is not seen until it trusts this Mac. When it asks “Trust This Computer?”, tap <b>Trust</b> and enter the passcode.</li><li>An Android phone is not seen while USB debugging is off. The <a href="#android">Android</a> section shows how to turn it on. The phone then asks whether to allow this Mac. Tap <b>Allow</b>.</li></ul>
+<ul data-l="ru" lang="ru"><li>Чаще всего дело в кабеле. Отсоедини его, подключи снова и разблокируй телефон. Список слева обновится сам примерно через 10 секунд.</li><li>Некоторые кабели только заряжают телефон и не передают данные. Попробуй другой кабель или другой порт.</li><li>iPhone не виден, пока он не доверяет этому Mac. Когда на нём появится вопрос «Доверять этому компьютеру?», нажми <b>Доверять</b> и введи код-пароль.</li><li>Android-телефон не виден, пока на нём выключена отладка по USB. Как её включить, написано в разделе <a href="#android">Android</a>. После этого телефон спросит, можно ли этому Mac подключаться. Нажми <b>Разрешить</b>.</li></ul>
 </section>
 <section id="not-connecting">
 <h3 data-l="en">The phone is seen but does not connect</h3>
 <h3 data-l="ru" lang="ru">Телефон виден, но не подключается</h3>
-<ul data-l="en"><li>Keep it unlocked. iPhone: enter the passcode if it asks.</li><li>Read the reason in place of the screen and press <b>Retry</b>. For iPhone, realtap also tries again by itself.</li><li>It says <b>Disconnected</b>: press <b>Connect</b>.</li><li>iPhone: check <a href="#dev-mode">Developer Mode</a>, <a href="#untrusted">trust</a> and the <a href="#expired">7-day limit</a>.</li><li>It asks to run <b>install.command</b>: run it, then open realtap again (the installer closes a running one).</li></ul>
-<ul data-l="ru" lang="ru"><li>Не блокируй его. iPhone: введи код, если спросит.</li><li>Прочитай причину на месте экрана и нажми <b>Повторить</b>. С iPhone realtap пробует снова и сам.</li><li>Написано <b>Отключён</b>: нажми <b>Подключить</b>.</li><li>iPhone: проверь <a href="#dev-mode">режим разработчика</a>, <a href="#untrusted">доверие</a> и <a href="#expired">срок в 7 дней</a>.</li><li>Просит запустить <b>install.command</b>: запусти, потом снова открой realtap (установщик закрывает работающий).</li></ul>
+<ul data-l="en"><li>realtap shows the reason where the screen of the phone usually is. Once it is fixed, press <b>Retry</b>. For iPhone, realtap also tries again by itself.</li><li>A locked phone may not connect. Unlock it and enter the passcode if it asks.</li><li><b>Disconnected</b> means that realtap is not using this phone now. To use it again, press <b>Connect</b> or the power button next to its name.</li><li>An iPhone needs three things to connect: <a href="#dev-mode">Developer Mode</a> is on, the helper app is <a href="#untrusted">allowed to run</a>, and its <a href="#expired">signature</a> has not expired.</li><li>If realtap asks to run <b>install.command</b>, the Mac lacks a program it needs or the setup is not finished. Run the file, then open realtap again: the installer closes it and does not open it again.</li></ul>
+<ul data-l="ru" lang="ru"><li>realtap показывает причину там, где обычно виден экран телефона. Когда она устранена, нажми <b>Повторить</b>. К iPhone realtap пробует подключиться и сам.</li><li>Заблокированный телефон может не подключиться. Разблокируй его и введи код-пароль, если он потребуется.</li><li>Надпись <b>Отключён</b> означает, что realtap сейчас не использует этот телефон. Чтобы вернуть его в работу, нажми <b>Подключить</b> или кнопку питания рядом с его названием.</li><li>Для подключения iPhone нужны три условия: включён <a href="#dev-mode">режим разработчика</a>, вспомогательному приложению <a href="#untrusted">разрешён запуск</a>, и его <a href="#expired">подпись</a> не истекла.</li><li>Если realtap просит запустить <b>install.command</b>, значит, на Mac не хватает нужной программы или настройка не закончена. Запусти этот файл, а затем снова открой realtap: установщик закрывает его и сам не открывает.</li></ul>
 </section>
 <section id="expired">
-<h3 data-l="en">It worked yesterday, not today (iPhone)</h3>
-<h3 data-l="ru" lang="ru">Вчера работало, сегодня нет (iPhone)</h3>
-<ul data-l="en"><li>realtap puts a small helper app on the iPhone; it does the taps. With a free Apple ID its signature lasts <b>7 days</b>.</li><li>Keep the iPhone on the cable and unlocked and press <b>Renew</b>. It takes 1–3 minutes. The button is always there: on the left, under <b>State</b>, next to <b>iPhone signature</b>. The lamp turns yellow when 2 days or less are left, and red when the signature has expired.</li><li>If realtap says that the date did not move, Apple gave no new signature yet: renew again after the old one runs out.</li><li>Renewing does not work: unlock the iPhone, check the cable and the internet and press <b>Renew</b> again. If that does not help, press <b>Open in Xcode</b> in the message and repeat <a href="#wda">step 4</a>.</li></ul>
-<ul data-l="ru" lang="ru"><li>realtap ставит на iPhone маленькое приложение-помощник, оно и нажимает. С бесплатным Apple ID его подпись действует <b>7 дней</b>.</li><li>iPhone на проводе и разблокирован — нажми <b>Продлить</b>. Это 1–3 минуты. Кнопка есть всегда: слева, в разделе <b>Состояние</b>, рядом с <b>Подпись iPhone</b>. Лампочка желтеет, когда осталось 2 дня или меньше, и краснеет, когда подпись истекла.</li><li>Если realtap пишет, что дата не сдвинулась, Apple пока не дала новую подпись: продли ещё раз, когда старая закончится.</li><li>Не получается: разблокируй iPhone, проверь провод и интернет и нажми <b>Продлить</b> ещё раз. Не помогло: нажми <b>Открыть в Xcode</b> в сообщении и повтори <a href="#wda">шаг 4</a>.</li></ul>
+<h3 data-l="en">The iPhone stopped connecting: the signature expired</h3>
+<h3 data-l="ru" lang="ru">iPhone перестал подключаться: закончилась подпись</h3>
+<ul data-l="en"><li>realtap puts a small helper app on the iPhone; it does the taps. With a free Apple ID its signature lasts <b>7 days</b>.</li><li>Keep the iPhone on the cable and unlocked and press <b>Renew</b>. It takes from a few seconds to 3 minutes. The button is always there: on the left, under <b>State</b>, next to <b>iPhone signature</b>. The lamp turns yellow when 2 days or less are left, and red when the signature has expired.</li><li>If realtap says that the date did not move, Apple gave no new signature yet: renew again after the old one runs out.</li><li>Renewing does not work: unlock the iPhone, check the cable and the internet and press <b>Renew</b> again. If that does not help, press <b>Open in Xcode</b> in the message and repeat <a href="#wda">step 4</a>.</li></ul>
+<ul data-l="ru" lang="ru"><li>Чтобы управлять iPhone, realtap устанавливает на него вспомогательное приложение. С бесплатным Apple ID оно работает <b>7 дней</b>, после этого подпись нужно продлить.</li><li>Подключи iPhone кабелем, разблокируй его и нажми <b>Продлить</b> слева, в разделе <b>Состояние</b>. Продление занимает от нескольких секунд до 3 минут.</li><li>Индикатор подписи становится жёлтым, когда осталось 2 дня или меньше, и красным, когда срок истёк.</li><li>Если продлить не получилось, проверь кабель и интернет, разблокируй iPhone и попробуй ещё раз. Если это не помогло, нажми в сообщении <b>Открыть в Xcode</b> и повтори <a href="#wda">шаг 4</a>.</li><li>Если realtap сообщает, что дата не изменилась, Apple пока не выдала новую подпись. Продли её ещё раз, когда закончится старая.</li></ul>
 </section>
 <section id="untrusted">
 <h3 data-l="en">“Untrusted Developer” on the iPhone</h3>
 <h3 data-l="ru" lang="ru">«Ненадёжный разработчик» на iPhone</h3>
-<ul data-l="en"><li>On the iPhone open <b>Settings → General → VPN &amp; Device Management</b>, tap your Apple ID, then <b>Trust</b>.</li><li>Then press <b>Retry</b> in realtap.</li></ul>
-<ul data-l="ru" lang="ru"><li>На iPhone открой <b>Настройки → Основные → VPN и управление устройством</b>, нажми на свой Apple ID и <b>Доверять</b>.</li><li>Потом нажми <b>Повторить</b> в realtap.</li></ul>
+<ul data-l="en"><li>An iPhone does not run apps of unknown developers until you allow it. The helper app is signed with your Apple ID, so that is the one to allow.</li><li>On the iPhone open <b>Settings → General → VPN &amp; Device Management</b>, tap your Apple ID, then <b>Trust</b>.</li><li>Then press <b>Retry</b> in realtap.</li></ul>
+<ul data-l="ru" lang="ru"><li>iPhone не запускает приложения неизвестных разработчиков, пока ты этого не разрешишь. Вспомогательное приложение подписано твоим Apple ID, поэтому разрешение нужно дать ему.</li><li>На iPhone открой <b>Настройки → Основные → VPN и управление устройством</b>, выбери свой Apple ID и нажми <b>Доверять</b>.</li><li>Затем нажми <b>Повторить</b> в realtap.</li></ul>
 </section>
 <section id="dev-mode">
 <h3 data-l="en">No Developer Mode in Settings (iPhone)</h3>
 <h3 data-l="ru" lang="ru">Нет режима разработчика в настройках (iPhone)</h3>
 <ul data-l="en"><li>It is at <b>Settings → Privacy &amp; Security → Developer Mode</b>.</li><li>It appears only after the iPhone trusts the Mac and is paired with Xcode (<a href="#iphone">step 2</a>).</li><li>Keep the cable in and Xcode open, wait a minute, close Settings completely and open it again.</li></ul>
-<ul data-l="ru" lang="ru"><li>Он здесь: <b>Настройки → Конфиденциальность и безопасность → Режим разработчика</b>.</li><li>Он появляется только после того, как iPhone доверяет Mac и сопряжён с Xcode (<a href="#iphone">шаг 2</a>).</li><li>Не вынимай провод, держи Xcode открытым, подожди минуту, полностью закрой «Настройки» и открой снова.</li></ul>
+<ul data-l="ru" lang="ru"><li>Переключатель находится в разделе <b>Настройки → Конфиденциальность и безопасность → Режим разработчика</b>.</li><li>Он появляется только после того, как iPhone начал доверять этому Mac и создал пару с Xcode (<a href="#iphone">шаг 2</a>).</li><li>Если переключателя нет, оставь iPhone подключённым, а Xcode открытым и подожди минуту. Затем полностью закрой «Настройки» на iPhone и открой их снова.</li></ul>
 </section>
 <section id="screen-off">
 <h3 data-l="en">The screen turns off</h3>
-<h3 data-l="ru" lang="ru">Экран гаснет</h3>
-<ul data-l="en"><li>iPhone: <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b>.</li><li>Android: <b>Developer options → Stay awake</b> (the screen stays on while charging).</li><li>Turn it back when you are done.</li></ul>
-<ul data-l="ru" lang="ru"><li>iPhone: <b>Настройки → Экран и яркость → Автоблокировка → Никогда</b>.</li><li>Android: <b>Для разработчиков → Не выключать экран</b> (пока идёт зарядка).</li><li>После тестов верни как было.</li></ul>
+<h3 data-l="ru" lang="ru">Экран телефона гаснет</h3>
+<ul data-l="en"><li>When the screen turns off, the phone locks and stops following commands. You can prevent this while you test.</li><li>iPhone: <b>Settings → Display &amp; Brightness → Auto-Lock → Never</b>.</li><li>Android: <b>Developer options → Stay awake</b> (the screen stays on while charging).</li><li>Turn it back afterwards, so that the phone locks by itself again.</li></ul>
+<ul data-l="ru" lang="ru"><li>Когда экран гаснет, телефон блокируется и перестаёт выполнять команды. На время тестирования это можно отключить.</li><li>На iPhone нужно выбрать <b>Настройки → Экран и яркость → Автоблокировка → Никогда</b>.</li><li>На Android включи <b>Для разработчиков → Не выключать экран</b>. Тогда экран не гаснет, пока телефон заряжается.</li><li>После тестирования верни прежние настройки, чтобы телефон снова блокировался сам.</li></ul>
 </section>
 <section id="frozen">
 <h3 data-l="en">The picture is frozen or black</h3>
-<h3 data-l="ru" lang="ru">Картинка зависла или чёрная</h3>
-<ul data-l="en"><li>Unlock the phone. Press <b>Retry</b> if you see it, or reload the page.</li><li>Some apps, for example banking apps, forbid screen capture. Then the picture is black. This is how the app protects itself.</li><li>Unplug the cable and plug it in again.</li></ul>
-<ul data-l="ru" lang="ru"><li>Разблокируй телефон. Нажми <b>Повторить</b>, если кнопка есть, или обнови страницу.</li><li>Некоторые приложения, например банковские, запрещают снимать экран. Тогда картинка чёрная. Так приложение защищается.</li><li>Вынь провод и вставь снова.</li></ul>
+<h3 data-l="ru" lang="ru">Изображение зависло или чёрное</h3>
+<ul data-l="en"><li>The picture may stop when the phone is locked. Unlock it and press <b>Retry</b>. If there is no such button, reload the page.</li><li>If that does not help, the cable connection may have dropped. Unplug the cable and plug it in again.</li><li>Some apps, for example banking apps, forbid screen capture. The picture stays black in them, and realtap cannot change that.</li></ul>
+<ul data-l="ru" lang="ru"><li>Изображение может остановиться, если телефон заблокирован. Разблокируй его и нажми <b>Повторить</b>. Если такой кнопки нет, обнови страницу.</li><li>Если это не помогло, могла прерваться связь по кабелю. Отсоедини его и подключи снова.</li><li>Некоторые приложения, например банковские, запрещают снимать экран. В них изображение остаётся чёрным, и realtap не может это изменить.</li></ul>
 </section>
 <section id="tap">
 <h3 data-l="en">I tap and nothing happens</h3>
-<h3 data-l="ru" lang="ru">Нажимаю, а ничего не происходит</h3>
-<ul data-l="en"><li>Press <b>Take control</b> first. Without it, clicks do nothing on purpose.</li><li><b>Take control</b> is grey: it is still getting ready. Wait a little.</li><li>Control went back to the AI (for example after the tab was in the background for long): press <b>Take control</b> again.</li><li>The phone may be slow: wait a second and tap once more.</li></ul>
-<ul data-l="ru" lang="ru"><li>Сначала нажми <b>Взять управление</b>. Без этого клики специально ничего не делают.</li><li><b>Взять управление</b> серая: всё ещё готовится. Немного подожди.</li><li>Управление вернулось к ИИ (например, вкладка долго была в фоне): нажми <b>Взять управление</b> ещё раз.</li><li>Телефон мог задуматься: подожди секунду и нажми ещё раз.</li></ul>
+<h3 data-l="ru" lang="ru">Телефон не реагирует на нажатия</h3>
+<ul data-l="en"><li>While the AI controls the phone, realtap does not pass your clicks on, so that you do not get in each other’s way. To control the phone yourself, press <b>Take control</b>.</li><li><b>Take control</b> is grey while Appium is starting. This usually takes a few seconds.</li><li>If the tab was in the background for long, control may have gone back to the AI. Then press <b>Take control</b> again.</li><li>The phone is sometimes slow to answer. Wait a second before you tap again.</li></ul>
+<ul data-l="ru" lang="ru"><li>Пока телефоном управляет ИИ, realtap не передаёт твои нажатия, чтобы вы не мешали друг другу. Чтобы управлять самому, нажми <b>Взять управление</b>.</li><li>Кнопка <b>Взять управление</b> неактивна, пока запускается Appium. Обычно это занимает несколько секунд.</li><li>Если вкладка долго была в фоне, управление могло вернуться к ИИ. В этом случае нажми <b>Взять управление</b> ещё раз.</li><li>Телефон иногда отвечает с задержкой. Подожди секунду, прежде чем нажимать снова.</li></ul>
 </section>
 <section id="ai-not-see">
 <h3 data-l="en">The AI does not see the phone</h3>
 <h3 data-l="ru" lang="ru">ИИ не видит телефон</h3>
-<ul data-l="en"><li>Check that the phone is <b>ready</b> or <b>connected</b> in the list on the left. If it is disconnected, press <b>Connect</b>.</li><li>The AI must run on this Mac and use <code>http://localhost:4800/mcp</code> (MCP), or <code>http://127.0.0.1:4723</code> with the right ID (<a href="#ai">Connect an AI</a>).</li><li>Are you in control? Press <b>Give back</b>.</li><li>“Not available right now” above the screen: open the technical log and read the Appium log.</li></ul>
-<ul data-l="ru" lang="ru"><li>Проверь, что в списке слева телефон <b>готов</b> или <b>подключён</b>. Если отключён, нажми <b>Подключить</b>.</li><li>ИИ должен работать на этом Mac и ходить на <code>http://localhost:4800/mcp</code> (MCP) или на <code>http://127.0.0.1:4723</code> с правильным ID (<a href="#ai">Подключить ИИ</a>).</li><li>Управление у тебя? Нажми <b>Вернуть управление</b>.</li><li>Над экраном написано «сейчас недоступны»: открой технический лог и посмотри лог Appium.</li></ul>
+<ul data-l="en"><li>The AI can work only with a phone that is <b>ready</b> or <b>connected</b> in the list on the left. If the phone is disconnected, press the power button next to its name.</li><li>The AI must run on this Mac and use <code>http://localhost:4800/mcp</code> for MCP or <code>http://127.0.0.1:4723</code> for Appium. See <a href="#ai">Connect an AI</a>.</li><li>While you control the phone, the AI sees the screen but cannot tap. To let it go on, press <b>Give back</b>.</li><li>A red <b>Appium</b> lamp on the left means that commands do not reach the phone. Press <b>Restart</b> next to it. The reason is in the Appium log.</li></ul>
+<ul data-l="ru" lang="ru"><li>ИИ может работать только с телефоном, у которого в списке слева написано <b>готов</b> или <b>подключён</b>. Если телефон отключён, нажми кнопку питания рядом с его названием.</li><li>ИИ должен работать на этом же Mac и использовать адрес <code>http://localhost:4800/mcp</code> для MCP или <code>http://127.0.0.1:4723</code> для Appium. Подробнее в разделе <a href="#ai">Подключить ИИ</a>.</li><li>Пока телефоном управляешь ты, ИИ видит экран, но не может ничего нажать. Чтобы он продолжил, нажми <b>Вернуть управление</b>.</li><li>Красный индикатор <b>Appium</b> слева означает, что команды до телефона не доходят. Нажми рядом с ним <b>Перезапустить</b>. Причина сбоя записана в логе Appium.</li></ul>
 </section>
 <section id="empty-log">
 <h3 data-l="en">The log is empty</h3>
 <h3 data-l="ru" lang="ru">Лог пустой</h3>
-<ul data-l="en"><li><b>Errors</b> shows crashes and errors only. None happened, no lines. Switch to <b>Whole app</b>.</li><li>Open the app you test on the phone and do something in it.</li><li>iPhone: if the log says <code>idevicesyslog is not installed</code>, run install.command again, then open realtap again.</li></ul>
-<ul data-l="ru" lang="ru"><li><b>Ошибки</b> показывает только падения и ошибки. Их не было — нет строк. Переключи на <b>Всё приложение</b>.</li><li>Открой на телефоне тестируемое приложение и что-нибудь в нём сделай.</li><li>iPhone: если в логе <code>idevicesyslog is not installed</code>, запусти install.command ещё раз и снова открой realtap.</li></ul>
+<ul data-l="en"><li><b>Errors</b> stays empty until an error happens. To see all the lines, choose <b>Whole app</b>.</li><li><b>Whole app</b> shows only the app that is open on the screen. Lines appear when that app writes something, for example after you do something in it.</li><li>The line <code>idevicesyslog is not installed</code> means that the Mac lacks the program that reads iPhone logs. install.command installs it. Then open realtap again.</li></ul>
+<ul data-l="ru" lang="ru"><li>В режиме <b>Ошибки</b> лог остаётся пустым, пока не произойдёт ошибка. Чтобы увидеть все записи, выбери <b>Всё приложение</b>.</li><li>В режиме <b>Всё приложение</b> видны записи только того приложения, которое открыто на экране. Они появятся, когда оно что-нибудь запишет, например после твоего действия в нём.</li><li>Строка <code>idevicesyslog is not installed</code> означает, что на Mac нет программы для чтения логов iPhone. Её установит install.command. После этого снова открой realtap.</li></ul>
 </section>
 <section id="nothing">
 <h3 data-l="en">Nothing helped</h3>
 <h3 data-l="ru" lang="ru">Ничего не помогло</h3>
-<ul data-l="en"><li>Press <b>Quit</b>, unplug the phone, restart it, plug it in and open realtap again.</li><li>Press <b>Save log</b> and give the folder to an AI or to whoever helps you. Check it for personal data and passwords first.</li></ul>
-<ul data-l="ru" lang="ru"><li>Нажми <b>Выйти</b>, вынь провод, перезагрузи телефон, подключи и снова открой realtap.</li><li>Нажми <b>Сохранить лог</b> и отдай папку ИИ или тому, кто помогает. Сначала проверь, нет ли там личных данных и паролей.</li></ul>
+<ul data-l="en"><li>A full restart often helps. Press <b>Turn off</b>, unplug the phone and restart it, then plug it in and open realtap again.</li><li>If the problem is still there, the logs can show the reason. <b>Save log</b> puts them in a folder that you can give to an AI or to whoever helps you. Logs may hold personal data and passwords, so look through the files first.</li></ul>
+<ul data-l="ru" lang="ru"><li>Часто помогает полный перезапуск. Нажми <b>Выключить</b>, отсоедини телефон и перезагрузи его, затем подключи телефон и снова открой realtap.</li><li>Если проблема осталась, причину можно найти по логам. Кнопка <b>Сохранить лог</b> соберёт их в папку, которую можно передать ИИ или тому, кто тебе помогает. В логах бывают личные данные и пароли, поэтому сначала просмотри файлы.</li></ul>
 </section>
 </article></main>
 <div class="sr" id="live" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 const root = document.documentElement;
+const inside = root.classList.contains('in');
+const tell = (what) => parent.postMessage({ help: what }, location.origin);
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const COPY = { en: ['Copy', 'Copied', 'Select and copy'], ru: ['Копировать', 'Скопировано', 'Выдели и скопируй'] };
@@ -401,6 +415,7 @@ groups.forEach((b) => {
 let current = null;
 // Opens the group of the section, never closes one. Under a cursor on the list nothing moves.
 function mark(id) {
+  if (inside) return tell({ at: id || sections[0].id });
   if (id === current) return;
   const item = items.find((a) => a.hash === `#${id}`);
   const group = item && groups.find((b) => box(b).contains(item));
@@ -423,8 +438,8 @@ let still = null;
 const wait = () => { clearTimeout(still); still = setTimeout(() => { going = false; }, 200); };
 function spy() {
   if (going) return wait();
-  const line = innerHeight * 0.35;
-  const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+  const line = inside ? 60 : innerHeight * 0.35;
+  const end = !inside && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
   const read = end ? sections.at(-1) : sections.findLast((s) => s.getBoundingClientRect().top <= line);
   mark(read && scrollY > 0 ? read.id : null);
 }
@@ -437,6 +452,15 @@ function follow() {
 }
 addEventListener('scroll', spy, { passive: true });
 addEventListener('hashchange', follow);
+if (inside) {
+  // Sections do not pile up in the history of the page around.
+  addEventListener('click', (e) => {
+    const link = e.target.closest('a[href^="#"]');
+    if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); location.replace(link.hash); }
+  });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') tell({ close: true }); });
+  spy();
+}
 follow();
 </script>
 </body>

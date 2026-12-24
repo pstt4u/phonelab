@@ -37,10 +37,14 @@ if ! appium driver list --installed 2>&1 | grep -q uiautomator2; then
 fi
 echo "Drivers and Inspector are installed."
 
-if ! command -v iproxy >/dev/null 2>&1 || ! command -v idevicesyslog >/dev/null 2>&1; then
+# There, and able to start: after an update of a library a tool may be there and die at once.
+starts() { command -v "$1" >/dev/null 2>&1 && { "$1" -h >/dev/null 2>&1; [ $? -lt 126 ]; }; }
+if ! starts iproxy || ! starts idevicesyslog; then
   if command -v brew >/dev/null 2>&1; then
     echo "Installing the iPhone tools (libimobiledevice)..."
-    brew install libimobiledevice libusbmuxd || echo "Could not install them. The iPhone needs them; Android still works."
+    HOW=install
+    if command -v iproxy >/dev/null 2>&1 || command -v idevicesyslog >/dev/null 2>&1; then HOW=reinstall; fi # there, but broken
+    { brew install libimobiledevice libusbmuxd && { [ $HOW = install ] || brew reinstall libimobiledevice libusbmuxd; }; } || echo "Could not install them. The iPhone needs them; Android still works."
   else
     echo "Homebrew is not installed, and the iPhone needs it (Android works without it). Install it from https://brew.sh and run install.command again."
   fi

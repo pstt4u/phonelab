@@ -371,19 +371,31 @@ test('Give back stays disabled until it is answered', async () => {
   const nodes = {};
   const node = (id) => { nodes[id] = nodes[id] || { disabled: false, focus: () => {} }; return nodes[id]; };
   let answer;
-  const disabled = PAGE.match(/\$\('control'\)\.disabled = (taking[^\n]*);\n/)[1];
+  const disabled = PAGE.match(/\$\('control'\)\.disabled = (!ready \|\| taking[^\n]*);\n/)[1];
   const context = { $: node, api: () => new Promise((resolve) => { answer = resolve; }), PAGE: 'p', platform: 'ios', status: null, elements: {},
-    mine: () => true, engine: () => ({ ready: true }), flushText: () => {}, render: () => {}, poll: () => {}, toast: () => {}, t: (k) => k };
+    mine: () => true, engine: () => ({ ready: true }), flushText: () => {}, render: () => {}, holdFocus: () => () => {}, document: { body: {} }, poll: () => {}, toast: () => {}, t: (k) => k };
   vm.createContext(context);
   vm.runInContext(`let tab, taking = false; let queue = Promise.resolve();
     ${between('let wasMine = false;', "$('control').onclick = toggleControl;")}
-    this.state = () => { const me = true, d = {}; return ${disabled}; };`, context);
+    this.state = () => { const me = true, ready = true, d = {}; return ${disabled}; };`, context);
   const done = context.toggleControl();
   for (let i = 0; i < 5; i += 1) await tick();
   assert.strictEqual(context.state(), true, 'a poll meanwhile must not enable it');
   answer({});
   await done;
   assert.strictEqual(context.state(), false);
+});
+
+test('Keys go to the phone only while its screen has the focus', () => {
+  const inside = {}, body = {}, button = {};
+  const frame = { contains: (n) => n === inside };
+  const doc = { body, activeElement: inside };
+  const context = { $: (id) => (id === 'frame' ? frame : { open: false }), mine: () => true, tab: 'screen', document: doc };
+  vm.createContext(context);
+  vm.runInContext(between('function typingHere()', "document.addEventListener('keydown', (e) => {\n  if (e.metaKey"), context);
+  assert.strictEqual(context.typingHere(), true);
+  // The focus falls to the body when the pressed button is disabled: the next key is not for the phone.
+  for (const other of [body, button]) { doc.activeElement = other; assert.strictEqual(context.typingHere(), false); }
 });
 
 // ---------- review 6 ----------

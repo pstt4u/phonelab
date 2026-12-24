@@ -11,6 +11,7 @@ const { panelWants, createAppErrors, createPhoneLogs } = require('../lib/phone-l
 const { createLogWriter, lineSplitter, appendLog, childOutput } = require('../lib/log-writer');
 const { createScreen, mjpegSource, shotSource } = require('../lib/screen');
 const { createSaver, createDownloads, lineTime, writeLog } = require('../lib/downloads');
+const { createFeed } = require('../lib/feed');
 
 const temp = (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phone-lab-test-'));
@@ -262,6 +263,49 @@ test('Save: cut around an event, one at a time, the summary warns about personal
   await assert.rejects(saver.save('ios', 99), /not known/);
 });
 
+test('Save log, errors only: around each error, without the log of the whole phone; the last 3 minutes if there is none', async (t) => {
+  const dir = temp(t);
+  const now = new Date(2026, 11, 24, 12, 0, 0).getTime();
+  const min = (n) => now - n * 60000;
+  const line = (n) => { const d = new Date(min(n)); return `2026-12-24 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00.000 at ${n}`; };
+  const source = path.join(dir, 'a.log');
+  fs.writeFileSync(source, Array.from({ length: 61 }, (_, i) => line(60 - i)).join('\n') + '\n');
+  let clock = now;
+  const feed = createFeed({ file: path.join(dir, 'actions.log'), now: () => clock });
+  const saver = createSaver({ downloads: createDownloads({ root: path.join(dir, 'Downloads') }), feed, info: () => [], screenshot: async () => null, now: () => now,
+    sources: () => ({ 'phone-app.log': [source], 'phone-full.log': [source] }) });
+  const save = async (options) => {
+    const at = await saver.save('ios', null, options);
+    const kept = fs.readFileSync(path.join(at, 'phone-app.log'), 'utf8').match(/at \d+/g).map((x) => Number(x.slice(3)));
+    return { kept, files: fs.readdirSync(at).sort(), summary: fs.readFileSync(path.join(at, 'summary.md'), 'utf8') };
+  };
+  const none = await save({ short: true });
+  assert.deepStrictEqual(none.kept, [3, 2, 1, 0]);
+  assert.match(none.summary, /there were none: the logs are of the last 3 minutes/);
+  assert.match(none.summary, /phone log that is kept on this Mac is from 11:00:00 to 12:00:00/);
+  // The same crash three times is one event, a wait that fails again and again too: every time counts.
+  const at = (n, kind, text) => { clock = min(n); feed.add('ios', kind, text); };
+  for (const n of [55, 45]) at(n, 'appError', { app: 'Shop', message: 'boom' });
+  for (let n = 35; n >= 25; n -= 0.5) at(n, 'notFound', { target: 'Pay' });
+  at(10, 'appError', { app: 'Shop', message: 'boom' });
+  clock = now;
+  assert.strictEqual(feed.errors('ios').list.length, 2);
+  const some = await save({ short: true });
+  const range = (from, to) => Array.from({ length: from - to + 1 }, (_, i) => from - i);
+  assert.deepStrictEqual(some.kept, [...range(57, 54), ...range(47, 44), ...range(37, 24), ...range(12, 9)]);
+  assert.deepStrictEqual(some.files, ['phone-app.log', 'summary.md']);
+  assert.match(some.summary, /cut to the time around each error/);
+  // The clock of the phone is two hours behind: nothing fits, and the summary says why.
+  const shifted = path.join(dir, 'b.log');
+  fs.writeFileSync(shifted, '2026-12-24 09:50:00.000 x\n');
+  const other = createSaver({ downloads: createDownloads({ root: path.join(dir, 'Downloads') }), feed, info: () => [], screenshot: async () => null, now: () => now, sources: () => ({ 'phone-app.log': [shifted] }) });
+  assert.match(fs.readFileSync(path.join(await other.save('ios', null, { short: true }), 'summary.md'), 'utf8'), /None of its lines is of the time asked for/);
+  const full = await save({});
+  assert.strictEqual(full.kept.length, 61);
+  assert.ok(full.files.includes('phone-full.log') && !/Errors only|kept on this Mac/.test(full.summary));
+  await feed.close();
+});
+
 test('the copy buttons of the guide keep the width of their longest text, in both languages', () => {
   const guide = fs.readFileSync(path.join(__dirname, '..', 'public', 'guide.html'), 'utf8');
   assert.match(guide, /\.copy\[data-all\]::after\{content:attr\(data-all\);[^}]*height:0;[^}]*visibility:hidden;white-space:pre/);
@@ -308,9 +352,9 @@ test('the page: the lamps of the sidebar and the words next to them', () => {
   assert.deepStrictEqual(f.appiumState({ ready: false, running: true, problem: null, silent: true }), ['warn', 'a_silent']);
   assert.deepStrictEqual(f.appiumState({ ready: false, running: false, problem: 'x' }), ['bad', 'a_bad']);
   assert.deepStrictEqual(f.appiumState({ ready: false, running: false, problem: null }), ['', 'a_off']);
-  const ai = [[undefined, '', 'i_never'], [null, '', 'i_never'], [59, 'ok', 'i_now'], [60, 'ok', 'i_min', 1], [600, '', 'i_min', 10], [7300, '', 'i_hour', 2]];
-  for (const [ago, ...expected] of ai) assert.deepStrictEqual(f.aiState({ ago }), expected, String(ago));
-  assert.deepStrictEqual(f.aiState(undefined), ['', 'i_never']);
+  for (const [ago, ...expected] of [[0, 'ok', 'i_busy'], [59, 'ok', 'i_busy'], [60, '', 'i_idle'], [null, '', 'i_idle']]) assert.deepStrictEqual(f.aiState({ ago }), expected, String(ago));
+  assert.deepStrictEqual(f.aiState(undefined), ['', 'i_idle']);
+  assert.match(page, /\$\('row-sign'\)\.hidden = platform !== 'ios';/);
   // How a renewal ended: said once, only if it ended while the page was open, in the strip if that is there.
   const run = new Function('status', 'steps', `const said = [], nodes = {}; let platform = 'ios', wdaSeen;
     const $ = (id) => nodes[id] = nodes[id] || { classList: { toggle() {} } };

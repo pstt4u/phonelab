@@ -74,6 +74,9 @@ let appiumProblem = null;
 let appiumAnswered = false; // the Appium of now has answered at least once
 const wanted = createWanted();
 const logMode = { ios: 'errors', android: 'errors' };
+const SETTINGS = path.join(RUN, 'settings.json');
+let saveMode = 'errors'; // what Save log keeps: errors | full
+try { if (JSON.parse(fs.readFileSync(SETTINGS, 'utf8')).saveMode === 'full') saveMode = 'full'; } catch {}
 const front = { ios: null, android: null }; // the app on the screen
 const lastApp = { ios: null, android: null }; // errors belong to it, also after it has crashed
 const shownState = { ios: null, android: null };
@@ -258,7 +261,7 @@ function listenProxy() {
     const failed = (err) => {
       appiumProxy.off('listening', opened);
       resolve(err.code === 'EADDRINUSE'
-        ? `port ${APPIUM_PORT} is taken by another program (another Appium server?). Close it, then press Disconnect and Connect.`
+        ? `port ${APPIUM_PORT} is taken by another program (another Appium server?). Close it, then press Restart.`
         : err.message);
     };
     const opened = () => { appiumProxy.off('error', failed); resolve(null); };
@@ -774,7 +777,9 @@ const scale = createScaler({ execFile: run, dir: RUN });
 const arrival = () => Object.fromEntries(PLATFORMS.map((p) => [p, { turn: control.turn(p), held: control.held(p), life: lives.current(p) }]));
 
 // The tools of an AI that connects with MCP. They go to Appium past the proxy, each call under the same rules.
+const aiAt = {}; // phone -> the last tool call of an AI on it
 const { tools, instructions, settleStuck } = createTools({
+  worked: (p) => { aiAt[p] = Date.now(); },
   state: phoneState,
   phone: (p) => (p === 'ios' ? device : android),
   front: (p) => front[p],
@@ -799,13 +804,12 @@ const { tools, instructions, settleStuck } = createTools({
   scale,
   saveScreenshot: takeScreenshot,
   saveLogs: async (p, check) => {
-    const dir = await saver.save(p, null, { check });
+    const dir = await saver.save(p, null, { check, short: saveMode === 'errors' });
     counted = null;
     return dir;
   },
 });
-let aiAt = null; // the last tool call of an AI
-const mcp = createMcp({ tools, instructions, arrive: arrival, called: () => { aiAt = Date.now(); }, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
+const mcp = createMcp({ tools, instructions, arrive: arrival, info: { name: 'realtap', title: 'realtap', version: VERSION || '0' }, log: (line) => console.error(`mcp ${typed.hideLine(line)}`) });
 
 // A tool call that ended while a session still showed all windows leaves it so: it is put right here.
 const settle = () => Promise.resolve().then(() => settleStuck?.()).catch(() => {});
@@ -911,7 +915,7 @@ function status(req, res, page) {
       silent: !ready && appiumAnswered && appiumServer.status === 'running' },
     wda: { ...wda, daysLeft: daysLeft(), renewing: !!wdaRenew || wdaReading, last: wdaLast },
     // Seconds since the last tool call over MCP. Null: none since the start.
-    ai: { ago: aiAt === null ? null : Math.max(0, Math.round((Date.now() - aiAt) / 1000)) },
+    ai: Object.fromEntries(PLATFORMS.map((p) => [p, { ago: aiAt[p] ? Math.max(0, Math.round((Date.now() - aiAt[p]) / 1000)) : null }])),
     // For launchers and scripts written for the first page.
     labOn: wanted.any(),
     link: linkStatus(),
@@ -919,6 +923,7 @@ function status(req, res, page) {
     android,
     iphoneLog: syslogMissing ? 'missing' : (phoneLogs.ios.on ? 'on' : 'off'),
     logMode,
+    saveMode,
     // Same host name as this page, or the browser counts the Inspector frame as another site.
     inspectorUrl: `http://${req.headers.host.split(':')[0]}:${APPIUM_PORT}/inspector`,
     capabilities: capabilities(),
@@ -1031,21 +1036,29 @@ const phoneRoutes = {
   '/api/screenshot': (req, res, p) => answerSaved(res, () => takeScreenshot(p)),
   '/api/save-logs': (req, res, p, url) => answerSaved(res, async () => {
     const around = url.searchParams.get('around');
-    const dir = await saver.save(p, around === null || around === '' ? null : Number(around));
+    const dir = await saver.save(p, around === null || around === '' ? null : Number(around), { short: saveMode === 'errors' });
     counted = null;
+    return { ok: true, dir };
+  }),
+  '/api/open-folder': (req, res, p) => answerSaved(res, () => {
+    const dir = downloads.day(p);
+    execFile('/usr/bin/open', [dir], () => {});
     return { ok: true, dir };
   }),
   '/api/log-mode': (req, res, p, url) => { setLogMode(p, url.searchParams.get('mode')); ok(res, { logMode }); },
 };
 
 const routes = {
+  '/api/save-mode': (req, res, url) => {
+    const mode = url.searchParams.get('mode');
+    if (mode !== 'errors' && mode !== 'full') return fail(res, 'failed', 'mode must be errors or full');
+    saveMode = mode;
+    let kept = true; // else it holds until Quit
+    try { fs.writeFileSync(SETTINGS, JSON.stringify({ saveMode })); } catch { kept = false; }
+    ok(res, { saveMode, kept });
+  },
   '/api/start': (req, res, url) => { startLab(url.searchParams.get('for')); ok(res); },
   '/api/stop': (req, res) => { stopLab(); ok(res); },
-  '/api/open-folder': (req, res, url) => answerSaved(res, () => {
-    const dir = downloads.folder(url.searchParams.get('p'), url.searchParams.get('kind') === 'logs' ? 'logs' : 'screenshots');
-    execFile('/usr/bin/open', [dir], () => {});
-    return { ok: true, dir };
-  }),
   '/api/clear-log': (req, res, url) => {
     const name = url.searchParams.get('name');
     if (!Object.hasOwn(LOG_FILES, name)) return fail(res, 'failed', 'no such log');
