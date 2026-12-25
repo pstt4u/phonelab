@@ -177,15 +177,31 @@ code,pre{font-family:ui-monospace,Menlo,monospace;font-size:max(12px,.88rem)}
 dialog{border:1px solid var(--line);border-radius:1rem;background:var(--card);color:var(--text);padding:1.5rem;width:min(26rem,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}dialog .btns{display:flex;gap:.6rem;justify-content:flex-end}
-.setup{position:absolute;inset:0;z-index:2;overflow:auto;display:flex;justify-content:center;gap:3rem;padding:2.2rem 2rem;background:var(--card)}.setup[hidden]{display:none}
+.setup{position:absolute;inset:0;z-index:2;overflow:auto;scrollbar-gutter:stable;display:flex;justify-content:center;gap:3rem;padding:2.2rem 2rem;background:var(--card)}.setup[hidden]{display:none}
 .setup .left{flex:0 1 34rem;min-width:0}.setup h2{font-size:1.6rem;margin-bottom:.3rem}.setup .sub{color:var(--dim);margin-bottom:1.2rem}
-.setup ol{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;gap:.4rem}.setup li{display:flex;gap:.9rem;padding:.8rem 1rem;border-radius:1rem}.setup li>div{flex:1;min-width:0}.setup li b{font-weight:600}
-.setup li.now{background:color-mix(in srgb,var(--accent) 16%,var(--card))}.setup li.next{color:var(--dim)}.setup li p{margin:.35rem 0 0;line-height:1.45;font-weight:400}.setup li button{margin:.8rem .5rem 0 0}
+.setup ol{list-style:none;margin:0 0 1.2rem;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}.setup li{display:flex;gap:.9rem;padding:.8rem 1rem;border-radius:1rem}.setup li>div{flex:1;min-width:0}.setup li b{font-weight:600}
+.setup li.now{background:color-mix(in srgb,var(--accent) 16%,var(--card))}.setup li.next{color:var(--dim)}.setup li p{margin:.35rem 0 0;line-height:1.45;font-weight:400;white-space:pre-line}.setup li button{margin:.8rem .5rem 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .setup .num{flex:none;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:.9rem;border:1px solid var(--line)}.setup li.now .num{background:var(--accent);color:var(--onaccent);border-color:var(--accent)}.setup li.done .num{background:var(--ok);color:var(--card);border-color:var(--ok)}
-.setup .pic{flex:0 0 17rem;padding-top:4rem}.mock{border:.5rem solid var(--text);border-radius:2.2rem;min-height:26rem;padding:2.4rem .8rem;display:flex;flex-direction:column;gap:.5rem;background:var(--card)}
-.mock>b{font-size:1.05rem;padding:0 .4rem .5rem}.mock>span{padding:.7rem .8rem;border-radius:.7rem;border:1px solid var(--line);font-size:.92rem}.mock>.here{outline:3px solid var(--accent);outline-offset:2px;font-weight:600}
+.setup .pic{flex:0 0 22rem;padding-top:1rem;display:grid;gap:.8rem;justify-items:center;align-content:start;--ios:#f2f2f7;--cell:#fff;--sep:#e2e2e7;--ink:#111;--ink2:#6e6e74;--blue:#0a6fe8}
+[data-theme=dark] .setup .pic{--ios:#000;--cell:#1c1c1e;--sep:#38383a;--ink:#fff;--ink2:#a0a0a6;--blue:#4aa3ff}
+/* .pic keeps its place on a step without a picture too: the list never moves. A drawn iPhone that goes through its Settings, screen by screen. */
+.ip{position:relative;width:15.5rem;aspect-ratio:1170/2532;border:.42rem solid var(--bezel);border-radius:2.7rem;background:var(--ios);overflow:hidden;color:var(--ink);font:400 .8rem/1.25 -apple-system,BlinkMacSystemFont,var(--font)}
+.ip .clock{position:absolute;z-index:3;inset:.75rem 1.4rem auto;display:flex;justify-content:space-between;font-weight:600;font-size:.74rem}.ip .clock::before{content:"";position:absolute;left:50%;top:-.2rem;width:4.2rem;height:1.2rem;margin-left:-2.1rem;border-radius:1rem;background:#000}.ip .clock i{position:relative;align-self:center;width:1.45rem;height:.72rem;border-radius:.24rem;background:#34c759;color:#fff;font:700 .5rem/.74rem -apple-system,BlinkMacSystemFont,var(--font);text-align:center}.ip .clock svg{width:1.15rem;height:1.15rem;margin:-.1rem .2rem 0 auto;fill:currentColor}.ip .clock i::after{content:"";position:absolute;left:calc(100% + 1px);top:.22rem;width:.12rem;height:.28rem;border-radius:0 .1rem .1rem 0;background:#34c759}
+.ip .scr{position:absolute;inset:0;padding:2.7rem .8rem 1rem;background:var(--ios);opacity:0;transform:translateX(12%);transition:opacity .35s,transform .35s}.ip .scr.past{transform:translateX(-12%)}.ip .scr.on{opacity:1;transform:none}
+.ip h4{margin:.3rem .2rem .7rem;font-size:1.45rem;font-weight:700;line-height:1.15}.ip .deep h4{font-size:.86rem;font-weight:600;text-align:center;margin:.1rem 1.6rem 1rem;min-height:1.3rem}
+.ip .back{position:absolute;left:.8rem;top:2.6rem;width:1.5rem;height:1.5rem;border-radius:50%;background:var(--cell);display:grid;place-items:center;font:500 1.3rem/1 -apple-system,BlinkMacSystemFont,var(--font);padding-bottom:.18rem}
+.ip .grp{background:var(--cell);border-radius:.95rem;margin-bottom:.8rem}.ip .sect{color:var(--ink2);font-weight:600;font-size:.76rem;margin:0 .7rem .35rem}.ip .txt{color:var(--ink2);font-size:.68rem;margin:-.4rem .7rem .8rem}
+.ip .r{font-size:.75rem;position:relative;display:flex;align-items:center;gap:.55rem;min-height:2.25rem;padding:.35rem .7rem}.ip .r+.r::before{content:"";position:absolute;top:0;right:.7rem;left:.7rem;border-top:1px solid var(--sep)}.ip .r>span{flex:1;min-width:0;overflow-wrap:anywhere}.ip .r em{font-style:normal;color:var(--ink2)}.ip .r>.go{color:var(--ink2);opacity:.6;font-style:normal;font-weight:600}.ip .r.blue{color:var(--blue)}
+.ip .ic{flex:none;width:1.4rem;height:1.4rem;border-radius:.36rem;display:grid;place-items:center;color:#fff}.ip .ic{background-image:linear-gradient(rgba(255,255,255,.14),transparent)}.ip .ic svg{grid-area:1/1;width:100%;height:100%;fill:currentColor;fill-rule:evenodd;stroke-linecap:round;stroke-linejoin:round}.ip .r:has(.ic)::before{left:2.65rem}.ip .r.hit::before,.ip .r.hit+.r::before{display:none}
+.ip .sw{width:2.4rem;height:1.4rem;border-radius:1rem;background:#34c759;position:relative;flex:none}.ip .sw::after{content:"";position:absolute;right:.12rem;top:.12rem;width:1.3rem;height:1.16rem;border-radius:1rem;background:#fff}
+.setup .hit{z-index:1;border-radius:.8rem;outline:3px solid var(--accent);outline-offset:-1px;background:color-mix(in srgb,var(--accent) 14%,var(--cell));font-weight:600}.ip .scr.on .hit{animation:hit .9s .35s backwards}@keyframes hit{from{outline-color:transparent;background:var(--cell)}}
+.setup .path{display:flex;gap:.2rem}.setup .path button{background:none;min-height:0;padding:.5rem .15rem}.setup .path button::before{content:"";display:block;width:1.6rem;height:.42rem;border-radius:1rem;background:var(--seg)}.setup .path button[aria-current=true]::before{background:var(--accent)}
+.xc{width:100%;margin-top:3rem;border-radius:.9rem;overflow:hidden;border:1px solid var(--line);box-shadow:0 .6rem 2rem rgba(0,0,0,.18);display:flex;min-height:16rem;background:var(--cell);color:var(--ink);font:400 .82rem/1.3 -apple-system,BlinkMacSystemFont,var(--font)}
+.xc>div{flex:1;padding:1rem;display:flex;flex-direction:column}.xc>div:first-child{flex:0 0 9rem;background:var(--ios);padding:.8rem .6rem;gap:.15rem}.xc .side{padding:.35rem .6rem}.xc .side.hit{border-radius:.5rem}.xc .lights{display:flex;gap:.4rem;margin:0 .3rem .7rem}.xc .lights i{width:.7rem;height:.7rem;border-radius:50%;background:#ff5f57}.xc .lights i:nth-child(2){background:#febc2e}.xc .lights i:nth-child(3){background:#28c840}
+.xc .none{flex:1;display:grid;place-items:center;color:var(--ink2)}.xc .add{align-self:flex-end;padding:.4rem .8rem;border-radius:.5rem}
+.setup .waits{display:flex;align-items:center;gap:.7rem;margin-top:.7rem;color:var(--dim)}.setup .waits .dots{margin:0}.setup button[aria-disabled=true]{opacity:.6;cursor:default;filter:none}
 .dots{display:inline-flex;gap:.35rem;margin-top:.7rem}.dots i{width:.5rem;height:.5rem;border-radius:50%;background:var(--accent);animation:dots 1.2s infinite}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes dots{50%{opacity:.2}}
-@media (prefers-reduced-motion:reduce){.dots i{animation:none}}@media (max-width:1200px){.setup .pic{display:none}}
+@media (prefers-reduced-motion:reduce){.dots i,.ip .scr.on .hit{animation:none}.ip .scr{transition:none}}@container (max-width:50rem){.setup .pic{display:none}}@container (max-width:30rem){.setup .sub{min-height:3em}}
 #aidlg{width:min(33rem,92vw)}#aidlg ul{list-style:none;margin:0 0 1rem;padding:0}#aidlg li{display:flex;align-items:center;gap:.7rem;padding:.55rem 0;min-height:3.6rem;border-top:1px solid var(--line)}
 #aidlg li>span:not(.lamp){flex:1;min-width:0}#aidlg li b,#aidlg li small{display:block}#aidlg li b{font-weight:600}#aidlg li.absent{opacity:.6}#aidlg li button{flex:none;min-width:9.8rem}#ai-say{min-height:2.8em}
 [data-theme=dark] dialog button:not(.main){background:var(--segon)}
@@ -330,7 +346,7 @@ en: {
   contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn PhoneLab off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
   m_errorsText:'Saves what was recorded from 2 minutes before to 1 minute after each error in the list of actions. If there were no errors, it saves the last 3 minutes. Such a log is easy to send to a developer.',
   m_fullText:'Saves everything the phone has recorded recently. The phone log alone can take up to 250 MB.',
-  suTitle:'Connecting the iPhone', suLeft:{one:'This is needed only once. {n} step left.',other:'This is needed only once. {n} steps left.'}, suSign:'Sign and install', suAgain:'Try again', suPair:'Ask again on the iPhone', suCheck:'Check again', suProject:'Open the project in Xcode', setupBusy:'It is running already.',
+  suTitle:'Connecting the iPhone', suLeft:{one:'This is needed only once. {n} step left.',other:'This is needed only once. {n} steps left.'}, suSign:'Sign and install', suAgain:'Try again', suPair:'Ask again on the iPhone', suCheck:'Check again', suProject:'Open the project in Xcode', suWait_project:'Waiting for Xcode, usually up to 30 seconds…', suWait_sign:'Starting to sign…', suWait_check:'Starting the helper app on the iPhone…', suWait_pair:'Asking on the iPhone…', suLate:'Xcode has not told its team yet. Look there: is a question open, and is your Apple ID in **Settings → Apple Accounts**? Then press the button again.', suPic:'Picture {n} of {all}', setupBusy:'It is running already.',
   su_tools:'Programs on this Mac', su_cable:'iPhone on the cable', su_devmode:'Developer Mode', su_sign:'Helper app', su_trust:'Trust on the iPhone',
   aiSetup:'Set up', aiTitle:'Connect an AI', aiText:'PhoneLab adds itself to the settings of the app. Your other servers stay, and a copy of the settings is kept beside them.', done:'Done',
   ai_on:'connected', ai_off:'not connected', ai_other:'set up in another way', ai_unreadable:'its settings could not be read: connect it by hand, see Help', ai_absent:'not found on this Mac',
@@ -389,7 +405,7 @@ ru: {
   contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь PhoneLab.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
   m_errorsText:'Сохраняются записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё. Если ошибок не было, сохраняются последние 3 минуты. Такой лог удобно отправить разработчику.',
   m_fullText:'Сохраняются все записи телефона за последнее время. Один только лог телефона может занять до 250 МБ.',
-  suTitle:'Подключаем iPhone', suLeft:{one:'Это нужно один раз. Остался {n} шаг.',few:'Это нужно один раз. Осталось {n} шага.',many:'Это нужно один раз. Осталось {n} шагов.',other:'Это нужно один раз. Осталось {n} шага.'}, suSign:'Подписать и установить', suAgain:'Попробовать ещё раз', suPair:'Спросить на iPhone ещё раз', suCheck:'Проверить ещё раз', suProject:'Открыть проект в Xcode', setupBusy:'Это уже выполняется.',
+  suTitle:'Подключаем iPhone', suLeft:{one:'Это нужно один раз. Остался {n} шаг.',few:'Это нужно один раз. Осталось {n} шага.',many:'Это нужно один раз. Осталось {n} шагов.',other:'Это нужно один раз. Осталось {n} шага.'}, suSign:'Подписать и установить', suAgain:'Попробовать ещё раз', suPair:'Спросить на iPhone ещё раз', suCheck:'Проверить ещё раз', suProject:'Открыть проект в Xcode', suWait_project:'Жду Xcode, обычно до 30 секунд…', suWait_sign:'Начинаю подпись…', suWait_check:'Запускаю приложение на iPhone…', suWait_pair:'Спрашиваю на iPhone…', suLate:'Xcode ещё не сообщил свою команду. Посмотри, не ждёт ли он ответа на вопрос и есть ли твой Apple ID в **Settings → Apple Accounts**. Затем нажми кнопку ещё раз.', suPic:'Картинка {n} из {all}', setupBusy:'Это уже выполняется.',
   su_tools:'Программы на Mac', su_cable:'iPhone на кабеле', su_devmode:'Режим разработчика', su_sign:'Вспомогательное приложение', su_trust:'Доверие на iPhone',
   aiSetup:'Настроить', aiTitle:'Подключить ИИ', aiText:'PhoneLab добавит себя в настройки приложения. Остальные твои серверы останутся, а рядом с настройками появится их копия.', done:'Готово',
   ai_on:'подключено', ai_off:'не подключено', ai_other:'настроено иначе', ai_unreadable:'настройки прочитать не удалось: подключи вручную, как описано в помощи', ai_absent:'на этом Mac не найдено',
@@ -869,54 +885,150 @@ function showWhy(key, nodes) {
 }
 
 /* ---------- the first setup of the iPhone ---------- */
-// For each reason: what to do, English and Russian, the button, and the picture: [title, rows, the row to press].
+// For each reason: what to do, English and Russian, the button, and the picture (see PICS).
 const ACT = {
   'tools checking':['Looking at what is installed…','Проверяю, что уже установлено…'],
-  'tools no-xcode':['Install **Xcode** from the App Store and open it once. It is free, and big.','Установи **Xcode** из App Store и открой его один раз. Он бесплатный, но большой.', null, ['App Store',['Xcode','Get'],1]],
-  'tools xcode-license':['Open **Xcode** and agree to its license.','Открой **Xcode** и прими условия лицензии.', null, ['Xcode',['License Agreement','Agree'],1]],
-  'tools install':['Something is missing. Run **install.command** in the PhoneLab folder again.','Чего-то не хватает. Ещё раз запусти **install.command** в папке PhoneLab.', null, ['phonelab',['README.md','install.command'],1]],
-  'cable no-phone':['Plug the iPhone into this Mac and unlock it.','Подключи iPhone к этому Mac кабелем и разблокируй его.', null, ['iPhone',['Trust This Computer?','Trust'],1]],
-  'cable not-paired':['Unlock the iPhone, tap **Trust** and enter its passcode.','Разблокируй iPhone, нажми **Доверять** и введи код-пароль.', 'pair', ['iPhone',['Trust This Computer?','Trust'],1]],
-  'cable wifi':['The iPhone is seen over Wi-Fi only. Plug in the cable.','iPhone виден только по Wi-Fi. Подключи его кабелем.', null, ['iPhone',['Trust This Computer?','Trust'],1]],
-  'devmode devmode':['On the iPhone open **Settings → Privacy & Security → Developer Mode** and turn it on. The phone restarts and asks once more.','Открой на iPhone **Настройки → Конфиденциальность и безопасность → Режим разработчика** и включи его. Телефон перезагрузится и попросит подтвердить ещё раз.', null, ['Privacy & Security',['Safety Check','Lockdown Mode','Developer Mode'],2]],
+  'tools no-xcode':['Install **Xcode** from the App Store and open it once. When it offers components, choose **iOS** and let it download: that is several GB more. The other platforms are not needed.','Установи **Xcode** из App Store и открой его один раз. Когда он предложит компоненты, выбери **iOS** и дождись загрузки: это ещё несколько ГБ. Другие платформы не нужны.'],
+  'tools xcode-license':['Open **Xcode** and agree to its license.','Открой **Xcode** и прими условия лицензии.'],
+  'tools install':['Something is missing. Run **install.command** in the PhoneLab folder again.','Чего-то не хватает. Ещё раз запусти **install.command** в папке PhoneLab.'],
+  'cable no-phone':['Plug the iPhone into this Mac and unlock it.','Подключи iPhone к этому Mac кабелем и разблокируй его.'],
+  'cable not-paired':['Unlock the iPhone, tap **Trust** and enter its passcode.','Разблокируй iPhone, нажми **Доверять** и введи код-пароль.', 'pair'],
+  'cable wifi':['The iPhone is seen over Wi-Fi only. Plug in the cable.','iPhone виден только по Wi-Fi. Подключи его кабелем.'],
+  'devmode devmode':['On the iPhone open **Settings → Privacy & Security → Developer Mode** and turn it on. The phone restarts and asks once more.','Открой на iPhone **Настройки → Конфиденциальность и безопасность → Режим разработчика** и включи его. Телефон перезагрузится и попросит подтвердить ещё раз.', null, 'dev'],
   'sign checking':['Looking for your Apple ID in Xcode…','Ищу твой Apple ID в Xcode…'],
-  'sign no-account':['Open **Xcode → Settings → Apple Accounts** and add your Apple ID. A free one is enough.','Открой **Xcode → Settings → Apple Accounts** и добавь свой Apple ID. Подойдёт бесплатный.', null, ['Xcode Settings',['General','Apple Accounts','Add Apple Account…'],2]],
-  'sign no-team':['Xcode has your Apple ID, but does not show its team to PhoneLab until a project is opened. Press the button: Xcode opens the project of the helper app. If it asks, press **Trust and Open**. Change nothing there and come back in half a minute. If your Apple ID is not in **Xcode → Settings → Apple Accounts**, add it first.','Твой Apple ID в Xcode есть, но его команду Xcode покажет PhoneLab только после открытия проекта. Нажми кнопку, и Xcode откроет проект вспомогательного приложения. Если он спросит, нажми **Trust and Open**. Ничего там не меняй и вернись сюда через полминуты. Если в разделе **Xcode → Settings → Apple Accounts** твоего Apple ID нет, сначала добавь его.', 'project'],
-  'sign choose-team':['PhoneLab signs a small helper app and puts it on the iPhone. Choose the team to sign with: the iPhone is registered with it. Keep the iPhone unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение и установит его на iPhone. Выбери команду для подписи: iPhone будет в ней зарегистрирован. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
-  'sign sign-ready':['PhoneLab signs a small helper app with your Apple ID and puts it on the iPhone. The iPhone is registered with your Apple ID. Keep it unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение твоим Apple ID и установит его на iPhone. Этот iPhone будет зарегистрирован для твоего Apple ID. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
+  'sign no-account':['Open **Xcode → Settings → Apple Accounts** and add your Apple ID. A free one is enough.','Открой **Xcode → Settings → Apple Accounts** и добавь свой Apple ID. Подойдёт бесплатный.', null, 'xcode'],
+  'sign no-team':['Xcode has your Apple ID, but tells its team only after a project is opened. Press the button. If Xcode asks, press **Trust and Open**, and change nothing there.','Твой Apple ID в Xcode есть, но свою команду Xcode сообщит только после открытия проекта. Нажми кнопку. Если Xcode спросит, нажми **Trust and Open** и ничего там не меняй.', 'project'],
+  'sign choose-team':['PhoneLab signs a small helper app and puts it on the iPhone. Choose the team to sign with: the iPhone is registered with it. Keep the iPhone unlocked. If the Mac asks for its password, enter it and press **Always Allow**.\n**You can close Xcode now.** Do not delete it: PhoneLab needs it to renew the signature.','PhoneLab подпишет небольшое вспомогательное приложение и установит его на iPhone. Выбери команду для подписи: iPhone будет в ней зарегистрирован. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.\n**Xcode теперь можно закрыть.** Не удаляй его: он нужен PhoneLab, чтобы продлевать подпись.', 'sign'],
+  'sign sign-ready':['PhoneLab signs a small helper app with your Apple ID and puts it on the iPhone. The iPhone is registered with your Apple ID. Keep it unlocked. If the Mac asks for its password, enter it and press **Always Allow**.\n**You can close Xcode now.** Do not delete it: PhoneLab needs it to renew the signature.','PhoneLab подпишет небольшое вспомогательное приложение твоим Apple ID и установит его на iPhone. Этот iPhone будет зарегистрирован для твоего Apple ID. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.\n**Xcode теперь можно закрыть.** Не удаляй его: он нужен PhoneLab, чтобы продлевать подпись.', 'sign'],
   'sign signing':['Signing and installing, 1–3 minutes. If the Mac asks for its password, enter it and press **Always Allow**.','Подписываю и устанавливаю, это займёт 1–3 минуты. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.'],
   'sign sign-locked':['The iPhone was locked. Unlock it and try again.','iPhone был заблокирован. Разблокируй его и попробуй ещё раз.', 'again'],
-  'sign sign-account':['Xcode cannot use your Apple ID. Open **Xcode → Settings → Apple Accounts**, sign in again, then try again.','Xcode не может использовать твой Apple ID. Открой **Xcode → Settings → Apple Accounts**, войди заново и попробуй ещё раз.', 'again', ['Xcode Settings',['General','Apple Accounts','Add Apple Account…'],1]],
+  'sign sign-account':['Xcode cannot use your Apple ID. Open **Xcode → Settings → Apple Accounts**, sign in again, then try again.','Xcode не может использовать твой Apple ID. Открой **Xcode → Settings → Apple Accounts**, войди заново и попробуй ещё раз.', 'again', 'xcode'],
   'sign sign-keychain':['The Mac did not let Xcode use the signing key. Try again, enter the password of the Mac and press **Always Allow**.','Mac не дал Xcode использовать ключ подписи. Попробуй ещё раз, введи пароль от Mac и нажми **Всегда разрешать**.', 'again'],
   'sign sign-limit':['Apple does not give this Apple ID more apps now. With a free one the limit is counted over 7 days, and 3 such apps fit on an iPhone. Delete one that you do not need, or try later.','Apple пока не даёт этому Apple ID новых приложений. У бесплатного лимит считается за 7 дней, а на iPhone помещаются 3 таких приложения. Удали ненужное или попробуй позже.', 'again'],
   'sign sign-certs':['Your Apple ID has reached its number of certificates. Open **Xcode → Settings → Apple Accounts → Manage Certificates**, delete one that you do not need, then try again. Apps signed with it have to be signed again.','У твоего Apple ID уже предельное число сертификатов. Открой **Xcode → Settings → Apple Accounts → Manage Certificates**, удали ненужный и попробуй ещё раз. Приложения, подписанные им, придётся подписать заново.', 'again'],
   'sign sign-device':['Apple did not register this iPhone with the team. If it is the team of a company, ask its admin to add the iPhone, or use your own Apple ID.','Apple не зарегистрировала этот iPhone в команде. Если это команда компании, попроси администратора добавить iPhone или используй свой Apple ID.', 'again'],
-  'sign sign-platform':['Xcode has no support for the iOS of this iPhone yet. Open **Xcode → Settings → Components**, download it, then try again.','В Xcode ещё нет поддержки версии iOS этого iPhone. Открой **Xcode → Settings → Components**, загрузи её и попробуй ещё раз.', 'again', ['Xcode Settings',['General','Components','iOS'],2]],
+  'sign sign-platform':['Xcode has no support for the iOS of this iPhone yet. Open **Xcode → Settings → Components**, download it, then try again.','В Xcode ещё нет поддержки версии iOS этого iPhone. Открой **Xcode → Settings → Components**, загрузи её и попробуй ещё раз.', 'again'],
   'sign sign-license':['Open **Xcode**, agree to its license, then try again.','Открой **Xcode**, прими условия лицензии и попробуй ещё раз.', 'again'],
-  'sign sign-devmode':['Developer Mode is off on the iPhone. Turn it on in **Settings → Privacy & Security**, then try again.','На iPhone выключен режим разработчика. Включи его в разделе **Настройки → Конфиденциальность и безопасность** и попробуй ещё раз.', 'again', ['Privacy & Security',['Safety Check','Lockdown Mode','Developer Mode'],2]],
+  'sign sign-devmode':['Developer Mode is off on the iPhone. Turn it on in **Settings → Privacy & Security**, then try again.','На iPhone выключен режим разработчика. Включи его в разделе **Настройки → Конфиденциальность и безопасность** и попробуй ещё раз.', 'again', 'dev'],
   'sign sign-offline':['There was no connection to Apple. Check the internet and try again.','Не удалось связаться с Apple. Проверь интернет и попробуй ещё раз.', 'again'],
   'sign sign-other':['It did not work. The signature log at the bottom of the page says why. Check the cable, unlock the iPhone and try again.','Не получилось. Причина записана в логе продления подписи внизу страницы. Проверь кабель, разблокируй iPhone и попробуй ещё раз.', 'again'],
   'trust starting':['Starting the helper app on the iPhone…','Запускаю вспомогательное приложение на iPhone…'],
-  'trust untrusted':['On the iPhone open **Settings → General → VPN & Device Management**, choose your Apple ID and tap **Trust**. Then press the button here.','Открой на iPhone **Настройки → Основные → VPN и управление устройством**, выбери свой Apple ID и нажми **Доверять**. Затем нажми кнопку здесь.', 'check', ['VPN & Device Management',['Developer App','Your Apple ID','Trust'],2]],
+  'trust untrusted':['On the iPhone open **Settings → General → VPN & Device Management**, choose your Apple ID and tap **Trust**. Then press the button here.','Открой на iPhone **Настройки → Основные → VPN и управление устройством**, выбери свой Apple ID и нажми **Доверять**. Затем нажми кнопку здесь.', 'check', 'trust'],
   'trust locked':['Unlock the iPhone and enter the passcode if it asks.','Разблокируй iPhone и введи код-пароль, если он попросит.', 'check'],
   'trust link':['The helper app did not start. Unlock the iPhone, check the cable and try again.','Вспомогательное приложение не запустилось. Разблокируй iPhone, проверь кабель и попробуй ещё раз.', 'check'],
 };
-// The words on the drawn phone, as an iPhone in Russian has them. Xcode is in English only.
-const MOCK = { 'Trust This Computer?':'Доверять этому компьютеру?', 'Trust':'Доверять', 'Privacy & Security':'Конфиденциальность и безопасность', 'Safety Check':'Проверка безопасности', 'Lockdown Mode':'Режим блокировки', 'Developer Mode':'Режим разработчика', 'VPN & Device Management':'VPN и управление устройством', 'Developer App':'ПО разработчика', 'Your Apple ID':'Твой Apple ID' };
-const mock = (x) => (lang === 'ru' && MOCK[x]) || x;
+// The pictures of the steps. The rows of the iPhone are those of iOS 27, in the order they have there. A row: [English,
+// Russian, { ic, v: value, hit: the one to press, sw: a switch, blue: a link }]; a screen: [title, title RU, ...groups],
+// where a group is a list of rows, a text is a heading, and { note } a small text.
+const ICONS = {
+  gear: ['#8e8e93', [1.1, 'M5.4 12a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0 -13.2 0'], [1, 'M19.2 12L20.9 12M18.95 13.86L20.6 14.3M18.24 15.6L19.71 16.45M17.09 17.09L18.29 18.29M15.6 18.24L16.45 19.71M13.86 18.95L14.3 20.6M12 19.2L12 20.9M10.14 18.95L9.7 20.6M8.4 18.24L7.55 19.71M6.91 17.09L5.71 18.29M5.76 15.6L4.29 16.45M5.05 13.86L3.4 14.3M4.8 12L3.1 12M5.05 10.14L3.4 9.7M5.76 8.4L4.29 7.55M6.91 6.91L5.71 5.71M8.4 5.76L7.55 4.29M10.14 5.05L9.7 3.4M12 4.8L12 3.1M13.86 5.05L14.3 3.4M15.6 5.76L16.45 4.29M17.09 6.91L18.29 5.71M18.24 8.4L19.71 7.55M18.95 10.14L20.6 9.7'], [1.1, 'M12.9 12L18.6 12M11.55 12.78L8.7 17.72M11.55 11.22L8.7 6.28']],
+  wifi: ['#0a84ff', [0, 'M12 17.6L9.48 14.89A3.7 3.7 0 0 1 14.52 14.89zM8.39 13.72L6.89 12.11A7.5 7.5 0 0 1 17.11 12.11L15.61 13.72A5.3 5.3 0 0 0 8.39 13.72zM5.79 10.94L4.29 9.34A11.3 11.3 0 0 1 19.71 9.34L18.21 10.94A9.1 9.1 0 0 0 5.79 10.94z']],
+  bt: ['#0a84ff', [1.4, 'M7.8 8.3l8.3 7.5L12 19.4V4.6l4.1 3.6-8.3 7.5']],
+  hand: ['#0a84ff', [1.7, 'M8.2 13V7.8M10.5 12V5.8M12.8 12V5.4M15 12.5V6.6'], [0, 'M7.35 11h8.5v2.6l1.5-3c.5-.9 1.9-.5 1.6.6l-1.7 5.2c-.8 2.5-2.6 3.7-5 3.7c-3.1 0-4.9-1.9-4.9-5z']],
+  man: ['#0a84ff', [1.2, 'M4.4 12a7.6 7.6 0 1 0 15.2 0a7.6 7.6 0 1 0 -15.2 0'], [0, 'M11 7.8a1 1 0 1 0 2 0a1 1 0 1 0 -2 0'], [1.1, 'M8.3 9.9c2.4.7 5 .7 7.4 0M11.3 11v2.3L10.2 17M12.7 11v2.3l1.1 3.7'], [1.9, 'M12 11v2']],
+  moon: ['#5e5ce6', [0, 'M10.3 5.3a6.9 6.9 0 1 0 8.9 9.4c-5.6 1.5-10.2-3.6-8.9-9.4z']],
+  time: ['#5e5ce6', [1.5, 'M8 5.6h8M8 18.4h8'], [1.1, 'M8.5 6c0 3.5 2.9 4.2 2.9 6s-2.9 2.5-2.9 6M15.5 6c0 3.5-2.9 4.2-2.9 6s2.9 2.5 2.9 6'], [0, 'M9.3 8.6h5.4c-.7 1.5-2.1 2-2.3 3.6h-.8c-.2-1.6-1.6-2.1-2.3-3.6zM8.5 18.2c.3-1.5 2.2-1.9 3.5-3c1.3 1.1 3.2 1.5 3.5 3z']],
+  face: ['#34c759', [1.2, 'M4.2 8.7V7a2.8 2.8 0 0 1 2.8-2.8h1.7M15.3 4.2H17A2.8 2.8 0 0 1 19.8 7v1.7M4.2 15.3V17A2.8 2.8 0 0 0 7 19.8h1.7M15.3 19.8H17a2.8 2.8 0 0 0 2.8-2.8v-1.7', 0.6], [1.2, 'M8.8 9.4v1.3M15.2 9.4v1.3M12.3 9.4v3.2c0 .5-.3.7-.9.7M9.3 15.2c1.6 1.3 3.8 1.3 5.4 0']],
+  sos: ['#ff3b30', [1.5, 'M7.8 9.9c-.2-1.2-.9-1.8-2-1.8s-1.9.7-1.9 1.8c0 2.5 4.1 1.7 4.1 4.3c0 1.2-.9 1.9-2.1 1.9s-2.1-.7-2.2-2M12 8.1c1.5 0 2 1.3 2 3.9s-.5 4.1-2 4.1s-2-1.5-2-4.1s.5-3.9 2-3.9zM20.2 9.9c-.2-1.2-.9-1.8-2-1.8s-1.9.7-1.9 1.8c0 2.5 4.1 1.7 4.1 4.3c0 1.2-.9 1.9-2.1 1.9s-2.1-.7-2.2-2']],
+  tool: ['#8e8e93', [2.3, 'M6 18.2l6.3-7'], [0, 'M10.5 6.1c2.1-1.5 4.4-1.2 6 .3c.7.7.8 1.4 1.2 1.9c.4.4 1 .4 1.5.9l.9.9l-2.2 2.3l-1-.9c-.4-.4-.4-.9-.9-1.1c-.5-.1-.9.3-1.3.8l-2.4-2.2c.4-.5.6-1 .1-1.6c-.5-.6-1.2-.9-1.9-1.3z']],
+  bars: ['#0a84ff', [2, 'M7.5 15.5v-3.5M10.5 15.5V8M13.5 15.5V6.5M16.5 15.5V10'], [1, 'M5.5 18h13']],
+  horn: ['#0a84ff', [0, 'M5 10.3l1.8-.3v4.6L5 14.3zM7.7 9.8L16.5 6.5v11.6L7.7 14.8zM8.5 15.9l2.9 1l-.4 2h-1.6z'], [1.3, 'M18.3 6v12.5']],
+  keys: ['#8e8e93', [0, 'M5 7.5h14a1.2 1.2 0 0 1 1.2 1.2v6.6a1.2 1.2 0 0 1-1.2 1.2H5a1.2 1.2 0 0 1-1.2-1.2V8.7A1.2 1.2 0 0 1 5 7.5zM6 9.3v1.2h1.2V9.3zM8.7 9.3v1.2h1.2V9.3zM11.4 9.3v1.2h1.2V9.3zM14.1 9.3v1.2h1.2V9.3zM16.8 9.3v1.2H18V9.3zM6 11.5v1.2h1.2v-1.2zM8.7 11.5v1.2h1.2v-1.2zM11.4 11.5v1.2h1.2v-1.2zM14.1 11.5v1.2h1.2v-1.2zM16.8 11.5v1.2H18v-1.2zM8 13.8v1.1h8v-1.1z']],
+  globe: ['#0a84ff', [1, 'M4.7 12a7.3 7.3 0 1 0 14.6 0a7.3 7.3 0 1 0 -14.6 0M12 4.7v14.6M4.7 12h14.6M5.8 8.2h12.4M5.8 15.8h12.4M12 4.7c-4.6 4.3-4.6 10.3 0 14.6c4.6-4.3 4.6-10.3 0-14.6']],
+  paper: ['#8e8e93', [0, 'M7.5 4.5h9a1.2 1.2 0 0 1 1.2 1.2v12.6a1.2 1.2 0 0 1-1.2 1.2h-9a1.2 1.2 0 0 1-1.2-1.2V5.7a1.2 1.2 0 0 1 1.2-1.2zM12 7a2.3 2.3 0 1 0 0 4.6a2.3 2.3 0 0 0 0-4.6zM8.8 13.5v1.1h6.4v-1.1zM8.8 15.9V17h4v-1.1z']],
+  back: ['#8e8e93', [1.3, 'M8.2 8.3a6.2 6.2 0 1 0 4-1.5h-1.7M12.7 4.2l-2.6 2.6l2.6 2.6']],
+};
+const NET = [['Wi-Fi','Wi-Fi',{ ic:'wifi' }],['Bluetooth','Bluetooth',{ ic:'bt', v:['On','Вкл.'] }]];
+const APPLE_ID = 'you@example.com';
+const PICS = {
+  trust:[
+    ['Settings','Настройки', NET, [['General','Основные',{ ic:'gear', hit:1 }],['Accessibility','Универсальный доступ',{ ic:'man' }]]],
+    ['General','Основные', [['Keyboard','Клавиатура',{ ic:'keys' }],['Language & Region','Язык и регион',{ ic:'globe' }]], [['VPN & Device Management','VPN и управление устройством',{ ic:'gear', hit:1 }]], [['Legal & Regulatory','Правовые документы',{ ic:'paper' }]], [['Transfer or Reset iPhone','Перенос или сброс iPhone',{ ic:'back' }]]],
+    ['VPN & Device Management','VPN и управление устройством', [['VPN','VPN',{ v:['Not Connected','Не подключено'] }]], ['Developer Apps','ПО разработчика'], [[APPLE_ID, APPLE_ID,{ hit:1 }]]],
+    [APPLE_ID, APPLE_ID, [[`Trust “${APPLE_ID}”`,`Доверять «${APPLE_ID}»`,{ hit:1, blue:1 }]], [['WebDriverAgentRunner-Runner','WebDriverAgentRunner-Runner',{ plain:1 }]]],
+  ],
+  dev:[
+    ['Settings','Настройки', [['Focus','Фокусирование',{ ic:'moon' }],['Screen Time','Экранное время',{ ic:'time' }]], [['Face ID & Passcode','Face ID и код-пароль',{ ic:'face' }],['Emergency SOS','Экстренный вызов — SOS',{ ic:'sos' }],['Privacy & Security','Конфиденциальность и безопасность',{ ic:'hand', hit:1 }]]],
+    ['Privacy & Security','Конфиденциальность и безопасность', [['Analytics & Improvements','Аналитика и улучшения',{ ic:'bars' }],['Apple Advertising','Реклама от Apple',{ ic:'horn' }]], ['Security','Безопасность'], [['Developer Mode','Режим разработчика',{ ic:'tool', v:['Off','Выкл.'], hit:1 }]]],
+    ['Developer Mode','Режим разработчика', [['Developer Mode','Режим разработчика',{ sw:1, hit:1 }]], { note:['The iPhone restarts and asks once more.','iPhone перезагрузится и спросит ещё раз.'] }],
+  ],
+};
+const inLang = ([en, ru]) => (lang === 'ru' ? ru : en);
+// Own drawings, each a pile of [width of the line or 0 for a filled shape, path, opacity].
+const iconLayers = (name) => ICONS[name].slice(1).map(([width, d, opacity = 1]) => {
+  const one = svg('', '0 0 24 24', d);
+  Object.assign(one.style, width ? { fill: 'none', stroke: 'currentColor', strokeWidth: width, opacity } : { opacity });
+  return one;
+});
+function picRow([en, ru, o = {}]) {
+  const row = el('div', { className: `r${o.hit ? ' hit' : ''}${o.blue ? ' blue' : ''}` });
+  if (o.ic) { const box = el('i', { className: 'ic' }, ...iconLayers(o.ic)); box.style.backgroundColor = ICONS[o.ic][0]; row.append(box); }
+  row.append(el('span', { textContent: inLang([en, ru]) }));
+  if (o.v) row.append(el('em', { textContent: inLang(o.v) }));
+  if (o.sw) row.append(el('i', { className: 'sw' }));
+  else if (!o.blue && !o.plain) row.append(el('i', { className: 'go', textContent: '›' }));
+  return row;
+}
+let picTimer = null;
+const still = matchMedia('(prefers-reduced-motion:reduce)');
+// The iPhone shows its screens one after another until one is picked.
+function drawPic(name) {
+  clearInterval(picTimer);
+  if (!name) return [];
+  if (name === 'xcode') { // in English only
+    const side = (text) => el('span', { className: 'side' + (text === 'Apple Accounts' ? ' hit' : ''), textContent: text });
+    return [el('div', { className: 'xc', ariaHidden: 'true' },
+      el('div', {}, el('div', { className: 'lights' }, el('i'), el('i'), el('i')), ...['General', 'Appearance', 'Apple Accounts', 'Intelligence', 'Behaviors', 'Navigation'].map(side)),
+      el('div', {}, el('b', { textContent: 'Apple Accounts' }), el('span', { className: 'none', textContent: 'No Apple Accounts' }), el('span', { className: 'add hit', textContent: 'Add Apple Account…' })))];
+  }
+  const screens = PICS[name].map(([en, ru, ...parts], i) => el('div', {}, i && el('i', { className: 'back', textContent: '‹' }), el('h4', { textContent: inLang([en, ru]) }),
+    ...parts.map((x) => (x.note ? el('div', { className: 'txt', textContent: inLang(x.note) }) : typeof x[0] === 'string' ? el('div', { className: 'sect', textContent: inLang(x) }) : el('div', { className: 'grp' }, ...x.map(picRow))))));
+  let at = 0;
+  const pick = (n) => { clearInterval(picTimer); show(n); };
+  const marks = screens.map((x, i) => { const b = el('button', { onclick: () => pick(i) }); b.setAttribute('aria-label', t('suPic', { n: i + 1, all: screens.length })); return b; });
+  function show(n) {
+    at = n % screens.length;
+    screens.forEach((x, i) => { x.className = `scr${i ? ' deep' : ''}${i === at ? ' on' : i < at ? ' past' : ''}`; });
+    marks.forEach((x, i) => x.setAttribute('aria-current', String(i === at)));
+  }
+  show(0);
+  if (!still.matches) picTimer = setInterval(() => show(at + 1), 3000);
+  return [el('div', { className: 'ip', ariaHidden: 'true' }, el('div', { className: 'clock' }, el('span', { textContent: '9:41' }), ...iconLayers('wifi'), el('i', { textContent: '100' })), ...screens), el('div', { className: 'path' }, ...marks)];
+}
 let setupKey = null;
 const bolds = (s) => s.split('**').map((x, i) => (i % 2 ? el('b', { textContent: x }) : x));
+// What was pressed, until the page shows that it had an effect: { step, what, until }. late: the step where nothing came.
+let setupWait = null, setupLate = null;
+const stepOf = (s) => (s.now ? `${s.now.id} ${s.now.reason}` : '');
 async function setupDo(what, team) {
-  const r = await api(what === 'check' ? '/api/retry?p=ios' : what === 'pair' ? '/api/setup/pair' : '/api/setup/sign' + (team ? '?team=' + encodeURIComponent(team) : ''));
-  if (r.error) toast(errorText(r.error, r.error === 'busy' ? 'setupBusy' : undefined));
-  setupKey = null;
+  if (setupWait) return;
+  const wait = setupWait = { step: stepOf(status.setup), what, until: Date.now() + (what === 'project' ? 60000 : 10000) };
+  setupLate = null;
+  say(t('suWait_' + what));
+  renderStage();
+  const r = await api(what === 'project' ? '/api/wda/open' : what === 'check' ? '/api/retry?p=ios' : what === 'pair' ? '/api/setup/pair' : '/api/setup/sign' + (team ? '?team=' + encodeURIComponent(team) : ''));
+  if (r.error) {
+    toast(errorText(r.error, r.error === 'busy' ? 'setupBusy' : undefined));
+    if (setupWait === wait) setupWait = null;
+    renderStage();
+  }
   poll();
 }
+// The wait ends when the step or its reason has changed, or when its time is over.
+function setupWaits(s) {
+  const step = stepOf(s);
+  if (setupWait && (setupWait.step !== step || Date.now() >= setupWait.until)) {
+    if (setupWait.step === step && setupWait.what === 'project') { setupLate = step; say(t('suLate').replaceAll('**', '')); }
+    setupWait = null;
+  }
+  if (setupLate !== step) setupLate = null;
+}
 function drawSetup(s) {
-  const key = JSON.stringify([s, lang]);
+  setupWaits(s);
+  const key = JSON.stringify([s, lang, setupWait, setupLate]);
   if (key === setupKey) return;
   setupKey = key;
-  const box = $('setup'), had = box.contains(document.activeElement);
+  const box = $('setup'), active = document.activeElement, had = box.contains(active);
   const at = s.now ? s.steps.findIndex((x) => x.id === s.now.id) : s.steps.length;
   const [en, ru, what, pic] = (s.now && (ACT[`${s.now.id} ${s.now.reason}`] || (WHY[s.now.reason] && [WHY[s.now.reason][1], WHY[s.now.reason][4], 'check']))) || ['', ''];
   const list = el('ol', {}, ...s.steps.map((x, i) => {
@@ -926,19 +1038,31 @@ function drawSetup(s) {
     if (x.state === 'now') {
       li.setAttribute('aria-current', 'step');
       body.append(el('p', {}, ...bolds(lang === 'ru' ? ru : en)));
-      if (s.teams.length > 1 && (what === 'sign' || what === 'again')) for (const x of s.teams) body.append(el('button', { className: 'main', textContent: x.name, onclick: () => setupDo('sign', x.id) }));
-      else if (what) body.append(el('button', { className: 'main', textContent: t({ sign: 'suSign', again: 'suAgain', pair: 'suPair', check: 'suCheck', project: 'suProject' }[what]), onclick: () => (what === 'project' ? openXcode() : setupDo(what === 'again' ? 'sign' : what)) }));
+      const press = (text, does, team) => {
+        const b = el('button', { className: 'main', textContent: text, onclick: () => setupDo(does, team) });
+        b.dataset.key = `${does} ${team || ''}`;
+        if (setupWait) b.setAttribute('aria-disabled', 'true'); // not disabled: the focus stays on it
+        body.append(b);
+      };
+      if (s.teams.length > 1 && (what === 'sign' || what === 'again')) for (const x of s.teams) press(x.name, 'sign', x.id);
+      else if (what) press(t({ sign: 'suSign', again: 'suAgain', pair: 'suPair', check: 'suCheck', project: 'suProject' }[what]), what === 'again' ? 'sign' : what);
+      if (setupWait) body.append(el('div', { className: 'waits' }, el('span', { className: 'dots', ariaHidden: 'true' }, el('i'), el('i'), el('i')), el('span', { textContent: t('suWait_' + setupWait.what) })));
+      else if (setupLate) body.append(el('p', {}, ...bolds(t('suLate'))));
       if (s.now.who === 'mac') body.append(el('span', { className: 'dots', ariaHidden: 'true' }, el('i'), el('i'), el('i')));
     }
     li.append(body);
     return li;
   }));
   const left = s.steps.length - at;
-  const side = el('div', { className: 'pic', ariaHidden: 'true' });
-  if (pic) side.append(el('div', { className: 'mock' }, el('b', { textContent: mock(pic[0]) }), ...pic[1].map((x, i) => el('span', { className: i === pic[2] ? 'here' : '', textContent: mock(x) }))));
+  // The picture stays as it is while only a button changes.
+  const old = box.querySelector('.pic'), name = `${pic || ''} ${lang}`;
+  const side = old && old.dataset.pic === name ? old : el('div', { className: 'pic' }, ...drawPic(pic));
+  side.dataset.pic = name;
   const help = el('a', { className: 'btn', href: '/guide#wda', textContent: t('getHelp') });
+  help.dataset.key = 'help';
   box.replaceChildren(el('div', { className: 'left' }, el('h2', { textContent: t('suTitle') }), el('p', { className: 'sub', textContent: t('suLeft', { n: left }) }), list, help), side);
-  if (had) (box.querySelector('li.now button') || help).focus();
+  // The focus stays on the same thing: with two teams an Enter must not go to the other one.
+  if (had) (side.contains(active) ? active : [...box.querySelectorAll('[data-key]')].find((x) => x.dataset.key === active.dataset.key) || box.querySelector('li.now button') || help).focus();
 }
 
 // The steps of the first setup, when they are what the page shows.
@@ -947,7 +1071,7 @@ function renderStage() {
   const d = phone();
   const first = firstSetup();
   $('setup').hidden = !first;
-  if (first) drawSetup(first); else setupKey = null;
+  if (first) drawSetup(first); else { setupKey = null; clearInterval(picTimer); $('setup').replaceChildren(); }
   const ready = d.state === 'ready';
   const busy = ready && d.reason === 'busy';
   const onElements = tab === 'elements' && ready;

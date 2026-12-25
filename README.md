@@ -54,8 +54,10 @@ An MCP server gives an AI hands. PhoneLab also gives **you** eyes and a brake.
 You need:
 
 - a Mac with [Node.js](https://nodejs.org) 22.21+ (version 22) or 24.9+, and Google Chrome;
-- for an iPhone: Xcode, [Homebrew](https://brew.sh) and an Apple ID, a free one is enough;
+- for an iPhone: [Xcode](https://apps.apple.com/app/xcode/id497799835), [Homebrew](https://brew.sh) and an Apple ID, a free one is enough;
 - a phone and a USB cable that carries data.
+
+For an iPhone start the download of Xcode first: it takes the longest, and PhoneLab can be installed meanwhile.
 
 **1. Get it and run the installer**
 
@@ -65,19 +67,28 @@ cd phonelab
 ./install.command
 ```
 
-It installs what is missing: [Appium](https://appium.io), its iPhone and Android drivers, Appium Inspector and the iPhone tools. For Android it offers to install `adb`. Then it builds **PhoneLab.app** in the Applications folder of your home folder.
+It installs what is missing: [Appium](https://appium.io), its iPhone and Android drivers, Appium Inspector and the iPhone tools. For Android it offers to install `adb`. Then it builds **PhoneLab.app** in the Applications folder of your home folder. Open it: the page comes up in Chrome.
 
-**2. Prepare the phone**
+**2. Connect your phone**
 
-| Android, a few minutes | iPhone, up to an hour the first time |
-|---|---|
-| Turn on Developer options and **USB debugging** | Turn on **Developer Mode** |
-| Plug in the cable and tap **Allow** | Plug in the cable and tap **Trust** |
-| | Add your Apple ID in Xcode → Settings → Apple Accounts |
+**Android**, a few minutes:
 
-The steps are described one by one in the help: open **Help** on the page, or `public/guide.html` before the first start. It is in English and Russian.
+1. Tap **Build number** in Settings → About phone 7 times, then turn on **USB debugging** in Developer options.
+2. Plug in the cable and tap **Allow**.
+3. Pick the phone on the left of the page.
 
-**3. Open PhoneLab** and pick your phone on the left. For an iPhone the page leads you through the rest: it signs the small helper app (WebDriverAgent) with your Apple ID and installs it.
+**iPhone**, once, and most of the time goes into the download of Xcode:
+
+1. Open Xcode once. When it offers components, choose **iOS** (several GB); the other platforms are not needed.
+2. Add your Apple ID in Xcode → Settings → Apple Accounts.
+3. In PhoneLab pick the iPhone on the left. From here on the page shows each step and goes on by itself.
+4. Plug in the cable, unlock the iPhone and tap **Trust**.
+5. Turn on **Developer Mode**: Settings → Privacy & Security on the iPhone. It restarts.
+6. If the page asks for it, press **Open the project in Xcode** and wait until the page goes on. Then Xcode may be closed.
+7. Press **Sign and install**. PhoneLab signs its small helper app (WebDriverAgent) with your Apple ID and puts it on the iPhone, in 1–3 minutes.
+8. Allow the app on the iPhone: Settings → General → VPN & Device Management → your Apple ID → **Trust**. Then press **Check again** on the page.
+
+More about each step, and what to do when one fails, is under **Help** on the page (`public/guide.html`), in English and Russian.
 
 > [!NOTE]
 > With a free Apple ID the helper app on the iPhone works for 7 days. PhoneLab shows how many are left, and **Renew** signs it again.

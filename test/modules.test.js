@@ -407,24 +407,163 @@ test('the page: what to do to connect a phone is a list of steps in both languag
   }
 });
 
-test('the page: the button of a setup step does what the step asks for', () => {
+// The page's own code of the first setup, with the smallest of documents under it.
+function setupPage() {
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  const press = new Function('reason', `const did = [], buttons = [], lang = 'en', document = {}, WHY = {}; let setupKey = null;
-    const el = (tag, props) => { if (tag === 'button') buttons.push(props); return { append() {}, setAttribute() {} }; };
-    const $ = () => ({ contains: () => false, replaceChildren() {} }), t = (k) => k;
-    const setupDo = (what) => did.push(what), openXcode = () => did.push('xcode');
-    ${page.match(/^const ACT = \{[\s\S]*?^\};/m)[0]}
-    ${page.match(/^const MOCK = [\s\S]*?(?=^let setupKey)/m)[0]}
-    ${page.match(/^const bolds = .*$/m)[0]}
-    ${page.match(/^function drawSetup\(s\) \{[\s\S]*?^\}/m)[0]}
-    const [id, why] = reason.split(' ');
-    drawSetup({ teams: [], now: { id, reason: why, who: 'user' }, steps: [{ id, state: 'now' }] });
-    for (const b of buttons) { did.push(b.textContent); b.onclick(); }
-    return did;`);
-  assert.deepStrictEqual(press('sign no-team'), ['suProject', 'xcode']);
-  assert.deepStrictEqual(press('sign no-account'), []);
-  assert.deepStrictEqual(press('sign sign-ready'), ['suSign', 'sign']);
-  assert.deepStrictEqual(press('trust untrusted'), ['suCheck', 'check']);
+  const cut = page.slice(page.indexOf('// For each reason: what to do, English'), page.indexOf('// The steps of the first setup, when they are what the page shows.'));
+  return new Function(`const calls = [], said = [], toasts = []; let lang = 'en', status = null, now = 1000, answer = {}, ticks = [], still0 = false;
+    const Date = { now: () => now }, document = { activeElement: null }, focused = (n) => { document.activeElement = n; }, WHY = {};
+    const setInterval = (f) => { ticks = [f]; return 1; }, clearInterval = () => { ticks = []; };
+    const matchMedia = () => ({ get matches() { return still0; } });
+    const node = (tag) => ({ tag, kids: [], attrs: {}, style: {}, dataset: {}, append(...k) { this.kids.push(...k); }, setAttribute(k, v) { this.attrs[k] = v; }, contains(x) { return !!x && all(this).includes(x); }, focus() { focused(this); },
+      querySelectorAll() { return all(this).filter((x) => x.dataset.key); },
+      replaceChildren(...k) { this.kids = k; }, querySelector(q) { return q === '.pic' ? all(this).find((x) => x.className === 'pic') || null : all(this).find((x) => x.className === 'main') || null; } });
+    const all = (n) => [n, ...n.kids.flatMap((k) => (k && k.kids ? all(k) : []))];
+    const el = (tag, props, ...kids) => { const n = Object.assign(node(tag), props || {}); for (const k of kids) if (k) n.append(k); return n; };
+    const svg = () => node('svg'), box = node('box'), $ = () => box, t = (k, v) => k + (v && v.all ? v.n + '/' + v.all : ''), say = (x) => said.push(x), toast = (x) => toasts.push(x), errorText = (e) => e;
+    const api = async (url) => { calls.push(url); return answer; }, poll = () => {}, renderStage = () => drawSetup(status.setup);
+    ${cut}
+    const words = (n) => (n.textContent ? [String(n.textContent)] : []).concat(...n.kids.map((k) => (k && k.kids ? words(k) : typeof k === 'string' ? [k] : [])));
+    return { calls, said, toasts, ACT, PICS, ICONS,
+      show(step, who = 'user', teams = []) { const [id, reason] = step.split(' '); status = { setup: { teams, now: { id, reason, who }, steps: [{ id, state: 'now' }] } }; drawSetup(status.setup); },
+      buttons: () => all(box).filter((n) => n.className === 'main'), waits: () => all(box).filter((n) => n.className === 'waits').map((n) => words(n).join(' ')),
+      text: () => words(box).join(' '), pic: () => all(box).find((n) => n.className === 'pic'), marks: () => all(box).filter((n) => n.attrs['aria-current'] && n.tag === 'button'),
+      screens: () => all(box).filter((n) => /^scr/.test(n.className || '')), classes: () => [...new Set(all(box.kids[1]).flatMap((n) => (n.className || '').split(' ')))].filter(Boolean), waitClass: () => all(box).find((n) => n.className === 'waits').className, hits: () => all(box).filter((n) => / hit/.test(n.className || '')),
+      set: (x) => { if (x.lang) lang = x.lang; if (x.answer) answer = x.answer; if (x.still !== undefined) still0 = x.still; now += x.ms || 0; drawSetup(status.setup); },
+      tick: () => ticks.forEach((f) => f()), focus: () => document.activeElement, help: () => all(box).find((n) => n.tag === 'a'), ticking: () => ticks.length };`)();
+}
+
+test('the page: the button of a setup step does what the step asks for, once, and says so at once', async () => {
+  for (const [step, text, url, waits] of [['sign no-team', 'suProject', '/api/wda/open', 'suWait_project'], ['sign sign-ready', 'suSign', '/api/setup/sign', 'suWait_sign'],
+    ['sign sign-other', 'suAgain', '/api/setup/sign', 'suWait_sign'], ['trust untrusted', 'suCheck', '/api/retry?p=ios', 'suWait_check'], ['cable not-paired', 'suPair', '/api/setup/pair', 'suWait_pair']]) {
+    const p = setupPage();
+    p.show(step);
+    const [b] = p.buttons();
+    assert.deepStrictEqual([p.buttons().length, b.textContent, p.waits()], [1, text, []], step);
+    const one = b.onclick(), two = b.onclick();
+    // Before any answer: the button is off, and the words are there.
+    assert.deepStrictEqual([p.buttons()[0].attrs['aria-disabled'], p.waits(), p.said], ['true', [waits], [waits]], step);
+    await one; await two;
+    assert.deepStrictEqual(p.calls, [url], step);
+    p.show(step);
+    assert.strictEqual(p.waits().length, 1, step);
+    // The step goes on: no wait is left.
+    p.show('trust starting', 'mac');
+    assert.deepStrictEqual([p.waits(), p.buttons().length], [[], 0], step);
+  }
+  const none = setupPage();
+  none.show('sign no-account');
+  assert.strictEqual(none.buttons().length, 0);
+  const two = setupPage();
+  two.show('sign choose-team', 'user', [{ id: 'A', name: 'One' }, { id: 'B', name: 'Two' }]);
+  await two.buttons()[1].onclick();
+  assert.deepStrictEqual([two.calls, two.buttons().map((b) => b.attrs['aria-disabled'])], [['/api/setup/sign?team=B'], ['true', 'true']]);
+});
+
+test('the page: a redraw of the setup leaves the focus on the same button, link or mark', async () => {
+  const p = setupPage(), teams = [{ id: 'A', name: 'One' }, { id: 'B', name: 'Two' }];
+  p.show('sign choose-team', 'user', teams);
+  p.set({ answer: { error: 'busy' } });
+  p.buttons()[1].focus();
+  await p.focus().onclick(); // refused: drawn anew, twice
+  assert.ok(p.focus() === p.buttons()[1]);
+  await p.focus().onclick();
+  assert.deepStrictEqual(p.calls, ['/api/setup/sign?team=B', '/api/setup/sign?team=B']);
+  p.help().focus();
+  p.show('trust untrusted');
+  assert.ok(p.focus() === p.help());
+  p.marks()[2].focus();
+  p.set({ answer: {} });
+  await p.buttons()[0].onclick();
+  assert.ok(p.focus() === p.marks()[2]);
+  // The button is gone: the first one there is, or the link.
+  p.buttons()[0].focus();
+  p.show('sign sign-ready');
+  assert.ok(p.focus() === p.buttons()[0]);
+  p.show('sign signing', 'mac');
+  assert.ok(p.focus() === p.help());
+});
+
+test('the page: a wait of the setup ends by itself, for Xcode with what to look at', async () => {
+  const p = setupPage();
+  p.show('sign no-team');
+  await p.buttons()[0].onclick();
+  p.set({ ms: 59000 });
+  assert.deepStrictEqual([p.waits().length, p.text().includes('suLate')], [1, false]);
+  p.set({ ms: 1000 });
+  assert.deepStrictEqual([p.waits(), p.text().includes('suLate'), p.buttons()[0].attrs['aria-disabled']], [[], true, undefined]);
+  // Pressed again it waits anew; the words go with the step.
+  await p.buttons()[0].onclick();
+  assert.deepStrictEqual([p.waits().length, p.text().includes('suLate'), p.calls.length], [1, false, 2]);
+  p.set({ ms: 60000 });
+  p.show('sign sign-ready');
+  p.show('sign no-team');
+  assert.ok(!p.text().includes('suLate'));
+  // The others end after 10 s without a word, and an error ends a wait at once.
+  const q = setupPage();
+  q.show('trust link');
+  await q.buttons()[0].onclick();
+  q.set({ ms: 10000 });
+  assert.deepStrictEqual([q.waits(), q.text().includes('suLate')], [[], false]);
+  q.set({ answer: { error: 'busy' } });
+  await q.buttons()[0].onclick();
+  assert.deepStrictEqual([q.waits(), q.toasts], [[], ['busy']]);
+});
+
+test('the page: the drawn iPhone goes from screen to screen, one row to press on each', () => {
+  for (const lang of ['en', 'ru']) for (const [step, name, count] of [['trust untrusted', 'trust', 4], ['devmode devmode', 'dev', 3]]) {
+    const p = setupPage();
+    p.show('tools checking', 'mac');
+    p.set({ lang });
+    p.show(step);
+    const on = () => p.screens().map((x) => x.className.endsWith(' on'));
+    assert.strictEqual(p.PICS[name].length, count);
+    assert.strictEqual(p.hits().length, count, `${step}: one on each`);
+    assert.deepStrictEqual(p.marks().map((b) => b.attrs['aria-label']), Array.from({ length: count }, (_, i) => `suPic${i + 1}/${count}`));
+    for (let i = 0; i <= count; i += 1) { assert.strictEqual(on().indexOf(true), i % count); assert.strictEqual(on().filter(Boolean).length, 1); p.tick(); }
+    // Picked by hand it stands still; the same picture stays when only the button changes.
+    p.marks()[1].onclick();
+    const pic = p.pic();
+    assert.strictEqual(p.ticking(), 0);
+    p.show(step, 'user', [{ id: 'A', name: 'x' }]);
+    assert.ok(p.pic() === pic && on()[1]);
+    // A step without a picture stops it.
+    p.show('trust starting', 'mac');
+    assert.deepStrictEqual([p.screens().length, p.ticking()], [0, 0]);
+  }
+  const quiet = setupPage();
+  quiet.show('tools checking', 'mac');
+  quiet.set({ still: true });
+  quiet.show('devmode devmode');
+  assert.deepStrictEqual([quiet.screens().length, quiet.ticking()], [3, 0]);
+  // Every picture that a step names is there, and so is every icon.
+  const p = setupPage();
+  for (const [key, [, , , pic]] of Object.entries(p.ACT)) if (pic) assert.ok(pic === 'xcode' || p.PICS[pic], key);
+  for (const icon of JSON.stringify(p.PICS).matchAll(/"ic":"(\w+)"/g)) assert.ok(p.ICONS[icon[1]], icon[1]);
+});
+
+// Once a class of the page's top bar drew a black stripe over the iPhone, and another one moved the wait out of sight.
+test('the page: no style of the rest of the page reaches into the pictures and the wait of the setup', async () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const css = page.match(/<style>([^]*?)<\/style>/)[1].replace(/\/\*[^]*?\*\//g, '');
+  const selectors = [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => x.trim());
+  // The place of the picture is as wide on every step, with a picture or without, so the list stands still.
+  assert.match(css, /\.setup \.pic\{flex:0 0 [\d.]+rem;/);
+  assert.doesNotMatch(css, /\.pic:empty/);
+  // It goes by the room there is: the open help takes a part of the window.
+  assert.match(css, /@container \(max-width:[\d.]+rem\)\{\.setup \.pic\{display:none\}\}/);
+  assert.match(css, /\.stage\{[^}]*container-type:inline-size/);
+  assert.match(page, /say\(t\('suLate'\)\.replaceAll\('\*\*', ''\)\)/); // no asterisks read aloud
+  const p = setupPage(), names = new Set();
+  for (const step of ['trust untrusted', 'devmode devmode', 'sign no-account', 'sign no-team']) { p.show(step); p.classes().forEach((x) => names.add(x)); }
+  await p.buttons()[0].onclick();
+  names.add(p.waitClass());
+  for (const one of ['ip', 'clock', 'scr', 'deep', 'xc', 'waits']) assert.ok(names.has(one), one);
+  for (const name of names) {
+    // `.dev.on` is not about an `on` without `dev`.
+    const own = selectors.filter((x) => x.split(/[\s>+~]+/).some((part) => { const all = (part.match(/\.[\w-]+/g) || []).map((c) => c.slice(1)); return all.includes(name) && all.every((c) => names.has(c)); }));
+    assert.deepStrictEqual(own.filter((x) => !/^(\[data-theme=dark\] )?\.(setup|ip|xc)(?![\w-])/.test(x)), [], name);
+  }
 });
 
 test('the page: a line after the last action from before the restart, and no report on those', () => {
