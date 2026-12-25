@@ -330,7 +330,7 @@ en: {
   contents:'Contents of help', aboutFiles:'About today’s files', aboutState:'About the state', notKept:'The setting is on, but it could not be written to the disk. It holds until you turn PhoneLab off.', saveWhat:'What to save in the log', m_errors:'Errors only', m_full:'Full log',
   m_errorsText:'Saves what was recorded from 2 minutes before to 1 minute after each error in the list of actions. If there were no errors, it saves the last 3 minutes. Such a log is easy to send to a developer.',
   m_fullText:'Saves everything the phone has recorded recently. The phone log alone can take up to 250 MB.',
-  suTitle:'Connecting the iPhone', suLeft:{one:'This is needed only once. {n} step left.',other:'This is needed only once. {n} steps left.'}, suSign:'Sign and install', suAgain:'Try again', suPair:'Ask again on the iPhone', suCheck:'Check again', setupBusy:'It is running already.',
+  suTitle:'Connecting the iPhone', suLeft:{one:'This is needed only once. {n} step left.',other:'This is needed only once. {n} steps left.'}, suSign:'Sign and install', suAgain:'Try again', suPair:'Ask again on the iPhone', suCheck:'Check again', suProject:'Open the project in Xcode', setupBusy:'It is running already.',
   su_tools:'Programs on this Mac', su_cable:'iPhone on the cable', su_devmode:'Developer Mode', su_sign:'Helper app', su_trust:'Trust on the iPhone',
   aiSetup:'Set up', aiTitle:'Connect an AI', aiText:'PhoneLab adds itself to the settings of the app. Your other servers stay, and a copy of the settings is kept beside them.', done:'Done',
   ai_on:'connected', ai_off:'not connected', ai_other:'set up in another way', ai_unreadable:'its settings could not be read: connect it by hand, see Help', ai_absent:'not found on this Mac',
@@ -389,7 +389,7 @@ ru: {
   contents:'Оглавление помощи', aboutFiles:'О файлах за сегодня', aboutState:'О состоянии', notKept:'Настройка включена, но записать её на диск не удалось. Она будет действовать, пока ты не выключишь PhoneLab.', saveWhat:'Что сохранять в лог', m_errors:'Только ошибки', m_full:'Полный лог',
   m_errorsText:'Сохраняются записи за 2 минуты до каждой ошибки из списка действий и за 1 минуту после неё. Если ошибок не было, сохраняются последние 3 минуты. Такой лог удобно отправить разработчику.',
   m_fullText:'Сохраняются все записи телефона за последнее время. Один только лог телефона может занять до 250 МБ.',
-  suTitle:'Подключаем iPhone', suLeft:{one:'Это нужно один раз. Остался {n} шаг.',few:'Это нужно один раз. Осталось {n} шага.',many:'Это нужно один раз. Осталось {n} шагов.',other:'Это нужно один раз. Осталось {n} шага.'}, suSign:'Подписать и установить', suAgain:'Попробовать ещё раз', suPair:'Спросить на iPhone ещё раз', suCheck:'Проверить ещё раз', setupBusy:'Это уже выполняется.',
+  suTitle:'Подключаем iPhone', suLeft:{one:'Это нужно один раз. Остался {n} шаг.',few:'Это нужно один раз. Осталось {n} шага.',many:'Это нужно один раз. Осталось {n} шагов.',other:'Это нужно один раз. Осталось {n} шага.'}, suSign:'Подписать и установить', suAgain:'Попробовать ещё раз', suPair:'Спросить на iPhone ещё раз', suCheck:'Проверить ещё раз', suProject:'Открыть проект в Xcode', setupBusy:'Это уже выполняется.',
   su_tools:'Программы на Mac', su_cable:'iPhone на кабеле', su_devmode:'Режим разработчика', su_sign:'Вспомогательное приложение', su_trust:'Доверие на iPhone',
   aiSetup:'Настроить', aiTitle:'Подключить ИИ', aiText:'PhoneLab добавит себя в настройки приложения. Остальные твои серверы останутся, а рядом с настройками появится их копия.', done:'Готово',
   ai_on:'подключено', ai_off:'не подключено', ai_other:'настроено иначе', ai_unreadable:'настройки прочитать не удалось: подключи вручную, как описано в помощи', ai_absent:'на этом Mac не найдено',
@@ -421,7 +421,7 @@ const WHY = {
   'no-wda':['The iPhone setup is not finished','Follow the steps on this page.','not-connecting','Настройка iPhone не закончена','Выполни шаги на этой странице.'],
   locked:['Your iPhone is locked','Unlock it and enter the passcode if it asks. PhoneLab will connect by itself.','not-connecting','iPhone заблокирован','Разблокируй его и введи код-пароль, если потребуется. PhoneLab подключится автоматически.'],
   'not-installed':['The helper app is not on your iPhone','Keep the iPhone unlocked and press Renew. It installs the helper again.','expired','На iPhone нет вспомогательного приложения','Без него PhoneLab не может управлять телефоном. Чтобы установить его заново, разблокируй iPhone и нажми «Продлить».'],
-  untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust.','untrusted','iPhone не доверяет вспомогательному приложению','Чтобы разрешить его запуск, открой на iPhone «Настройки» → «Основные» → «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять».'],
+  untrusted:['Your iPhone does not trust the helper app yet','On the iPhone open Settings, General, VPN & Device Management, choose your Apple ID and tap Trust. Then press Retry.','untrusted','iPhone не доверяет вспомогательному приложению','Чтобы разрешить его запуск, открой на iPhone «Настройки» → «Основные» → «VPN и управление устройством», выбери свой Apple ID и нажми «Доверять». Затем нажми «Повторить».'],
   expired:['The helper app on your iPhone has expired','With a free Apple ID it lasts 7 days. Keep the iPhone unlocked and press Renew.','expired','Подпись iPhone закончилась','С бесплатным Apple ID она действует 7 дней. Чтобы получить новую, разблокируй iPhone и нажми «Продлить».'],
   other:['Your iPhone did not connect','It may be locked, or Developer Mode may be off. Check both and press Retry.','not-connecting','iPhone не подключился','Возможно, он заблокирован или на нём выключен режим разработчика. Проверь это и нажми «Повторить».'],
   timeout:['Your iPhone did not answer','Look at its screen: it may be asking for the passcode. Then press Retry.','not-connecting','iPhone не ответил','Возможно, на его экране есть запрос кода-пароля. Введи код и нажми «Повторить».'],
@@ -881,6 +881,7 @@ const ACT = {
   'devmode devmode':['On the iPhone open **Settings → Privacy & Security → Developer Mode** and turn it on. The phone restarts and asks once more.','Открой на iPhone **Настройки → Конфиденциальность и безопасность → Режим разработчика** и включи его. Телефон перезагрузится и попросит подтвердить ещё раз.', null, ['Privacy & Security',['Safety Check','Lockdown Mode','Developer Mode'],2]],
   'sign checking':['Looking for your Apple ID in Xcode…','Ищу твой Apple ID в Xcode…'],
   'sign no-account':['Open **Xcode → Settings → Apple Accounts** and add your Apple ID. A free one is enough.','Открой **Xcode → Settings → Apple Accounts** и добавь свой Apple ID. Подойдёт бесплатный.', null, ['Xcode Settings',['General','Apple Accounts','Add Apple Account…'],2]],
+  'sign no-team':['Xcode has your Apple ID, but does not show its team to PhoneLab until a project is opened. Press the button: Xcode opens the project of the helper app. If it asks, press **Trust and Open**. Change nothing there and come back in half a minute. If your Apple ID is not in **Xcode → Settings → Apple Accounts**, add it first.','Твой Apple ID в Xcode есть, но его команду Xcode покажет PhoneLab только после открытия проекта. Нажми кнопку, и Xcode откроет проект вспомогательного приложения. Если он спросит, нажми **Trust and Open**. Ничего там не меняй и вернись сюда через полминуты. Если в разделе **Xcode → Settings → Apple Accounts** твоего Apple ID нет, сначала добавь его.', 'project'],
   'sign choose-team':['PhoneLab signs a small helper app and puts it on the iPhone. Choose the team to sign with: the iPhone is registered with it. Keep the iPhone unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение и установит его на iPhone. Выбери команду для подписи: iPhone будет в ней зарегистрирован. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
   'sign sign-ready':['PhoneLab signs a small helper app with your Apple ID and puts it on the iPhone. The iPhone is registered with your Apple ID. Keep it unlocked. If the Mac asks for its password, enter it and press **Always Allow**.','PhoneLab подпишет небольшое вспомогательное приложение твоим Apple ID и установит его на iPhone. Этот iPhone будет зарегистрирован для твоего Apple ID. Не блокируй iPhone. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.', 'sign'],
   'sign signing':['Signing and installing, 1–3 minutes. If the Mac asks for its password, enter it and press **Always Allow**.','Подписываю и устанавливаю, это займёт 1–3 минуты. Если Mac попросит свой пароль, введи его и нажми **Всегда разрешать**.'],
@@ -896,7 +897,7 @@ const ACT = {
   'sign sign-offline':['There was no connection to Apple. Check the internet and try again.','Не удалось связаться с Apple. Проверь интернет и попробуй ещё раз.', 'again'],
   'sign sign-other':['It did not work. The signature log at the bottom of the page says why. Check the cable, unlock the iPhone and try again.','Не получилось. Причина записана в логе продления подписи внизу страницы. Проверь кабель, разблокируй iPhone и попробуй ещё раз.', 'again'],
   'trust starting':['Starting the helper app on the iPhone…','Запускаю вспомогательное приложение на iPhone…'],
-  'trust untrusted':['On the iPhone open **Settings → General → VPN & Device Management**, choose your Apple ID and tap **Trust**.','Открой на iPhone **Настройки → Основные → VPN и управление устройством**, выбери свой Apple ID и нажми **Доверять**.', 'check', ['VPN & Device Management',['Developer App','Your Apple ID','Trust'],2]],
+  'trust untrusted':['On the iPhone open **Settings → General → VPN & Device Management**, choose your Apple ID and tap **Trust**. Then press the button here.','Открой на iPhone **Настройки → Основные → VPN и управление устройством**, выбери свой Apple ID и нажми **Доверять**. Затем нажми кнопку здесь.', 'check', ['VPN & Device Management',['Developer App','Your Apple ID','Trust'],2]],
   'trust locked':['Unlock the iPhone and enter the passcode if it asks.','Разблокируй iPhone и введи код-пароль, если он попросит.', 'check'],
   'trust link':['The helper app did not start. Unlock the iPhone, check the cable and try again.','Вспомогательное приложение не запустилось. Разблокируй iPhone, проверь кабель и попробуй ещё раз.', 'check'],
 };
@@ -926,7 +927,7 @@ function drawSetup(s) {
       li.setAttribute('aria-current', 'step');
       body.append(el('p', {}, ...bolds(lang === 'ru' ? ru : en)));
       if (s.teams.length > 1 && (what === 'sign' || what === 'again')) for (const x of s.teams) body.append(el('button', { className: 'main', textContent: x.name, onclick: () => setupDo('sign', x.id) }));
-      else if (what) body.append(el('button', { className: 'main', textContent: t({ sign: 'suSign', again: 'suAgain', pair: 'suPair', check: 'suCheck' }[what]), onclick: () => setupDo(what === 'again' ? 'sign' : what) }));
+      else if (what) body.append(el('button', { className: 'main', textContent: t({ sign: 'suSign', again: 'suAgain', pair: 'suPair', check: 'suCheck', project: 'suProject' }[what]), onclick: () => (what === 'project' ? openXcode() : setupDo(what === 'again' ? 'sign' : what)) }));
       if (s.now.who === 'mac') body.append(el('span', { className: 'dots', ariaHidden: 'true' }, el('i'), el('i'), el('i')));
     }
     li.append(body);
@@ -940,9 +941,11 @@ function drawSetup(s) {
   if (had) (box.querySelector('li.now button') || help).focus();
 }
 
+// The steps of the first setup, when they are what the page shows.
+const firstSetup = () => (platform === 'ios' && status && status.setup && !status.setup.done && phone().state !== 'released' ? status.setup : null);
 function renderStage() {
   const d = phone();
-  const first = platform === 'ios' && status && status.setup && !status.setup.done && d.state !== 'released' ? status.setup : null;
+  const first = firstSetup();
   $('setup').hidden = !first;
   if (first) drawSetup(first); else setupKey = null;
   const ready = d.state === 'ready';
@@ -1334,8 +1337,8 @@ function renderWda() {
   const days = typeof w.daysLeft === 'number' ? w.daysLeft : null;
   const low = days !== null && days <= 2;
   const trouble = !w.renewing && w.last ? { failed: 'wdaFailed', same: 'wdaSame' }[w.last.result] : undefined;
-  // That it ends soon, the lamp says.
-  const show = platform === 'ios' && (w.renewing || (low && (days <= 0 || !!trouble)));
+  // That it ends soon, the lamp says. The first setup tells of its signing itself.
+  const show = platform === 'ios' && !firstSetup() && (w.renewing || (low && (days <= 0 || !!trouble)));
   // What ended before this page was opened is not news.
   const at = w.last ? w.last.at : null;
   if (status && at !== wdaSeen) {
@@ -1480,7 +1483,8 @@ function when(at) {
   return `${d.toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' })}, ${clock.slice(0, 5)}`;
 }
 function feedHead() {
-  $('feed-title').textContent = status && phone().state === 'ready' ? t('testing') : t('notConnected');
+  const works = status && aiState(status.ai && status.ai[platform])[1] === 'i_busy';
+  $('feed-title').textContent = !status || phone().state !== 'ready' ? t('notConnected') : t(works ? 'testing' : 'feed');
   const has = rows.size > 0;
   let empty = $('list').querySelector('.empty');
   if (!has && !empty) $('list').append(el('p', { className: 'empty', textContent: t('feedEmpty') }));

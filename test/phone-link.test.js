@@ -186,6 +186,110 @@ test('launching: a failed command gives the reason, retried after 10 s', async (
   assert.strictEqual(r.launches.length, 2);
 });
 
+test('untrusted: the iPhone is asked, but nothing is launched again until Retry', async () => {
+  const r = rig();
+  const refuse = async () => { r.launches.at(-1).fail('its profile has not been explicitly trusted by the user'); await flush(); };
+  await r.toLaunching();
+  await refuse();
+  assert.strictEqual(r.reason(), 'untrusted');
+  let asked = 0;
+  for (let i = 0; i < 120; i += 1) {
+    r.time += 1000;
+    await r.tick();
+    if (r.probes.length) { asked += 1; await r.answer('dead'); }
+  }
+  assert.ok(asked >= 10, String(asked));
+  assert.strictEqual(r.launches.length, 1);
+  assert.strictEqual(r.reason(), 'untrusted');
+  assert.ok(r.logs.at(-1).endsWith('Waiting for Retry or Check again on the page.'), r.logs.at(-1));
+  // Retry launches once, and an answer that is still no keeps it quiet again.
+  r.link.retry();
+  await r.tick();
+  await r.step('dead');
+  assert.strictEqual(r.launches.length, 2);
+  await refuse();
+  r.time += 60000;
+  for (let i = 0; i < 5; i += 1) { await r.tick(); if (r.probes.length) await r.answer('dead'); r.time += 10000; }
+  assert.strictEqual(r.launches.length, 2);
+  // Started by hand on the phone: that is seen.
+  await r.step('ok');
+  assert.strictEqual(r.state(), 'ready');
+});
+
+test('untrusted: a failure of iproxy does not bring the launches back', async () => {
+  const no = 'its profile has not been explicitly trusted by the user';
+  const wait = async (r, times, answer) => { for (let i = 0; i < times; i += 1) { r.time += 1000; await r.tick(); if (r.probes.length) await r.answer(answer); } };
+  const failures = {
+    'port-busy': async (r) => { r.proxies.at(-1).stderr.emit('data', 'Error creating socket for listen port 8110: Address already in use\n'); },
+    'no-iproxy': async (r) => { r.proxies.at(-1).emit('error', new Error('ENOENT')); },
+    'iproxy-broken': async (r) => { for (let i = 0; i < 4 && r.reason() !== 'iproxy-broken'; i += 1) { r.proxies.at(-1).die(); await r.tick(); } },
+    refused: async (r) => { r.time += 10000; await wait(r, 25, 'refused'); },
+  };
+  for (const [name, breaks] of Object.entries(failures)) {
+    const r = rig();
+    await r.toLaunching();
+    r.launches[0].fail(no);
+    await flush();
+    await breaks(r);
+    assert.strictEqual(r.reason(), name === 'refused' ? 'iproxy-broken' : name, name);
+    await wait(r, 60, 'dead');
+    assert.strictEqual(r.reason(), 'untrusted', name);
+    assert.strictEqual(r.launches.length, 1, name);
+    r.link.retry();
+    await r.tick();
+    await r.step('dead');
+    assert.strictEqual(r.launches.length, 2, name);
+  }
+  // iproxy fails first, while the launch is on its way.
+  const r = rig();
+  await r.toLaunching();
+  await failures['port-busy'](r);
+  r.launches[0].fail(no);
+  await flush();
+  assert.strictEqual(r.reason(), 'port-busy');
+  await wait(r, 60, 'dead');
+  assert.deepStrictEqual([r.reason(), r.launches.length], ['untrusted', 1]);
+});
+
+test('untrusted: a refusal that comes late is told all the same, whatever the state is by then', async () => {
+  const no = 'its profile has not been explicitly trusted by the user';
+  // iproxy failed and works again before the refusal.
+  const a = rig();
+  await a.toLaunching();
+  a.proxies.at(-1).stderr.emit('data', 'Error creating socket for listen port 8110: Address already in use\n');
+  a.time += 10000;
+  await a.tick();
+  await a.step('dead');
+  assert.strictEqual(a.state(), 'off');
+  a.launches[0].fail(no);
+  await flush();
+  // An older WDA answered before the refusal, and is gone after it.
+  const b = rig();
+  await b.toLaunching();
+  await b.step('ok');
+  b.launches[0].fail(no);
+  await flush();
+  assert.strictEqual(b.state(), 'ready');
+  for (const r of [a, b]) {
+    for (let i = 0; i < 40; i += 1) { r.time += 1000; await r.tick(); if (r.probes.length) await r.answer('dead'); }
+    assert.deepStrictEqual([r.state(), r.reason(), r.launches.length], ['failed', 'untrusted', 1]);
+    r.link.retry();
+    await r.tick();
+    await r.step('dead');
+    assert.strictEqual(r.launches.length, 2);
+  }
+});
+
+test('untrusted: the phone plugged in again is tried again', async () => {
+  const r = rig();
+  await r.toLaunching();
+  r.launches[0].fail('its profile has not been explicitly trusted by the user');
+  await flush();
+  await r.tick(null);
+  await r.toLaunching();
+  assert.strictEqual(r.launches.length, 2);
+});
+
 test('reasons from devicectl errors', () => {
   assert.strictEqual(classify('The requested application com.x is not installed.'), 'not-installed');
   assert.strictEqual(classify('its profile has not been explicitly trusted by the user'), 'untrusted');

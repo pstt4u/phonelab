@@ -28,7 +28,7 @@ const { createLogWriter, logFiles, lineSplitter, appendLog, writeLogFile, childO
 const { iosState, androidState, iosPresent, androidPresent, createWanted } = require('./lib/phones');
 const { createDownloads, createSaver } = require('./lib/downloads');
 const { aiApps } = require('./lib/ai-apps');
-const { iphoneSetup, seenIphone, xcodeTeams, newBundle, signFailure } = require('./lib/setup');
+const { iphoneSetup, seenIphone, xcodeTeams, xcodeAccount, newBundle, signFailure } = require('./lib/setup');
 const { createMcp } = require('./lib/mcp');
 const { createTools, createScaler } = require('./lib/mcp-tools');
 
@@ -593,14 +593,14 @@ function saveConfig(changes) {
   for (const k of Object.keys(changes)) config[k] = changes[k];
 }
 
-const setup = { tools: null, teams: null, devices: null, failed: null, looking: false };
+const setup = { tools: null, teams: null, account: false, devices: null, failed: null, looking: false };
 // Until a helper app is signed, and then until it has started for the first time.
 const inSetup = () => !config.wdaBundleId || !!config.wdaSetup;
 const setupPhone = () => seenIphone(setup.devices, device.udid);
 
 function setupView() {
   if (!inSetup()) return null;
-  const { steps, now, done } = iphoneSetup({ tools: setup.tools, phone: setupPhone(), teams: setup.teams,
+  const { steps, now, done } = iphoneSetup({ tools: setup.tools, phone: setupPhone(), teams: setup.teams, account: setup.account,
     signing: { running: !!wdaRenew || wdaReading, failed: setup.failed }, bundle: config.wdaBundleId || null, link: linkStatus() });
   return { steps, now, done, teams: setup.teams || [] };
 }
@@ -632,7 +632,12 @@ async function lookSetup() {
     const read = (key) => answers('/bin/sh', ['-c', 'defaults export com.apple.dt.Xcode - | plutil -extract "$0" json -o - -', key]);
     let teams = await read('IDEProvisioningTeamByIdentifier');
     if (!teams.ok) teams = await read('IDEProvisioningTeams'); // older Xcode
-    setup.teams = teams.ok ? xcodeTeams(teams.out) : [];
+    const list = teams.ok ? xcodeTeams(teams.out) : [];
+    if (!list.length) {
+      const ids = await read('DVTDeveloperAccountManagerAppleIDLists');
+      setup.account = ids.ok && xcodeAccount(ids.out);
+    }
+    setup.teams = list;
     const view = setupView();
     if (view && view.done && config.wdaSetup) saveConfig({ wdaSetup: null });
   } catch {} finally { setup.looking = false; }
@@ -1240,8 +1245,9 @@ const routes = {
     sendJson(res, 200, { error: result, result, message: result === 'busy' ? 'already running' : 'no iPhone on the cable' });
   },
   '/api/wda/open': (req, res) => {
-    // The project matters only to those who signed it by hand.
-    const [file, ...args] = config.wdaTeam ? ['/usr/bin/open', '-a', 'Xcode'] : [config.nodeBin, config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'];
+    // The project matters only to those who signed it by hand, and to an Xcode that has not written its teams yet.
+    const noTeam = inSetup() && setup.teams && !setup.teams.length;
+    const [file, ...args] = config.wdaTeam && !noTeam ? ['/usr/bin/open', '-a', 'Xcode'] : [config.nodeBin, config.appiumJs, 'driver', 'run', 'xcuitest', 'open-wda'];
     const child = spawn(file, args, { env: toolEnv(), stdio: 'ignore', detached: true });
     child.on('error', () => {});
     child.unref();

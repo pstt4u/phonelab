@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { iphoneSetup, seenIphone, xcodeTeams, newBundle, signFailure } = require('../lib/setup.js');
+const { iphoneSetup, seenIphone, xcodeTeams, xcodeAccount, newBundle, signFailure } = require('../lib/setup.js');
 
 const TEAM = { id: 'ABCDE12345', name: 'Me', free: true };
 const GOOD = { tools: { xcode: 'ok', project: true, iproxy: true, syslog: true }, phone: { paired: true, cabled: true, devMode: true },
@@ -19,6 +19,7 @@ test('each fact leads to its step', () => {
     [{ phone: null }, 'cable user no-phone'], [phone({ paired: false }), 'cable user not-paired'], [phone({ cabled: false }), 'cable user wifi'],
     [phone({ devMode: false }), 'devmode user devmode'], [phone({ devMode: null }), 'done'],
     [first, 'sign user sign-ready'], [{ ...first, teams: null }, 'sign mac checking'], [{ ...first, teams: [] }, 'sign user no-account'],
+    [{ ...first, teams: [], account: true }, 'sign user no-team'], [{ ...first, account: true }, 'sign user sign-ready'],
     [{ ...first, signing: { running: true, failed: null } }, 'sign mac signing'], [{ ...first, signing: { running: false, failed: 'limit' } }, 'sign user sign-limit'],
     [{ ...first, teams: [TEAM, { ...TEAM, id: 'B' }] }, 'sign user choose-team'], [{ ...first, teams: [TEAM, { ...TEAM, id: 'B' }], signing: { running: false, failed: 'account' } }, 'sign user sign-account'],
     [{ link: { state: 'failed', reason: 'port-busy' } }, 'trust user port-busy'],
@@ -50,6 +51,11 @@ test('teams of Xcode: no mail in them, each once', () => {
   const teams = xcodeTeams(JSON.stringify({ 'a@b.c': [x, x, { teamID: 'x; rm' }], other: null }));
   assert.deepStrictEqual(teams, [TEAM]);
   for (const bad of ['', 'null', '[]', '{"a":1}']) assert.deepStrictEqual(xcodeTeams(bad), []);
+});
+
+test('an Apple ID in Xcode is seen also without its teams', () => {
+  assert.strictEqual(xcodeAccount('{"IDE.Identifiers.Prod":[{"identifier":"A8B1"}]}'), true);
+  for (const none of ['', 'null', '{}', '{"IDE.Identifiers.Prod":[]}', '{"a":1}']) assert.strictEqual(xcodeAccount(none), false, none);
 });
 
 test('an own id of the helper app, and why a signing failed', () => {

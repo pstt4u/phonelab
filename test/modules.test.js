@@ -356,17 +356,31 @@ test('the page: the lamps of the sidebar and the words next to them', () => {
   assert.deepStrictEqual(f.aiState(undefined), ['', 'i_idle']);
   assert.match(page, /\$\('row-sign'\)\.hidden = platform !== 'ios' \|\|/);
   // How a renewal ended: said once, only if it ended while the page was open, in the strip if that is there.
-  const run = new Function('status', 'steps', `const said = [], nodes = {}; let platform = 'ios', wdaSeen;
+  const run = new Function('status', 'steps', 'setup', `const said = [], nodes = {}; let platform = 'ios', wdaSeen;
     const $ = (id) => nodes[id] = nodes[id] || { classList: { toggle() {} } };
     const phone = () => ({ state: 'ready' }), t = (k) => k, say = () => {}, toast = (k) => said.push(k);
+    ${page.match(/^const firstSetup = .*$/m)[0]}
     ${page.match(/function renderWda\(\) \{[\s\S]*?\n\}/)[0]}
-    return steps.map((wda) => { said.length = 0; status = { wda }; renderWda(); renderWda();
+    return steps.map((wda) => { said.length = 0; status = { wda, setup }; renderWda(); renderWda();
       return [$('strip-wda').hidden ? null : $('wda-text').textContent, ...said]; });`);
   const end = (at, result) => ({ last: { at, result } });
   assert.deepStrictEqual(run(null, [{ daysLeft: 6, ...end(1, 'failed') }, { daysLeft: 6, renewing: true, ...end(1, 'failed') }, { daysLeft: 6, ...end(2, 'failed') },
     { daysLeft: 6, ...end(3, 'same') }, { daysLeft: 7, ...end(4, 'renewed') }, { daysLeft: null, ...end(5, 'failed') }, { daysLeft: 1, ...end(6, 'same') },
     { daysLeft: 1, last: null }, { daysLeft: -1, last: null }, { daysLeft: -1, ...end(7, 'failed') }]),
   [[null], ['wdaRenewing'], [null, 'wdaFailed'], [null, 'wdaSame'], [null], [null, 'wdaFailed'], ['wdaSoon wdaSame'], [null], ['wdaExpired'], ['wdaExpired wdaFailed']]);
+  // The first setup tells of its signing in its own steps: no strip. How a renewal ended is said there too.
+  const signing = [{ daysLeft: null, renewing: true, last: null }, { daysLeft: null, ...end(1, 'failed') }];
+  assert.deepStrictEqual(run(null, signing, { done: false }), [[null], [null, 'wdaFailed']]);
+  assert.deepStrictEqual(run(null, signing, { done: true }), [['wdaRenewing'], [null, 'wdaFailed']]);
+  // The feed says that the AI is testing only while its lamp says so too.
+  const title = new Function('status', 'phone', `const nodes = {}, platform = 'ios', rows = { size: 1 }, t = (k) => k;
+    const $ = (id) => nodes[id] = nodes[id] || { querySelector: () => null };
+    ${source}; ${page.match(/function feedHead\(\) \{[\s\S]*?\n\}/)[0]}
+    feedHead(); return $('feed-title').textContent;`);
+  for (const [status, state, expected] of [[null, 'ready', 'notConnected'], [{ ai: { ios: { ago: 5 } } }, 'failed', 'notConnected'],
+    [{ ai: { ios: { ago: 5 } } }, 'ready', 'testing'], [{ ai: { ios: { ago: null } } }, 'ready', 'feed'], [{ ai: { ios: { ago: 90 } } }, 'ready', 'feed'], [{}, 'ready', 'feed']]) {
+    assert.strictEqual(title(status, () => ({ state })), expected, JSON.stringify([status, state]));
+  }
   // Every word is there in both languages.
   for (const key of new Set(source.match(/'[gai]_\w+'/g).map((k) => k.slice(1, -1)))) assert.strictEqual(page.split(`${key}:`).length, 3, key);
 });
@@ -391,6 +405,26 @@ test('the page: what to do to connect a phone is a list of steps in both languag
     assert.deepStrictEqual([title, titleRu].map((one) => one.split('\n').length), [2, 2]);
     assert.deepStrictEqual([steps.length, stepsRu.length], [4, 4]);
   }
+});
+
+test('the page: the button of a setup step does what the step asks for', () => {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const press = new Function('reason', `const did = [], buttons = [], lang = 'en', document = {}, WHY = {}; let setupKey = null;
+    const el = (tag, props) => { if (tag === 'button') buttons.push(props); return { append() {}, setAttribute() {} }; };
+    const $ = () => ({ contains: () => false, replaceChildren() {} }), t = (k) => k;
+    const setupDo = (what) => did.push(what), openXcode = () => did.push('xcode');
+    ${page.match(/^const ACT = \{[\s\S]*?^\};/m)[0]}
+    ${page.match(/^const MOCK = [\s\S]*?(?=^let setupKey)/m)[0]}
+    ${page.match(/^const bolds = .*$/m)[0]}
+    ${page.match(/^function drawSetup\(s\) \{[\s\S]*?^\}/m)[0]}
+    const [id, why] = reason.split(' ');
+    drawSetup({ teams: [], now: { id, reason: why, who: 'user' }, steps: [{ id, state: 'now' }] });
+    for (const b of buttons) { did.push(b.textContent); b.onclick(); }
+    return did;`);
+  assert.deepStrictEqual(press('sign no-team'), ['suProject', 'xcode']);
+  assert.deepStrictEqual(press('sign no-account'), []);
+  assert.deepStrictEqual(press('sign sign-ready'), ['suSign', 'sign']);
+  assert.deepStrictEqual(press('trust untrusted'), ['suCheck', 'check']);
 });
 
 test('the page: a line after the last action from before the restart, and no report on those', () => {

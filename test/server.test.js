@@ -124,6 +124,7 @@ process.stdout.write(fs.readFileSync(args[args.length - 1], 'utf8'));
 note('installed');
 `,
   'appium.js': `
+if (args[0] === 'driver') process.exit(0);
 const port = Number(args[args.indexOf('--port') + 1]);
 const sessions = new Map();
 let made = 0;
@@ -2060,7 +2061,7 @@ test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () 
   test('the first setup of the iPhone: from nothing to a phone that works, on the page server', async (t) => {
     const r = await lab(t, { config: { wdaBundleId: '' }, devices: [] });
     const own = JSON.parse(fs.readFileSync(path.join(r.dir, 'app/config.json'), 'utf8'));
-    fs.writeFileSync(path.join(r.dir, 'app/config.json'), JSON.stringify({ ...own, xcodeApp: path.join(r.dir, 'Xcode.app'), xcodeLink: path.join(r.dir, 'xcode-link') }));
+    fs.writeFileSync(path.join(r.dir, 'app/config.json'), JSON.stringify({ ...own, wdaTeam: 'OLDTEAM000', xcodeApp: path.join(r.dir, 'Xcode.app'), xcodeLink: path.join(r.dir, 'xcode-link') }));
     fs.symlinkSync('/Library/Developer/CommandLineTools', path.join(r.dir, 'xcode-link'));
     const bin = (name, body) => fs.writeFileSync(path.join(r.dir, 'bin', name), body, { mode: 0o755 });
     const file = () => JSON.parse(fs.readFileSync(path.join(r.dir, 'app/config.json'), 'utf8'));
@@ -2085,6 +2086,12 @@ test.describe('MCP on the page server', { concurrency: 3, timeout: 300000 }, () 
     r.set('devices.json', JSON.stringify([phone('UDID-A', 'wired')]));
     await step('sign no-account');
     assert.strictEqual((await sign()).error, 'choose-team');
+    // An Apple ID was added, its teams are not written yet: the project is opened, and nothing else.
+    r.set('teams', '<?xml version="1.0"?><plist version="1.0"><dict><key>DVTDeveloperAccountManagerAppleIDLists</key><dict><key>IDE.Identifiers.Prod</key><array><dict><key>identifier</key><string>A8B1</string></dict></array></dict></dict></plist>');
+    await step('sign no-team');
+    assert.strictEqual((await sign()).error, 'choose-team');
+    await r.post('wda/open');
+    await until(() => r.events().some((l) => l.endsWith(' driver run xcuitest open-wda')), 'the project is opened');
     const team = (id) => `<dict><key>teamID</key><string>${id}</string><key>teamName</key><string>T ${id}</string></dict>`;
     const teams = (key, ...ids) => r.set('teams', `<?xml version="1.0"?><plist version="1.0"><dict><key>${key}</key><dict><key>me@mail.example</key><array>${ids.map(team).join('')}</array></dict></dict></plist>`);
     teams('IDEProvisioningTeams', 'AAAAAAAAAA');
