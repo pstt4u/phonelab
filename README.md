@@ -249,10 +249,12 @@ node --test test/mcp.test.js      # one file
 | `public/` | The page and the help |
 | `test/` | Tests with fake phones |
 
-Found a bug or have an idea? [Open an issue](https://github.com/pstt4u/phonelab/issues).
+Found a bug or have an idea? [Open an issue](https://github.com/pstt4u/phonelab/issues). Want to change the code? See [CONTRIBUTING.md](CONTRIBUTING.md). For a security problem see [SECURITY.md](SECURITY.md).
 
 If PhoneLab saved you some manual testing, a ⭐ helps others find it.
 
 ## License
 
 [MIT](LICENSE). The font [Onest](https://github.com/googlefonts/onest) is under the [SIL Open Font License](public/fonts/OFL.txt).
+
+PhoneLab is an independent project. It is not affiliated with or endorsed by Apple, Google, Anthropic, OpenAI, Microsoft or any other company named here. iPhone, iOS, Xcode, Android and all other product names belong to their owners.
