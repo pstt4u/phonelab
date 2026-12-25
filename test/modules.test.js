@@ -542,6 +542,141 @@ test('the page: the drawn iPhone goes from screen to screen, one row to press on
   for (const icon of JSON.stringify(p.PICS).matchAll(/"ic":"(\w+)"/g)) assert.ok(p.ICONS[icon[1]], icon[1]);
 });
 
+// The page's own code for the mouse on the phone's screen, with the smallest of documents under it.
+function touchPage() {
+  const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+  const cut = page.slice(page.indexOf('const at = (e, r) =>'), page.indexOf('/* ---------- bar and strips ---------- */'));
+  return new Function(`let clock = 0, can = true, answers = [];
+    const sent = [], timers = [], on = {};
+    const performance = { now: () => clock }, setTimeout = (f, ms) => { const t = { f, at: clock + ms }; timers.push(t); return t; }, clearTimeout = (t) => { if (t) t.f = null; };
+    const node = (tag) => ({ tag, kids: [], style: {}, classes: new Set(), append(...k) { for (const x of k) { x.parent = this; this.kids.push(x); } },
+      remove() { if (this.parent) this.parent.kids = this.parent.kids.filter((x) => x !== this); this.parent = null; },
+      classList: null, querySelectorAll() { return this.kids.filter((k) => k.className === 'touch'); }, focus() {}, setPointerCapture() {}, addEventListener(name, f) { on[name] = f; } });
+    const el = (tag, props, ...kids) => { const n = Object.assign(node(tag), props || {}); n.classList = { add: (c) => n.classes.add(c), toggle: (c, on) => (on ? n.classes.add(c) : n.classes.delete(c)) }; n.append(...kids.filter(Boolean)); return n; };
+    const screen = el('div'), frame = el('div'), $ = (id) => (id === 'screen' ? screen : frame);
+    const stream = { img: { getBoundingClientRect: () => ({ left: 100, top: 0, width: 200, height: 400 }) } };
+    const order = [], mine = () => can, phone = () => ({ reason: null }), flushText = () => { order.push('flush'); };
+    const send = (body) => { sent.push(body); order.push(body.type); return new Promise((done) => answers.push(done)); };
+    ${cut}
+    const e = (x, y) => ({ button: 0, buttons: 1, clientX: x, clientY: y, pointerId: 1, deltaX: 0, deltaY: 0, preventDefault() {} });
+    const marks = () => screen.kids.filter((k) => k.className === 'touch').map((b) => ({ spot: [b.kids[1].style.left, b.kids[1].style.top], trail: Math.round(parseFloat(b.kids[0].style.width)), is: [...b.classes].sort().join(' ') }));
+    return { sent, order, marks, lost: () => on.lostpointercapture(), free: (x, y) => on.pointermove({ ...e(x, y), buttons: 0 }), noMarks: () => noMarks(), down: (x, y) => on.pointerdown(e(x, y)), move: (x, y) => on.pointermove(e(x, y)), up: (x, y) => on.pointerup(e(x, y)), cancel: () => on.pointercancel(),
+      wheel: (dy) => on.wheel({ ...e(200, 200), deltaY: dy, deltaMode: 0 }), letGo: () => letGo(), control: (x) => { can = x; },
+      pass(ms) { clock += ms; for (const t of timers.splice(0)) { if (t.f && t.at <= clock) t.f(); else if (t.f) timers.push(t); } },
+      idle: () => new Promise((r) => setImmediate(r)),
+      async answer() { answers.shift()(); await new Promise((r) => setImmediate(r)); } };`)();
+}
+
+test('the page: a touch by the mouse is shown from the press on, with its trail, until the phone has answered', async () => {
+  const p = touchPage();
+  // A swipe: the spot at once, then the trail to where the mouse is.
+  p.down(200, 200);
+  assert.deepStrictEqual(p.marks(), [{ spot: ['50%', '50%'], trail: 0, is: '' }]);
+  p.pass(100);
+  p.move(203, 200);
+  assert.strictEqual(p.marks()[0].trail, 0, 'not moved yet');
+  p.move(150, 200);
+  assert.deepStrictEqual(p.marks(), [{ spot: ['25%', '50%'], trail: 50, is: '' }]);
+  p.move(120, 240);
+  p.up(120, 240);
+  assert.deepStrictEqual(p.sent, [{ type: 'drag', x: 0.5, y: 0.5, x2: 0.1, y2: 0.6, ms: 100 }]);
+  assert.deepStrictEqual(p.order, ['flush', 'drag'], 'what was typed goes first');
+  assert.deepStrictEqual(p.marks(), [{ spot: ['10%', '60%'], trail: 89, is: 'sent' }]);
+  await p.idle();
+  p.pass(5000);
+  assert.deepStrictEqual(p.marks().map((m) => m.is), ['sent'], 'it waits for the phone, however long');
+  await p.answer();
+  assert.strictEqual(p.marks()[0].is, 'gone sent');
+  p.pass(300);
+  assert.deepStrictEqual(p.marks(), []);
+  // Dragged away and back: a tap, and its mark is where the tap goes.
+  p.down(200, 200); p.pass(80); p.move(260, 200); p.move(202, 200); p.up(202, 200);
+  assert.deepStrictEqual([p.sent.pop(), p.marks()], [{ type: 'tap', x: 0.5, y: 0.5 }, [{ spot: ['50%', '50%'], trail: 0, is: 'sent' }]]);
+  await p.answer(); p.pass(300);
+  // A tap, and a second one before the first is answered: each has its mark.
+  p.down(150, 100); p.pass(80); p.up(150, 100);
+  p.down(250, 300); p.pass(80); p.up(251, 301);
+  assert.deepStrictEqual([p.sent.slice(1), p.marks().map((m) => m.is + m.trail)], [[{ type: 'tap', x: 0.25, y: 0.25 }, { type: 'tap', x: 0.75, y: 0.75 }], ['sent0', 'sent0']]);
+  // A tap that still waits for its answer after half a second is no long press.
+  await p.idle(); p.pass(500);
+  assert.deepStrictEqual(p.marks().map((m) => m.is), ['sent', 'sent']);
+  // Another phone is picked: what this one has not answered is not shown on the other.
+  p.down(100, 100);
+  p.noMarks();
+  assert.deepStrictEqual(p.marks(), []);
+  p.up(100, 100);
+  assert.strictEqual(p.sent.length, 3);
+  await p.answer(); await p.answer(); p.pass(300);
+  assert.deepStrictEqual(p.marks(), []);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), /function show\(p\) \{[^}]*\n  noMarks\(\);/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), /\.touch\{position:absolute;inset:0;pointer-events:none;/);
+});
+
+test('the page: a long press and a drag after a still press show their ring, and a press given up leaves no mark', async () => {
+  const p = touchPage();
+  p.down(200, 200);
+  p.pass(499);
+  assert.strictEqual(p.marks()[0].is, '');
+  p.pass(1);
+  assert.strictEqual(p.marks()[0].is, 'held');
+  p.pass(300);
+  p.up(200, 200);
+  assert.deepStrictEqual(p.sent, [{ type: 'drag', x: 0.5, y: 0.5, x2: 0.5, y2: 0.5, ms: 800 }]);
+  await p.answer(); p.pass(300);
+  // Still for 400 ms, then moved: it drags, and says so at the first move. Moved sooner it is a swipe without a ring, also later.
+  p.down(200, 200); p.pass(400); p.move(220, 200);
+  assert.deepStrictEqual([p.marks()[0].is, p.marks()[0].trail], ['held', 20]);
+  p.pass(200); p.up(260, 200);
+  assert.deepStrictEqual(p.sent[1], { type: 'drag', x: 0.5, y: 0.5, x2: 0.8, y2: 0.5, hold: 400, ms: 200 });
+  await p.answer(); p.pass(300);
+  p.down(200, 200); p.pass(100); p.move(220, 200); p.pass(900);
+  assert.strictEqual(p.marks()[0].is, '');
+  p.up(240, 200);
+  assert.strictEqual(p.sent[2].ms, 200);
+  await p.answer(); p.pass(300);
+  // The ring says what is sent. Moved away at once and back, then held: a long press. Held, moved and back in time: a tap.
+  p.down(200, 200); p.pass(50); p.move(260, 200); p.move(201, 200); p.pass(700);
+  assert.strictEqual(p.marks()[0].is, '');
+  p.up(201, 200);
+  assert.deepStrictEqual([p.sent[3].ms, p.marks()[0].is], [750, 'held sent']);
+  await p.answer(); p.pass(300);
+  p.down(200, 200); p.pass(420); p.move(260, 200);
+  assert.strictEqual(p.marks()[0].is, 'held');
+  p.move(201, 200); p.up(201, 200);
+  assert.deepStrictEqual([p.sent[4].type, p.marks()[0].is], ['tap', 'sent']);
+  await p.answer(); p.pass(300);
+  // Given up: by the browser, by another phone picked, by a new press without an end, by a release that never came.
+  for (const end of [p.cancel, p.letGo, p.lost, () => p.free(300, 300), () => p.down(150, 150)]) {
+    p.down(200, 200); p.pass(100); p.move(260, 200);
+    end();
+    assert.strictEqual(p.marks().filter((m) => m.trail).length, 0);
+    p.cancel();
+    assert.deepStrictEqual(p.marks(), []);
+    p.pass(1000);
+    assert.deepStrictEqual(p.marks(), [], 'no ring of a press that is over');
+  }
+  p.up(200, 200);
+  assert.strictEqual(p.sent.length, 5);
+  // Without control nothing is shown.
+  p.control(false);
+  p.down(200, 200);
+  assert.deepStrictEqual(p.marks(), []);
+});
+
+test('the page: a swipe made of the wheel or the trackpad is shown like one of the mouse', async () => {
+  const p = touchPage();
+  p.wheel(120);
+  p.pass(80);
+  assert.strictEqual(p.sent.length, 1);
+  const [{ x, y, x2, y2 }] = p.sent;
+  assert.ok(x === x2 && y2 < y);
+  assert.deepStrictEqual(p.marks(), [{ spot: [x2 * 100 + '%', y2 * 100 + '%'], trail: Math.round((y - y2) * 400), is: 'sent' }]);
+  await p.idle(); p.pass(300);
+  assert.strictEqual(p.marks().length, 1, 'until the phone has answered');
+  await p.answer(); p.pass(300);
+  assert.deepStrictEqual(p.marks(), []);
+});
+
 // Once a class of the page's top bar drew a black stripe over the iPhone, and another one moved the wait out of sight.
 test('the page: no style of the rest of the page reaches into the pictures and the wait of the setup', async () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');

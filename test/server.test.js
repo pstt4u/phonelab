@@ -41,7 +41,7 @@ const wda = [{ processIdentifier: 4242, executable: 'file:///p/WebDriverAgentRun
 if (args[1] === 'list' && has('devicectl-fail')) { note('devicectl failed'); fs.rmSync(dir + '/devicectl-fail'); process.exit(1); }
 else if (args[1] === 'list') answer({ devices: JSON.parse(fs.readFileSync(dir + '/devices.json', 'utf8')) });
 else if (args[3] === 'launch' && has('launch-fails')) process.exit(1);
-else if (args[3] === 'launch') { note('launch'); setTimeout(() => { fs.writeFileSync(dir + '/wda-alive', ''); answer({ process: { processIdentifier: 4242 } }); note('launched'); }, num('launch-ms', 100)); }
+else if (args[3] === 'launch') { note('launch'); setTimeout(() => { fs.writeFileSync(dir + '/wda-alive', ''); fs.rmSync(dir + '/wda-lost', { force: true }); answer({ process: { processIdentifier: 4242 } }); note('launched'); }, num('launch-ms', 100)); }
 else if (args[3] === 'terminate') setTimeout(() => { fs.rmSync(dir + '/wda-alive', { force: true }); note('terminated'); }, num('terminate-ms', 100));
 else if (args[3] === 'apps') { note('apps'); answer({ apps: has('apps.json') ? JSON.parse(fs.readFileSync(dir + '/apps.json', 'utf8')) : [{ bundleIdentifier: 'com.x.WebDriverAgentRunner.xctrunner', name: 'WebDriverAgentRunner-Runner' }] }); }
 else if (args[2] === 'info') { note('processes'); answer({ runningProcesses: has('wda-alive') ? wda : [] }); }
@@ -60,6 +60,12 @@ const wda = http.createServer((q, s) => {
   const front = has('front-' + args[1]) ? 'front-' + args[1] : 'front.json';
   if (q.url === '/wda/activeAppInfo') value = has(front) ? JSON.parse(fs.readFileSync(dir + '/' + front, 'utf8')) : null;
   if (q.url === '/screenshot') value = has('no-shot') ? null : PNG.toString('base64');
+  // After the cable was out: it runs and says ready, but iOS lets it do nothing.
+  if (has('wda-lost') && q.url === '/wda/activeAppInfo') value = { name: 'unknown', pid: 0, bundleId: 'local.pid.0' };
+  if (has('wda-lost') && q.url === '/screenshot') {
+    s.statusCode = 500;
+    value = { error: 'unable to capture screen', message: 'Error Domain=XCTDaemonErrorDomain Code=41 "Not authorized for performing UI testing actions."' };
+  }
   s.end(JSON.stringify({ value }));
 });
 net.createServer((c) => {
@@ -1511,6 +1517,38 @@ test.describe('the life of a connection', { concurrency: 4, timeout: 300000 }, (
     assert.match(summary, /Phone: Test Phone/);
     assert.match(summary, /App: com\.droid\.shop/);
     assert.match(read(path.join(dir, 'phone-app.log')), /FATAL EXCEPTION/);
+    await r.quit(r.server);
+  });
+
+  test('iPhone plugged in again: a WDA that may not act any more is started anew before the phone is ready', async (t) => {
+    const r = await inHand(t);
+    const launched = r.count('launched');
+    const plugged = read(path.join(r.dir, 'devices.json'));
+    r.set('devices.json', '[]');
+    await r.phones((p) => p.ios.state === 'none', 'gone');
+    r.set('wda-lost');
+    r.set('devices.json', plugged);
+    await r.phones((p) => p.ios.state === 'ready', 'back');
+    assert.strictEqual(r.count('launched'), launched + 1);
+    assert.ok(!fs.existsSync(path.join(r.dir, 'wda-lost')));
+    assert.deepStrictEqual(await r.api('control?p=ios&on=1&page=p1'), { ok: true });
+    // One that kept its right is left alone.
+    r.set('devices.json', '[]');
+    await r.phones((p) => p.ios.state === 'none', 'gone again');
+    r.set('devices.json', plugged);
+    await r.phones((p) => p.ios.state === 'ready', 'back again');
+    assert.strictEqual(r.count('launched'), launched + 1);
+    await r.quit(r.server);
+  });
+
+  test('a cable that was out so shortly that no probe missed it: the app with pid 0 tells, WDA is started anew', async (t) => {
+    const r = await inHand(t, { config: { timing: { front: 50 } } });
+    const launched = r.count('launched');
+    r.set('wda-lost');
+    await until(() => r.count('launched') === launched + 1, 'launched again');
+    const { phones } = await r.phones((p) => p.ios.state === 'ready', 'ready again');
+    assert.notStrictEqual(phones.ios.app && phones.ios.app.id, 'local.pid.0');
+    assert.match(await r.saved('ios'), /App: com\.ios\.shop/);
     await r.quit(r.server);
   });
 

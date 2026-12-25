@@ -113,8 +113,11 @@ html[lang=en] #helptoc [data-l=ru],html[lang=ru] #helptoc [data-l=en]{display:no
 .screen img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none;-webkit-user-drag:none}
 .frame.mine .screen{cursor:pointer;touch-action:none}
 .wait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:1rem;color:#e8e8ea}
-.dot{position:absolute;width:2.4rem;height:2.4rem;margin:-1.2rem 0 0 -1.2rem;border-radius:50%;border:3px solid var(--accent);background:rgba(255,154,38,.3);pointer-events:none;animation:dot .5s ease-out forwards}
-@keyframes dot{from{transform:scale(.4);opacity:1}to{transform:scale(1.3);opacity:0}}
+/* What the mouse does on the phone: a spot from the press on, a trail to where it is dragged, until the phone has answered. */
+.touch{position:absolute;inset:0;pointer-events:none;transition:opacity .3s}.touch.gone{opacity:0}.touch i{position:absolute;display:block}
+.touch .spot{width:1.7rem;height:1.7rem;margin:-.85rem 0 0 -.85rem;border-radius:50%;border:2px solid var(--accent);background:rgba(255,154,38,.45);transition:box-shadow .15s}
+.touch .trail{height:1rem;margin:-.5rem 0 0 -.5rem;padding-right:1rem;border-radius:1rem;background:rgba(255,154,38,.38);transform-origin:.5rem 50%}
+.touch.held .spot{box-shadow:0 0 0 .5rem rgba(255,154,38,.32)}.touch.sent .spot{animation:sent .8s ease-in-out infinite}@keyframes sent{50%{transform:scale(.72)}}
 /* No picture: the same frame at the same place, grey, with the reason inside. The buttons stay at the bottom of it, so that
    nothing moves when the text changes. Where the frame is too small for the text, it is a card over the frame. */
 .frame.off{background:none;border-color:color-mix(in srgb,var(--dim) 38%,transparent)}.frame.off .screen{visibility:hidden}
@@ -217,7 +220,7 @@ dialog h2{font-size:1.25rem;margin-bottom:.5rem}dialog p{margin-bottom:1.2rem}di
   .bar{padding:.7rem .8rem;gap:.45rem}.bar button{padding:0 .8rem}.bar .seg button{padding:0 .7rem}
   .stage{padding-left:1rem;padding-right:1rem}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}.dot{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -734,7 +737,8 @@ for (const p of PLATFORMS) {
 function show(p) {
   // Typed text is for the phone it was typed on.
   flushText();
-  down = wheel = null;
+  noMarks();
+  wheel = null;
   platform = p;
   stopStream();
   elements.key = null;
@@ -1340,38 +1344,85 @@ document.addEventListener('paste', (e) => {
 const at = (e, r) => ({ x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) });
 const canTouch = () => mine() && !!stream.img && phone().reason !== 'busy';
 // Movement that starts soon after the press is a swipe. After a still press it drags: an icon, a slider.
-const HOLD = 400, SWIPE_MS = 200, SLOP = 8;
+const HOLD = 400, LONG = 500, SWIPE_MS = 200, SLOP = 8;
 let down = null;
+// The spot and the trail of one touch. It is there from the press on, and stays until the phone has answered:
+// that takes a second or two, and without it a swipe looks as if nothing was done.
+function touchMark(from, r) {
+  const trail = el('i', { className: 'trail' }), spot = el('i', { className: 'spot' });
+  const box = el('span', { className: 'touch', ariaHidden: 'true' }, trail, spot);
+  const mark = {
+    to(to) {
+      const dx = (to.x - from.x) * r.width, dy = (to.y - from.y) * r.height;
+      Object.assign(spot.style, { left: to.x * 100 + '%', top: to.y * 100 + '%' });
+      Object.assign(trail.style, { left: from.x * 100 + '%', top: from.y * 100 + '%', width: Math.hypot(dx, dy) + 'px', transform: `rotate(${Math.atan2(dy, dx)}rad)` });
+    },
+    // A press long enough to be a long press, or to drag what is under it.
+    held(on = true) { box.classList.toggle('held', on); },
+    // sent: over when the phone has answered.
+    end(sent) {
+      box.classList.add('sent');
+      Promise.resolve(sent).catch(() => {}).then(() => { box.classList.add('gone'); setTimeout(() => box.remove(), 300); });
+    },
+    drop() { box.remove(); },
+  };
+  mark.to(from);
+  $('screen').append(box);
+  return mark;
+}
+// A press that is not finished is given up: its mark goes too.
+function letGo() {
+  if (down) down.mark.drop();
+  down = null;
+}
+// Another phone is shown: the marks of what the first one has not answered yet are not for its picture.
+function noMarks() {
+  letGo();
+  for (const one of [...$('screen').querySelectorAll('.touch')]) one.remove();
+}
 const far = (e, from) => Math.hypot(e.clientX - from.cx, e.clientY - from.cy) >= SLOP;
 $('screen').addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !canTouch()) return;
   e.preventDefault();
   $('frame').focus({ preventScroll: true });
   const r = stream.img.getBoundingClientRect();
-  down = { ...at(e, r), r, cx: e.clientX, cy: e.clientY, time: performance.now(), moved: null };
+  letGo();
+  const from = at(e, r), press = { ...from, r, cx: e.clientX, cy: e.clientY, time: performance.now(), moved: null, mark: touchMark(from, r) };
+  setTimeout(() => { if (down === press && press.moved === null) press.mark.held(); }, LONG);
+  down = press;
   $('screen').setPointerCapture(e.pointerId);
 });
-$('screen').addEventListener('pointermove', (e) => { if (down && down.moved === null && far(e, down)) down.moved = performance.now(); });
-$('screen').addEventListener('pointercancel', () => { down = null; });
+$('screen').addEventListener('pointermove', (e) => {
+  if (!down) return;
+  // The release never came, as when a menu of the browser took it.
+  if (!(e.buttons & 1)) return letGo();
+  if (down.moved === null && far(e, down)) {
+    down.moved = performance.now();
+    if (down.moved - down.time >= HOLD) down.mark.held();
+  }
+  if (down.moved !== null) down.mark.to(at(e, down.r));
+});
+$('screen').addEventListener('pointercancel', letGo);
+$('screen').addEventListener('lostpointercapture', letGo);
 $('screen').addEventListener('pointerup', (e) => {
   if (!down) return;
   const from = down; down = null;
   const to = at(e, from.r), now = performance.now(), ms = Math.round(now - from.time);
   const drag = { type: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y };
-  flushText();
+  let body;
   if (!far(e, from)) {
     // Not moved: a tap, or a long press.
-    if (ms < 500) send({ type: 'tap', x: from.x, y: from.y });
-    else send({ ...drag, x2: from.x, y2: from.y, ms: Math.min(3000, ms) });
+    body = ms < LONG ? { type: 'tap', x: from.x, y: from.y } : { ...drag, x2: from.x, y2: from.y, ms: Math.min(3000, ms) };
+    from.mark.to(from);
   } else {
     const still = (from.moved === null ? now : from.moved) - from.time;
-    if (still < HOLD) send({ ...drag, ms: Math.min(SWIPE_MS, ms) });
-    else send({ ...drag, hold: Math.min(3000, Math.round(still)), ms: Math.round(ms - still) });
+    body = still < HOLD ? { ...drag, ms: Math.min(SWIPE_MS, ms) } : { ...drag, hold: Math.min(3000, Math.round(still)), ms: Math.round(ms - still) };
+    from.mark.to(to);
   }
-  const dot = el('span', { className: 'dot' });
-  dot.style.left = to.x * 100 + '%'; dot.style.top = to.y * 100 + '%';
-  $('screen').append(dot);
-  setTimeout(() => dot.remove(), 600);
+  // The ring says what is sent, whatever was shown on the way.
+  from.mark.held(body.hold > 0 || (body.type === 'drag' && body.x2 === body.x && body.y2 === body.y));
+  flushText();
+  from.mark.end(send(body));
 });
 
 /* The wheel and two fingers on the trackpad: what was scrolled in a moment is one swipe,
@@ -1403,7 +1454,12 @@ function wheelSwipe() {
   to[g.axis] += length;
   flushText();
   wheelFlying = true;
-  send({ type: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y, ms: SWIPE_MS }).then(() => { wheelFlying = false; wheelSwipe(); });
+  const sent = send({ type: 'drag', x: from.x, y: from.y, x2: to.x, y2: to.y, ms: SWIPE_MS });
+  // The same mark as for the mouse: the swipe that the scroll became.
+  const mark = touchMark(from, { width: g.size.x, height: g.size.y });
+  mark.to(to);
+  mark.end(sent);
+  sent.then(() => { wheelFlying = false; wheelSwipe(); });
 }
 $('screen').addEventListener('wheel', (e) => {
   // With Ctrl or Cmd it zooms the page.

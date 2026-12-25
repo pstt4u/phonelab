@@ -58,7 +58,7 @@ function rig() {
   r.make = () => createPhoneLink({
     spawn, execFile,
     writeFile: (file, text) => { r.files[file] = JSON.parse(text); },
-    probe: () => new Promise((resolve) => r.probes.push(resolve)),
+    probe: (check) => new Promise((resolve) => { r.checked = check; r.probes.push(resolve); }),
     now: () => r.time,
     log: (line) => r.logs.push(line),
     readFile: (file) => JSON.stringify(r.files[file]),
@@ -950,6 +950,144 @@ test('probeStatus: ok, busy, refused, reset', async () => {
   assert.strictEqual(await probeStatus(g), 'refused');
 });
 
+test('probeStatus: a WDA that iOS does not let act any more is told only when asked, and only when proven', async (t) => {
+  // As WDA 17.6.1 answers on iOS 27.3 after the cable was out.
+  const LOST = { '/wda/activeAppInfo': [200, { name: 'unknown', pid: 0, bundleId: 'local.pid.0' }], '/screenshot': [500, { error: 'unable to capture screen',
+    message: 'Error Domain=XCTDaemonErrorDomain Code=41 "Not authorized for performing UI testing actions."' }] };
+  let answers;
+  let asked = [];
+  const wda = http.createServer((q, s) => {
+    asked.push(q.url);
+    const [code, value] = answers[q.url] || [200, {}];
+    if (code === null) return;
+    s.writeHead(code).end(typeof value === 'string' ? value : JSON.stringify({ value }));
+  });
+  const port = await new Promise((res) => wda.listen(0, '127.0.0.1', () => res(wda.address().port)));
+  t.after(() => { wda.closeAllConnections(); wda.close(); });
+  const probe = async (a, check = true) => { answers = a; asked = []; return [await probeStatus(port, 200, check), asked.length]; };
+  assert.deepStrictEqual(await probe(LOST), ['unauthorized', 3]);
+  assert.deepStrictEqual(await probe(LOST, false), ['ok', 1]);
+  // An app in front is enough: no picture is taken.
+  assert.deepStrictEqual(await probe({ ...LOST, '/wda/activeAppInfo': [200, { pid: 37, bundleId: 'com.apple.springboard' }] }), ['ok', 2]);
+  // A picture is proof of the right. What tells nothing is a WDA that does not get to its answer.
+  assert.deepStrictEqual(await probe({ ...LOST, '/screenshot': [200, '{"value":"iVBO"}'] }), ['ok', 3]);
+  for (const shot of [[500, { error: 'x', message: 'timed out' }], [500, { message: { toString: 1 } }], [500, 'no JSON'], [200, 'iVBO'], [500, null], [null]]) {
+    assert.deepStrictEqual(await probe({ ...LOST, '/screenshot': shot }), ['timeout', 3], JSON.stringify(shot));
+  }
+  for (const front of [[200, 'no JSON'], [404, null], [null]]) assert.deepStrictEqual(await probe({ ...LOST, '/wda/activeAppInfo': front }), ['timeout', 2], JSON.stringify(front));
+  for (const front of [null, { pid: { toString: 1 } }]) assert.deepStrictEqual(await probe({ ...LOST, '/wda/activeAppInfo': [200, front] }), ['ok', 2], JSON.stringify(front));
+  assert.deepStrictEqual(await probe({ ...LOST, '/status': [500, {}] }), ['timeout', 1]);
+});
+
+test('unauthorized: launched anew at once, and what the old one says meanwhile changes nothing', async () => {
+  const r = rig();
+  await r.tick();
+  await r.step('unauthorized');
+  assert.deepStrictEqual([r.state(), r.launches.length], ['launching', 1]);
+  await r.step('unauthorized');
+  assert.deepStrictEqual([r.state(), r.launches.length], ['launching', 1]);
+  r.launches[0].ok();
+  await r.step('ok');
+  assert.strictEqual(r.state(), 'ready');
+});
+
+test('unauthorized: looked for until the link is ready, and again after any gap in the answers', async () => {
+  const r = rig();
+  await r.toReady();
+  assert.strictEqual(r.checked, true);
+  await r.step('ok');
+  assert.strictEqual(r.checked, false);
+  for (const gap of ['dead', 'timeout', 'refused']) {
+    await r.step(gap);
+    await r.step('ok');
+    assert.strictEqual(r.checked, true, gap);
+    await r.step('ok');
+    assert.strictEqual(r.checked, false, gap);
+  }
+  // Also when the check itself met the break.
+  r.time += 5000;
+  r.link.suspect();
+  await r.step('dead');
+  await r.step('unauthorized');
+  assert.strictEqual(r.checked, true);
+  assert.deepStrictEqual([r.state(), r.launches.length], ['launching', 1]);
+  // Unplugged and plugged in again.
+  const other = rig();
+  await other.toReady();
+  await other.tick(null);
+  await other.tick();
+  await other.step('ok');
+  assert.strictEqual(other.checked, true);
+});
+
+test('unauthorized: a check that told nothing is not ready, and in a ready link it is made again after 5 s', async () => {
+  const r = rig();
+  await r.tick();
+  await r.step('timeout');
+  assert.deepStrictEqual([r.state(), r.launches.length], ['off', 0]);
+  await r.step('ok');
+  assert.deepStrictEqual([r.state(), r.checked], ['ready', true]);
+  await r.step('timeout');
+  await r.step('timeout');
+  assert.deepStrictEqual([r.state(), r.checked], ['ready', true]);
+  await r.step('ok');
+  assert.strictEqual(r.checked, false, 'not at once');
+  r.time += 5000;
+  await r.step('timeout');
+  assert.strictEqual(r.checked, true, 'an ok without a check does not end the doubt');
+  r.time += 5000;
+  await r.step('unauthorized');
+  assert.deepStrictEqual([r.checked, r.state(), r.launches.length], [true, 'launching', 1]);
+  // While the launch waits, for a passcode for example, the old WDA makes nothing of it ready.
+  for (const said of ['timeout', 'unauthorized', 'timeout']) { await r.step(said); assert.strictEqual(r.state(), 'launching', said); }
+  assert.strictEqual(r.launches.length, 1);
+});
+
+test('unauthorized: looked for after a sign from outside, and with a new iproxy', async () => {
+  const r = rig();
+  await r.toReady();
+  r.time += 5000;
+  r.link.suspect();
+  assert.strictEqual(r.state(), 'ready'); // a sign is no proof
+  await r.step('ok');
+  assert.strictEqual(r.checked, true);
+  await r.step('ok');
+  assert.strictEqual(r.checked, false);
+  // However often it is told, one check in 5 s.
+  r.link.suspect();
+  await r.step('ok');
+  assert.strictEqual(r.checked, false);
+  r.time += 5000;
+  await r.step('ok');
+  assert.strictEqual(r.checked, true);
+  // It ends while a probe is out, whose answer is not used any more.
+  await r.tick();
+  r.time += 5000;
+  r.proxies.at(-1).die();
+  await r.answer('dead');
+  await r.tick();
+  await r.step('ok');
+  assert.strictEqual(r.checked, true);
+});
+
+test('unauthorized: Retry replaces such a WDA, a developer that is not trusted is not asked about again', async () => {
+  const r = rig();
+  await r.toReady();
+  r.link.retry();
+  await r.tick();
+  await r.step('unauthorized');
+  assert.strictEqual(r.launches.length, 1);
+  r.launches[0].fail('invalid code signature, not trusted');
+  await flush();
+  assert.strictEqual(r.reason(), 'untrusted');
+  // A check that told nothing does not bring the alert back either.
+  for (const said of ['unauthorized', 'timeout', 'unauthorized']) {
+    r.time += 10000;
+    await r.step(said);
+    assert.deepStrictEqual([r.reason(), r.launches.length], ['untrusted', 1], said);
+  }
+});
+
 function mulberry32(a) {
   return () => {
     a = (a + 0x6D2B79F5) | 0;
@@ -977,7 +1115,7 @@ test('random sequences keep the guarantees', async () => {
       const events = ['tick', 'tick', 'tick', 'tick', 'tick', 'time'];
       if (rnd() < 0.1) events.push('want');
       if (rnd() < 0.04) events.push('stop', 'restart');
-      if (r.probes.length) events.push('ok', 'dead', 'timeout', 'refused', 'dead', 'timeout', 'dead', 'dead');
+      if (r.probes.length) events.push('ok', 'dead', 'timeout', 'refused', 'dead', 'timeout', 'dead', 'dead', ...(rnd() < 0.2 ? ['unauthorized'] : []));
       const open = r.launches.filter((l) => !l.done);
       if (open.length) events.push('launch-ok', 'launch-fail');
       if (r.held.length) events.push('command-done', 'command-done');
@@ -1023,7 +1161,7 @@ test('random sequences keep the guarantees', async () => {
       assert.ok(r.proxies.filter((p) => p.alive).length <= 1, `two iproxy, ${where()}`);
       assert.ok(r.launches.filter((l) => !l.done && !l.killed).length <= 1, `two launches, ${where()}`);
       if (r.launches.length > launches) {
-        assert.ok(event === 'dead' && resets >= 3, `launch after ${resets} resets, ${where()}`);
+        assert.ok((event === 'dead' && resets >= 3) || event === 'unauthorized', `launch after ${resets} resets, ${where()}`);
         resets = 0;
       }
       if (stopping && event === 'tick') {
@@ -1031,7 +1169,7 @@ test('random sequences keep the guarantees', async () => {
         assert.strictEqual(r.probes.length, probes, `probe during Stop, ${where()}`);
         seen.add('tick-during-stop');
       }
-      if (before === 'ready' && onlyTimeouts && event !== 'dead') assert.strictEqual(r.launches.length, launches, `launch while busy, ${where()}`);
+      if (before === 'ready' && onlyTimeouts && event !== 'dead' && event !== 'unauthorized') assert.strictEqual(r.launches.length, launches, `launch while busy, ${where()}`);
       if (event === 'tick' && !want && !stopping) {
         assert.strictEqual(r.launches.length, launches, `launch without a phone, ${where()}`);
         assert.strictEqual(r.proxies.filter((p) => p.alive).length, 0, `iproxy without a phone, ${where()}`);
@@ -1044,7 +1182,7 @@ test('random sequences keep the guarantees', async () => {
       if (r.reason() === 'iproxy-broken') seen.add('broken');
     }
   }
-  for (const e of ['tick', 'time', 'want', 'ok', 'dead', 'timeout', 'refused', 'stop', 'restart', 'command-done', 'tick-during-stop',
+  for (const e of ['tick', 'time', 'want', 'ok', 'unauthorized', 'dead', 'timeout', 'refused', 'stop', 'restart', 'command-done', 'tick-during-stop',
     'launch-ok', 'launch-fail', 'exit', 'port-busy', 'was-ready', 'relaunched', 'broken']) {
     assert.ok(seen.has(e), `never happened: ${e}`);
   }

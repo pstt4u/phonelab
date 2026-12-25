@@ -396,6 +396,8 @@ async function checkIosApp() {
     const res = await requestJson({ port: PHONE_PORT, path: '/wda/activeAppInfo', timeout: 3000, max: 64 * 1024 });
     const info = res && res.code === 200 && res.value;
     if (!info || !info.bundleId || !lives.alive(life)) return;
+    // No app has pid 0 ("local.pid.0"): so it is when WDA has lost its right to act.
+    if (info.pid === 0) return link.suspect();
     if (info.bundleId === 'com.apple.springboard') return setFront('ios', null);
     const id = clean(info.bundleId);
     const realName = clean(info.name) || appNames.real(life.id, id);
@@ -569,7 +571,7 @@ function renewWda(first) {
 const link = createPhoneLink({
   spawn: (file, args, options) => children.add(spawn(file, args, { ...options, env: toolEnv() })),
   execFile: (file, args, options, done) => execFile(file, args, { ...options, env: toolEnv() }, done),
-  probe: () => probeStatus(PHONE_PORT),
+  probe: (check) => probeStatus(PHONE_PORT, undefined, check),
   port: PHONE_PORT,
   mjpegPort: MJPEG_PORT,
   now: Date.now,
